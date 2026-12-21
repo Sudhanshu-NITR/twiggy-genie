@@ -6,7 +6,7 @@ import { Chip, DishCardView, DishPhoto, Dots, HelpTip, Logo, PhotoStack, PillBut
 
 type Item =
   | { kind: 'user'; key: string; text: string; chips?: UnderstoodChip[] }
-  | { kind: 'assistant'; key: string; text: string; steps: RawStep[]; preview?: Preview; streaming: boolean; error?: string; asked?: boolean }
+  | { kind: 'assistant'; key: string; text: string; steps: RawStep[]; preview?: Preview; streaming: boolean; error?: string; errorRef?: string; asked?: boolean }
   | { kind: 'order'; key: string; order: Order; at: number };
 
 export interface ChatHandle { send: (text: string) => void }
@@ -208,12 +208,12 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
         case 'preview': patch((a) => ({ ...a, preview: e.preview })); setPreview(e.preview); break;
         case 'order': setPreview(null); onOrder(e.order); break;
         case 'done': stats = e.stats; break;
-        case 'error': patch((a) => ({ ...a, error: e.message })); steps = [...steps, { kind: 'guard', rule: 'error', message: e.message }]; break;
+        case 'error': patch((a) => ({ ...a, error: e.message, errorRef: e.ref })); steps = [...steps, { kind: 'guard', rule: 'error', message: `${e.code ? `${e.code}: ` : ''}${e.message}${e.ref ? ` (ref ${e.ref})` : ''}` }]; break;
       }
     };
     if (!/^\s*(yes|haan|ok)\b/i.test(text)) setPreview(null);
     try { await streamChat(text, onEvent); }
-    catch (err) { patch((a) => ({ ...a, error: (err as Error).message })); }
+    catch (err) { patch((a) => ({ ...a, error: (err as Error).message })); steps = [...steps, { kind: 'guard', rule: 'error', message: `Connection: ${(err as Error).message}` }]; }
     patch((a) => ({ ...a, streaming: false, steps: a.steps.map((s) => (s.kind === 'tool' && s.status === 'running' ? { ...s, status: 'fail' as const } : s)) }));
     saveTrace(text, steps, stats);
     busyRef.current = false; setBusy(false);
@@ -380,7 +380,13 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
               )}
               {it.preview && <ConfirmCard preview={it.preview} state={cardState} onYes={() => send('Yes')} onChange={() => send('No')} onRefresh={() => send('Review my order')} />}
               {answers.length > 0 && <div className="flex flex-wrap gap-2">{answers.map((a) => <Chip key={a} tone="outline" onClick={() => send(a)}>{a}</Chip>)}</div>}
-              {it.error && <p role="alert" className="self-start bg-chilli/10 text-chilli-ink rounded-inner px-4 py-2.5 text-[13px] font-semibold">{friendlyError(it.error)}</p>}
+              {it.error && (
+                <div role="alert" className="self-start bg-chilli/10 text-chilli-ink rounded-inner px-4 py-2.5 text-[13px] font-semibold">
+                  {friendlyError(it.error)}
+                  {/* Developer accounts also see the real error and the ref that matches the server log. */}
+                  {user.role === 'developer' && <p className="dev font-normal text-[11.5px] mt-1.5 text-ink/80 break-words">{it.error}{it.errorRef ? ` · ref ${it.errorRef}` : ''}</p>}
+                </div>
+              )}
             </div>
           );
         })}

@@ -58,7 +58,7 @@ export type GenieEvent =
   | { type: 'preview'; preview: Preview }
   | { type: 'order'; order: Order }
   | { type: 'done'; stats: { tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number } }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; ref?: string; code?: string };
 
 /** POST a chat message and read Genie's reply as a stream of server-sent events. */
 export async function streamChat(message: string, onEvent: (e: GenieEvent) => void): Promise<void> {

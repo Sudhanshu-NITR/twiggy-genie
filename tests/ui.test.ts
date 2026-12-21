@@ -148,3 +148,31 @@ describe('food photos and restaurant cards', () => {
     }
   });
 });
+
+describe('dish cards offer real choices', () => {
+  it('keeps one variant per dish and at most two dishes per restaurant', async () => {
+    const { varied } = await import('../src/genie/ui.js');
+    const d = (id: string, name: string, r: string) => ({ id, name, restaurant_id: r, restaurant_name: r, price: 100, eta_minutes: 15, prep_minutes: 5, spice_level: 1, veg_type: 'veg', jain_friendly: false, rating: 4, allergens: [] });
+    const out = varied([d('1', 'Dal Makhani', 'R1'), d('2', 'Dal Makhani (Large)', 'R1'), d('3', 'Dal Makhani (Special)', 'R1'), d('4', 'Jeera Rice', 'R1'), d('5', 'Lemon Rice', 'R1'), d('6', 'Dal Makhani', 'R2')]);
+    expect(out.map((x) => x.id)).toEqual(['1', '4', '6']);
+  });
+});
+
+describe('failed turns are traceable', () => {
+  it('sends a ref and the error code with the error event', async () => {
+    const { createApp, setLlmClient } = await import('../src/http/app.js');
+    const { AppError } = await import('../src/domain/errors.js');
+    setLlmClient({ model: 'down', chat: async () => { throw new AppError('LLM_UNAVAILABLE', 'The language model is unavailable right now (429 rate limit).'); } } as any);
+    const server = createApp().listen(0); const port = (server.address() as any).port;
+    const warn = console.warn; const logged: string[] = []; console.warn = (m: string) => logged.push(m);
+    try {
+      const { token } = await (await fetch(`http://127.0.0.1:${port}/api/eval/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"diet":"veg"}' })).json();
+      const body = await (await fetch(`http://127.0.0.1:${port}/api/genie/chat`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: '{"message":"chicken biryani for two"}' })).text();
+      const err = JSON.parse(body.split('\n').find((l) => l.startsWith('data:') && l.includes('"error"'))!.slice(5));
+      expect(err.code).toBe('LLM_UNAVAILABLE');
+      expect(err.ref).toMatch(/^[0-9a-f]{6}$/);
+      expect(logged.join('\n')).toContain(`ref=${err.ref}`);
+      expect(logged.join('\n')).toContain('429 rate limit');
+    } finally { console.warn = warn; server.close(); }
+  });
+});

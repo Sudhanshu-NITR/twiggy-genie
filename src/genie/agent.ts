@@ -36,7 +36,7 @@ export type GenieEvent =
   | { type: 'preview'; preview: cartSvc.PreviewView }
   | { type: 'order'; order: unknown }
   | { type: 'done'; stats: TurnStats }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; ref?: string; code?: string };
 
 export interface TurnStats {
   tool_calls: number; llm_calls: number; prompt_tokens: number; completion_tokens: number; latency_ms: number;

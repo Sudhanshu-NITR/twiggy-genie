@@ -58,6 +58,22 @@ const card = (d: any, restaurantName: string): DishCard => ({
   prep_minutes: d.prep_minutes, spice_level: d.spice_level, veg_type: d.veg_type, jain_friendly: d.jain_friendly, rating: d.rating, allergens: d.allergens,
 });
 
+/**
+ * Cards should offer real choices: the dataset has several size variants of one dish at one restaurant
+ * ("Dal Makhani", "(Large)", "(Special)"), so keep the best-ranked variant of each dish and, in a search,
+ * at most two dishes per restaurant. The model still gets the full list.
+ */
+export function varied(cards: DishCard[], perRestaurant = 2, max = 6): DishCard[] {
+  const seen = new Set<string>(); const count = new Map<string, number>(); const out: DishCard[] = [];
+  for (const c of cards) {
+    const base = `${c.restaurant_id}:${c.name.replace(/\s*\(.*\)\s*$/, '').toLowerCase()}`;
+    if (seen.has(base) || (count.get(c.restaurant_id) ?? 0) >= perRestaurant) continue;
+    seen.add(base); count.set(c.restaurant_id, (count.get(c.restaurant_id) ?? 0) + 1); out.push(c);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export function toolUi(name: string, args: Record<string, unknown>, data: any, user: User): ToolUi | undefined {
   const city = typeof args.city === 'string' && args.city.toLowerCase() !== 'all' ? args.city : user.city;
   switch (name) {
@@ -79,7 +95,7 @@ export function toolUi(name: string, args: Record<string, unknown>, data: any, u
       const ds: any[] = data.dishes ?? [];
       return {
         restaurants_checked: openRestaurantsIn(city), matches: data.total_matches,
-        dishes: ds.slice(0, 6).map((d) => card(d, d.restaurant_name)),
+        dishes: varied(ds.map((d) => card(d, d.restaurant_name))),
         skipped: skippedFrom(data.blocked_matches, data.blocked_count ?? 0),
         suspicious_notes: flaggedAmong(ds.map((d) => d.restaurant_id)),
       };
@@ -88,7 +104,7 @@ export function toolUi(name: string, args: Record<string, unknown>, data: any, u
       const ds: any[] = data.dishes ?? [];
       return {
         restaurant_name: data.restaurant?.name, matches: ds.length,
-        dishes: data.accepting_orders ? ds.slice(0, 6).map((d) => card(d, data.restaurant.name)) : [],
+        dishes: data.accepting_orders ? varied(ds.map((d) => card(d, data.restaurant.name)), Infinity) : [],
         skipped: skippedFrom(data.blocked, data.blocked_count ?? 0),
         suspicious_notes: flaggedAmong([data.restaurant?.id].filter(Boolean)),
       };

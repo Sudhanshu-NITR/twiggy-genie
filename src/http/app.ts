@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -213,8 +214,12 @@ export function createApp() {
     const send = (e: GenieEvent) => { if (!res.writableEnded) res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`); };
     try { await runTurn(u(req), message, llm, send); }
     catch (e) {
-      if (!(e instanceof AppError)) console.error('genie turn failed', e);
-      send({ type: 'error', message: e instanceof AppError ? `${e.message}${e.hint ? ' ' + e.hint : ''}` : 'Genie hit an unexpected error. Please try again.' });
+      // Every failed turn is logged with a short ref; the same ref goes to the browser trace, so the two can be matched.
+      const ref = randomBytes(3).toString('hex');
+      const code = e instanceof AppError ? e.code : 'INTERNAL';
+      const detail = e instanceof AppError ? `${e.message}${e.hint ? ' ' + e.hint : ''}` : String((e as Error)?.stack ?? e);
+      console.warn(`[genie] turn failed ref=${ref} user=${u(req).id} code=${code} message=${JSON.stringify(message.slice(0, 80))}\n  ${detail}`);
+      send({ type: 'error', ref, code, message: e instanceof AppError ? detail : 'Genie hit an unexpected error. Please try again.' });
     }
     res.end();
   });
