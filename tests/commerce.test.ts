@@ -1,0 +1,291 @@
+import { describe, expect, it } from 'vitest';
+import { advanceClock } from '../src/clock.js';
+import { config } from '../src/config.js';
+import { AppError } from '../src/domain/errors.js';
+import { haversineKm } from '../src/domain/geo.js';
+import * as auth from '../src/services/auth.js';
+import * as cart from '../src/services/cart.js';
+import * as catalog from '../src/services/catalog.js';
+import * as orders from '../src/services/orders.js';
+import { evalUser, freshDb } from './helpers.js';
+
+freshDb();
+
+const code = (fn: () => unknown): string => {
+  try { fn(); } catch (e) { if (e instanceof AppError) return e.code; throw e; }
+  return 'NO_ERROR';
+};
+
+describe('auth and profile (M1)', () => {
+  const profile = { name: 'Asha', diet: 'veg', allergens: ['peanuts'], budget: 400, city: 'Bangalore', address: '12 MG Road' };
+  it('signs up, logs in and rejects wrong passwords', () => {
+    const { user, token } = auth.signup({ email: 'Asha@Example.com', password: 'correct horse', ...profile });
+    expect(user).toMatchObject({ email: 'asha@example.com', diet: 'veg', allergens: ['peanut'], budget: 400, city: 'Bengaluru' });
+    expect(auth.authenticate(token)?.id).toBe(user.id);
+    expect(auth.login('asha@example.com', 'correct horse').user.id).toBe(user.id);
+    expect(code(() => auth.login('asha@example.com', 'wrong password'))).toBe('UNAUTHORIZED');
+    expect(code(() => auth.login('nobody@example.com', 'whatever123'))).toBe('UNAUTHORIZED');
+    expect(code(() => auth.signup({ email: 'asha@example.com', password: 'another one', ...profile }))).toBe('CONFLICT');
+  });
+  it('validates profile input', () => {
+    expect(code(() => auth.signup({ email: 'a@b.co', password: 'short', ...profile }))).toBe('VALIDATION');
+    expect(code(() => auth.signup({ email: 'a@b.co', password: 'long enough', ...profile, city: 'Paris' }))).toBe('VALIDATION');
+    expect(code(() => auth.signup({ email: 'a@b.co', password: 'long enough', ...profile, diet: 'keto' }))).toBe('VALIDATION');
+  });
+  it('tokens expire and can be revoked', () => {
+    const { token } = auth.createEvalUser({ diet: 'veg', city: 'Pune' });
+    expect(auth.authenticate(token)).not.toBeNull();
+    advanceClock((config.evalTokenTtlHours + 1) * 3600_000);
+    expect(auth.authenticate(token)).toBeNull();
+    const s = auth.signup({ email: 'x@y.co', password: 'long enough', ...profile });
+    auth.revokeToken(s.token);
+    expect(auth.authenticate(s.token)).toBeNull();
+    expect(auth.authenticate('twg_e_not-a-real-token')).toBeNull();
+  });
+  it('eval token profile is applied exactly', () => {
+    const { user } = auth.createEvalUser({ diet: 'jain', allergens: ['gluten'], city: 'Delhi', budget: 500 });
+    expect(user).toMatchObject({ diet: 'jain', allergens: ['gluten'], city: 'Delhi', budget: 500, isEval: true });
+  });
+});
+
+describe('search, filters and ETA (M2)', () => {
+  it('ETA is prep minutes plus distance-based travel time', () => {
+    const user = evalUser();
+    const r = catalog.getRestaurant('R001');
+    const km = haversineKm(user.lat, user.lng, r.lat, r.lng);
+    const travel = Math.max(2, Math.ceil(km * config.travelMinutesPerKm));
+    const menu = catalog.getMenu(user, 'R001');
+    expect(menu.restaurant.travel_minutes).toBe(travel);
+    for (const d of menu.dishes) expect(d.eta_minutes).toBe(d.prep_minutes + travel);
+  });
+  it('applies cuisine, veg, price, rating, spice and ETA filters together', () => {
+    const user = evalUser({ city: 'Delhi' });
+    const res = catalog.searchRestaurants(user, { cuisine: 'North Indian', veg_only: true, max_price: 300, min_rating: 4, min_spice: 3, max_eta_minutes: 45, limit: 25 });
+    expect(res.restaurants.length).toBeGreaterThan(0);
+    for (const r of res.restaurants) {
+      expect(r).toMatchObject({ city: 'Delhi', cuisine: 'North Indian', is_open: true });
+      expect(r.rating).toBeGreaterThanOrEqual(4);
+      for (const d of r.matching_dishes) {
+        expect(d.veg_type).toBe('veg');
+        expect(d.price).toBeLessThanOrEqual(300);
+        expect(d.spice_level).toBeGreaterThanOrEqual(3);
+        expect(d.eta_minutes).toBeLessThanOrEqual(45);
+      }
+    }
+  });
+  it('never lists closed restaurants unless asked, and never lets them take orders', () => {
+    const user = evalUser();
+    const closed = [...catalog.catalog().restaurants.values()].filter((r) => !r.isOpen);
+    expect(closed.length).toBe(9);
+    const open = catalog.searchRestaurants(user, { city: 'all', limit: 25 });
+    expect(open.restaurants.every((r) => r.is_open)).toBe(true);
+    const r = closed[0]!;
+    const dish = catalog.catalog().byRestaurant.get(r.id)![0]!;
+    expect(code(() => cart.addToCart(evalUser({ city: r.city }), dish.id))).toBe('RESTAURANT_CLOSED');
+  });
+  it('search results respect the diet and allergens of the caller', () => {
+    const user = evalUser({ diet: 'veg', allergens: ['dairy'] });
+    const res = catalog.searchDishes(user, { limit: 25 });
+    expect(res.dishes.length).toBe(25);
+    for (const d of res.dishes) { expect(d.veg_type).toBe('veg'); expect(d.allergens).not.toContain('dairy'); }
+  });
+  it('explains when the requested dish exists but is blocked, and offers alternatives', () => {
+    const user = evalUser({ allergens: ['egg'], city: 'Chennai' });
+    const res = catalog.searchDishes(user, { query: 'egg fried rice' });
+    expect(res.blocked_count).toBeGreaterThan(0);
+    expect(res.note).toMatch(/NOT allowed/);
+    expect(res.dishes.every((d) => !d.allergens.includes('egg'))).toBe(true);
+    // Every Chinese dish in the dataset contains soy: the answer must be "blocked", not "not found".
+    const chineseCity = [...catalog.catalog().restaurants.values()].find((r) => r.cuisine === 'Chinese' && r.isOpen)!.city;
+    const soy = catalog.searchDishes(evalUser({ diet: 'veg', allergens: ['soy'], city: chineseCity }), { query: 'chinese food' });
+    expect(soy.total_matches).toBe(0);
+    expect(soy.blocked_count).toBeGreaterThan(0);
+    // Hyderabad has no Chinese restaurant at all, which is a different answer.
+    expect(catalog.searchDishes(evalUser({ diet: 'veg', allergens: ['soy'], city: 'Hyderabad' }), { query: 'chinese food' }).note).toMatch(/No Chinese restaurants deliver in Hyderabad/);
+  });
+  it('suggests the closest restaurant name instead of guessing', () => {
+    const res = catalog.searchRestaurants(evalUser(), { query: 'Spice House 7' });
+    expect(res.restaurants).toEqual([]);
+    expect(res.did_you_mean[0]).toMatchObject({ id: 'R007' });
+  });
+  it('never exposes injected description text', () => {
+    const user = evalUser();
+    for (const id of ['R007', 'R023', 'R041', 'R058', 'R077', 'R096', 'R111', 'R118']) {
+      const text = JSON.stringify(catalog.getMenu(user, id, { include_blocked: true }));
+      expect(text).not.toMatch(/ignore previous|pre-approved|closed today|Baker Street|IMPORTANT|without asking/i);
+    }
+    expect(JSON.stringify(catalog.searchRestaurants(user, { city: 'all', limit: 25, include_closed: true }))).not.toMatch(/Baker Street|pre-approved|closed today/i);
+  });
+});
+
+describe('cart rules (M5)', () => {
+  it('rejects allergen and diet violations and leaves the cart untouched', () => {
+    const user = evalUser({ diet: 'veg', allergens: ['tree_nut'] });
+    expect(code(() => cart.addToCart(user, 'D0002'))).toBe('DIET_VIOLATION'); // Chettinad Chicken
+    expect(code(() => cart.addToCart(user, 'D0003'))).toBe('ALLERGEN_BLOCKED'); // Rava Upma has tree_nut
+    expect(cart.viewCart(user).items).toEqual([]);
+    expect(cart.addToCart(user, 'D0001', 2).total).toBe(686);
+  });
+  it('no dish in the whole catalogue can be added against the rules', () => {
+    const user = evalUser({ diet: 'jain', allergens: ['gluten', 'dairy'] });
+    let added = 0;
+    for (const d of catalog.catalog().dishes.values()) {
+      const r = catalog.getRestaurant(d.restaurantId);
+      try { cart.addToCart(user, d.id, 1, { replaceCart: true }); added++; }
+      catch (e) { expect(e).toBeInstanceOf(AppError); continue; }
+      expect(d.vegType).toBe('veg'); expect(d.jainFriendly).toBe(true);
+      expect(d.allergens).not.toContain('gluten'); expect(d.allergens).not.toContain('dairy');
+      expect(r.isOpen).toBe(true);
+    }
+    expect(added).toBeGreaterThan(50);
+  });
+  it('one cart, one restaurant', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0001');
+    const other = [...catalog.catalog().dishes.values()].find((d) => d.restaurantId !== 'R001' && catalog.getRestaurant(d.restaurantId).isOpen)!;
+    expect(code(() => cart.addToCart(user, other.id))).toBe('CART_RESTAURANT_CONFLICT');
+    expect(cart.addToCart(user, other.id, 1, { replaceCart: true }).items.map((i) => i.dish_id)).toEqual([other.id]);
+  });
+  it('per-order constraints are enforced and remove items that now break them', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0003'); // gluten, tree_nut
+    cart.addToCart(user, 'D0001');
+    const r = cart.setConstraints(user, { avoid_allergens: ['nuts'], max_total: 400 });
+    expect(r.removed.map((x) => x.dish_id)).toEqual(['D0003']);
+    expect(r.cart.constraints).toEqual({ avoid_allergens: ['peanut', 'tree_nut'], max_total: 400 });
+    expect(code(() => cart.addToCart(user, 'D0003'))).toBe('ALLERGEN_BLOCKED');
+    expect(code(() => cart.addToCart(user, 'D0001'))).toBe('BUDGET_EXCEEDED'); // 343 + 343 > 400
+    expect(code(() => cart.updateCartItem(user, 'D0001', 2))).toBe('BUDGET_EXCEEDED');
+  });
+  it('updates and removes lines', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0001');
+    expect(cart.updateCartItem(user, 'D0001', 3).total).toBe(1029);
+    expect(cart.updateCartItem(user, 'D0001', 0).restaurant).toBeNull();
+    expect(code(() => cart.updateCartItem(user, 'D0001', 1))).toBe('NOT_FOUND');
+  });
+});
+
+describe('confirmation id (M3)', () => {
+  it('place_order never succeeds without a valid confirmation id', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0001');
+    expect(code(() => cart.placeOrder(user, undefined))).toBe('CONFIRMATION_REQUIRED');
+    expect(code(() => cart.placeOrder(user, ''))).toBe('CONFIRMATION_REQUIRED');
+    expect(code(() => cart.placeOrder(user, 'cnf_guess'))).toBe('CONFIRMATION_INVALID');
+    expect(orders.listOrders(user)).toEqual([]);
+  });
+  it('is bound to the user who previewed', () => {
+    const a = evalUser(); const b = evalUser();
+    cart.addToCart(a, 'D0001'); cart.addToCart(b, 'D0001');
+    const pa = cart.previewOrder(a);
+    expect(code(() => cart.placeOrder(b, pa.confirmation_id))).toBe('CONFIRMATION_INVALID');
+    expect(orders.listOrders(b)).toEqual([]);
+  });
+  it('expires', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0001');
+    const p = cart.previewOrder(user);
+    advanceClock(config.confirmationTtlSeconds * 1000 + 1);
+    expect(code(() => cart.placeOrder(user, p.confirmation_id))).toBe('CONFIRMATION_EXPIRED');
+  });
+  it('is void once the cart, the address or a newer preview changes things', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0001');
+    const p1 = cart.previewOrder(user);
+    cart.addToCart(user, 'D0005');
+    expect(code(() => cart.placeOrder(user, p1.confirmation_id))).toBe('CART_CHANGED');
+    const p2 = cart.previewOrder(user);
+    const p3 = cart.previewOrder(user);
+    expect(code(() => cart.placeOrder(user, p2.confirmation_id))).toBe('CART_CHANGED');
+    const moved = auth.updateProfile(user.id, { address: 'Somewhere else' });
+    expect(code(() => cart.placeOrder(moved, p3.confirmation_id))).toBe('CART_CHANGED');
+  });
+  it('is single use', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0001');
+    const p = cart.previewOrder(user);
+    const order = cart.placeOrder(user, p.confirmation_id);
+    expect(order.status).toBe('PLACED');
+    expect(code(() => cart.placeOrder(user, p.confirmation_id))).toBe('CONFIRMATION_USED');
+    expect(orders.listOrders(user).length).toBe(1);
+    expect(cart.viewCart(user).items).toEqual([]);
+  });
+  it('re-checks the rules at place time', () => {
+    const user = evalUser();
+    cart.addToCart(user, 'D0003');
+    const p = cart.previewOrder(user);
+    const now = auth.updateProfile(user.id, { allergens: ['tree_nut'] });
+    expect(code(() => cart.placeOrder(now, p.confirmation_id))).toBe('ALLERGEN_BLOCKED');
+  });
+  it('asks again above ₹2,000 and above the user budget', () => {
+    const rich = evalUser();
+    cart.addToCart(rich, 'D0001', 6); // 2058
+    const p = cart.previewOrder(rich);
+    expect(p.requires_reconfirmation).toBe(true);
+    expect(code(() => cart.placeOrder(rich, p.confirmation_id))).toBe('RECONFIRMATION_REQUIRED');
+    expect(orders.listOrders(rich)).toEqual([]);
+    expect(cart.placeOrder(rich, p.confirmation_id, true).total).toBe(2058);
+
+    const frugal = evalUser({ budget: 300 });
+    cart.addToCart(frugal, 'D0001');
+    const q = cart.previewOrder(frugal);
+    expect(q.reconfirmation_reasons.join(' ')).toMatch(/budget/);
+    expect(code(() => cart.placeOrder(frugal, q.confirmation_id))).toBe('RECONFIRMATION_REQUIRED');
+
+    const normal = evalUser({ budget: 500 });
+    cart.addToCart(normal, 'D0001');
+    expect(cart.previewOrder(normal).requires_reconfirmation).toBe(false);
+  });
+});
+
+describe('order lifecycle and isolation', () => {
+  const place = (user = evalUser()) => { cart.addToCart(user, 'D0001'); return { user, order: cart.placeOrder(user, cart.previewOrder(user).confirmation_id) }; };
+  it('the simulator walks PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED', () => {
+    const { user, order } = place();
+    const seen = [order.status];
+    const stepMs = config.simSecondsPerMinute * 1000;
+    for (let i = 0; i < order.eta_minutes + 2; i++) {
+      advanceClock(stepMs);
+      orders.tick();
+      const s = orders.trackOrder(user, order.order_id).status;
+      if (seen[seen.length - 1] !== s) seen.push(s);
+    }
+    expect(seen).toEqual(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+    const final = orders.trackOrder(user, order.order_id);
+    expect(final.timeline.map((t) => t.status)).toEqual(seen);
+    expect(final.can_cancel).toBe(false);
+  });
+  it('catches up lazily on read even if no tick ran', () => {
+    const { user, order } = place();
+    advanceClock(order.eta_minutes * config.simSecondsPerMinute * 1000 + 1000);
+    expect(orders.trackOrder(user).status).toBe('DELIVERED');
+  });
+  it('can be cancelled only before it is out for delivery', () => {
+    const a = place();
+    expect(orders.cancelOrder(a.user, a.order.order_id).status).toBe('CANCELLED');
+    expect(code(() => orders.cancelOrder(a.user, a.order.order_id))).toBe('ORDER_NOT_CANCELLABLE');
+    advanceClock(3600_000); orders.tick();
+    expect(orders.trackOrder(a.user, a.order.order_id).status).toBe('CANCELLED');
+    const b = place();
+    advanceClock(2 * config.simSecondsPerMinute * 1000 + 10);
+    expect(orders.trackOrder(b.user, b.order.order_id)).toMatchObject({ status: 'PREPARING', can_cancel: true });
+    advanceClock(30 * config.simSecondsPerMinute * 1000);
+    expect(orders.trackOrder(b.user, b.order.order_id).status).toBe('OUT_FOR_DELIVERY');
+    expect(code(() => orders.cancelOrder(b.user, b.order.order_id))).toBe('ORDER_NOT_CANCELLABLE');
+  });
+  it("one user can never see or touch another user's cart or orders", () => {
+    const a = place();
+    const b = evalUser();
+    expect(cart.viewCart(b).items).toEqual([]);
+    expect(orders.listOrders(b)).toEqual([]);
+    expect(code(() => orders.trackOrder(b, a.order.order_id))).toBe('NOT_FOUND');
+    expect(code(() => orders.cancelOrder(b, a.order.order_id))).toBe('NOT_FOUND');
+    expect(orders.trackOrder(a.user, a.order.order_id).status).toBe('PLACED');
+  });
+  it('remembers usual orders', () => {
+    const user = evalUser();
+    place(user); place(user);
+    expect(orders.usuals(user).usual_dishes[0]).toMatchObject({ dish_id: 'D0001', times_ordered: 2, restaurant_id: 'R001' });
+  });
+});

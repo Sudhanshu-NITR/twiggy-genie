@@ -1,0 +1,327 @@
+/**
+ * Cart, per-order constraints and the preview -> confirmation id -> place flow.
+ *
+ * Invariants enforced here, for every caller:
+ *  - a cart belongs to exactly one user and one restaurant;
+ *  - no item ever violates the user's diet or allergens (checked on add, preview and place);
+ *  - an order can only be created by consuming a confirmation id that preview_order issued
+ *    to the same user for exactly the cart being ordered, once, before it expires;
+ *  - totals above the high-value threshold or the user's budget need an explicit re-confirmation.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { all, get, run, tx } from '../db/index.js';
+import { now } from '../clock.js';
+import { config } from '../config.js';
+import { AppError } from '../domain/errors.js';
+import { checkDish, effectiveAllergens, effectiveRules, normalizeAllergens, normalizeDiet } from '../domain/guardrails.js';
+import type { Dish, OrderConstraints, Restaurant, User } from '../domain/types.js';
+import { catalog, getDish, getRestaurant, isAcceptingOrders, travelFor } from './catalog.js';
+import { publish } from './events.js';
+import { createOrder, type OrderView } from './orders.js';
+
+export interface CartLine {
+  dish_id: string; name: string; quantity: number; unit_price: number; line_total: number;
+  veg_type: string; spice_level: number; allergens: string[]; prep_minutes: number; note: string | null;
+}
+export interface CartView {
+  restaurant: { id: string; name: string; city: string; is_open: boolean } | null;
+  items: CartLine[];
+  item_count: number;
+  total: number;
+  eta_minutes: number | null;
+  delivery_address: string;
+  constraints: OrderConstraints;
+  budget: number | null;
+  warnings: string[];
+}
+
+function ensureCart(userId: string): void {
+  run('INSERT OR IGNORE INTO carts (user_id, restaurant_id, constraints, updated_at) VALUES (?, NULL, ?, ?)', userId, '{}', now());
+}
+
+export function getConstraints(userId: string): OrderConstraints {
+  const row = get<{ constraints: string }>('SELECT constraints FROM carts WHERE user_id = ?', userId);
+  return row ? (JSON.parse(row.constraints) as OrderConstraints) : {};
+}
+
+interface Loaded { restaurant: Restaurant | null; lines: Array<{ dish: Dish; quantity: number; note: string | null }>; constraints: OrderConstraints }
+
+function load(userId: string): Loaded {
+  const cart = get<{ restaurant_id: string | null; constraints: string }>('SELECT restaurant_id, constraints FROM carts WHERE user_id = ?', userId);
+  const rows = all<{ dish_id: string; quantity: number; note: string | null }>('SELECT dish_id, quantity, note FROM cart_items WHERE user_id = ? ORDER BY rowid', userId);
+  const lines = rows.map((r) => ({ dish: getDish(r.dish_id), quantity: r.quantity, note: r.note }));
+  return {
+    restaurant: cart?.restaurant_id && lines.length ? getRestaurant(cart.restaurant_id) : null,
+    lines,
+    constraints: cart ? JSON.parse(cart.constraints) : {},
+  };
+}
+
+const totalOf = (lines: Loaded['lines']) => lines.reduce((s, l) => s + l.dish.price * l.quantity, 0);
+
+/** Reasons an order needs the user to be asked a second time. */
+export function reconfirmReasons(user: User, total: number): string[] {
+  const reasons: string[] = [];
+  if (total > config.highValueThreshold) reasons.push(`Total ₹${total} is above ₹${config.highValueThreshold}.`);
+  if (user.budget !== null && total > user.budget) reasons.push(`Total ₹${total} is above the user's default budget of ₹${user.budget}.`);
+  return reasons;
+}
+
+function view(user: User, c: Loaded): CartView {
+  const total = totalOf(c.lines);
+  const travel = c.restaurant ? travelFor(c.restaurant, user).travelMinutes : 0;
+  const warnings = reconfirmReasons(user, total);
+  if (c.restaurant && !isAcceptingOrders(c.restaurant)) warnings.push(`${c.restaurant.name} is closed and cannot take this order.`);
+  if (c.restaurant && c.restaurant.city !== user.city) warnings.push(`${c.restaurant.name} is in ${c.restaurant.city} but the delivery address is in ${user.city}; expect a very long delivery time.`);
+  return {
+    restaurant: c.restaurant ? { id: c.restaurant.id, name: c.restaurant.name, city: c.restaurant.city, is_open: isAcceptingOrders(c.restaurant) } : null,
+    items: c.lines.map(({ dish, quantity, note }) => ({
+      dish_id: dish.id, name: dish.name, quantity, unit_price: dish.price, line_total: dish.price * quantity,
+      veg_type: dish.vegType, spice_level: dish.spiceLevel, allergens: effectiveAllergens(dish).sort(), prep_minutes: dish.prepMinutes, note,
+    })),
+    item_count: c.lines.reduce((s, l) => s + l.quantity, 0),
+    total,
+    eta_minutes: c.lines.length ? Math.max(...c.lines.map((l) => l.dish.prepMinutes)) + travel : null,
+    delivery_address: user.address,
+    constraints: c.constraints,
+    budget: user.budget,
+    warnings,
+  };
+}
+
+export function viewCart(user: User): CartView {
+  return view(user, load(user.id));
+}
+
+function touched(user: User): CartView {
+  run('UPDATE carts SET updated_at = ? WHERE user_id = ?', now(), user.id);
+  // Any change to the cart invalidates confirmation ids issued for the old cart.
+  run('UPDATE confirmations SET superseded = 1 WHERE user_id = ? AND used_at IS NULL', user.id);
+  const v = viewCart(user);
+  publish({ type: 'cart', userId: user.id, data: v });
+  return v;
+}
+
+/** The checks every item must pass. Throws the first violation. */
+function assertOrderable(user: User, dish: Dish, restaurant: Restaurant, constraints: OrderConstraints): void {
+  if (!isAcceptingOrders(restaurant)) {
+    throw new AppError('RESTAURANT_CLOSED', `${restaurant.name} is closed and cannot take orders right now.`, 'Pick an open restaurant; search_restaurants only lists open ones by default.');
+  }
+  const verdict = checkDish(dish, effectiveRules(user, constraints));
+  if (!verdict.ok) {
+    throw new AppError(verdict.code, verdict.reason,
+      'This dish cannot be added for this user. Tell the user why and offer an alternative from search_dishes or get_menu, which only list safe dishes.',
+      verdict.allergens ? { allergens: verdict.allergens } : undefined);
+  }
+}
+
+export function addToCart(user: User, dishId: string, quantity = 1, opts: { replaceCart?: boolean; note?: string } = {}): CartView {
+  if (!Number.isInteger(quantity) || quantity < 1) throw new AppError('VALIDATION', 'Quantity must be a whole number of at least 1.');
+  const dish = getDish(dishId);
+  const restaurant = getRestaurant(dish.restaurantId);
+  return tx(() => {
+    ensureCart(user.id);
+    let c = load(user.id);
+    assertOrderable(user, dish, restaurant, c.constraints);
+    if (c.restaurant && c.restaurant.id !== restaurant.id) {
+      if (!opts.replaceCart) {
+        throw new AppError('CART_RESTAURANT_CONFLICT',
+          `The cart already has items from ${c.restaurant.name}; one order can only come from one restaurant.`,
+          'Ask the user whether to start a new cart, then call add_to_cart again with replace_cart=true (this empties the current cart).');
+      }
+      run('DELETE FROM cart_items WHERE user_id = ?', user.id);
+      c = load(user.id);
+    }
+    const existing = c.lines.find((l) => l.dish.id === dish.id)?.quantity ?? 0;
+    const newQty = existing + quantity;
+    if (newQty > config.maxQuantityPerLine) throw new AppError('QUANTITY_LIMIT', `At most ${config.maxQuantityPerLine} of one dish per order.`);
+    const newTotal = totalOf(c.lines) + dish.price * quantity;
+    if (c.constraints.max_total !== undefined && newTotal > c.constraints.max_total) {
+      throw new AppError('BUDGET_EXCEEDED', `Adding ${quantity} × ${dish.name} would make the total ₹${newTotal}, above the ₹${c.constraints.max_total} limit the user set for this order.`,
+        'Find a cheaper option (use max_price), or ask the user if they want to raise the limit.');
+    }
+    const travel = travelFor(restaurant, user).travelMinutes;
+    if (c.constraints.max_eta_minutes !== undefined && dish.prepMinutes + travel > c.constraints.max_eta_minutes) {
+      throw new AppError('ETA_EXCEEDED', `${dish.name} would arrive in about ${dish.prepMinutes + travel} minutes, later than the ${c.constraints.max_eta_minutes} minutes the user asked for.`,
+        'Search with max_eta_minutes to find something faster.');
+    }
+    run('UPDATE carts SET restaurant_id = ? WHERE user_id = ?', restaurant.id, user.id);
+    run('INSERT INTO cart_items (user_id, dish_id, quantity, note) VALUES (?,?,?,?) ON CONFLICT(user_id, dish_id) DO UPDATE SET quantity = excluded.quantity, note = COALESCE(excluded.note, note)',
+      user.id, dish.id, newQty, opts.note?.slice(0, 80) ?? null);
+    return touched(user);
+  });
+}
+
+/** Set the absolute quantity of a line; 0 removes it. */
+export function updateCartItem(user: User, dishId: string, quantity: number): CartView {
+  if (!Number.isInteger(quantity) || quantity < 0) throw new AppError('VALIDATION', 'Quantity must be a whole number, 0 or more.');
+  if (quantity > config.maxQuantityPerLine) throw new AppError('QUANTITY_LIMIT', `At most ${config.maxQuantityPerLine} of one dish per order.`);
+  const dish = getDish(dishId);
+  return tx(() => {
+    const c = load(user.id);
+    const line = c.lines.find((l) => l.dish.id === dish.id);
+    if (!line) throw new AppError('NOT_FOUND', `${dish.name} (${dish.id}) is not in the cart.`, 'Call view_cart to see the dish ids in the cart.');
+    if (quantity === 0) {
+      run('DELETE FROM cart_items WHERE user_id = ? AND dish_id = ?', user.id, dish.id);
+      if (c.lines.length === 1) run('UPDATE carts SET restaurant_id = NULL WHERE user_id = ?', user.id);
+    } else {
+      const newTotal = totalOf(c.lines) + dish.price * (quantity - line.quantity);
+      if (quantity > line.quantity && c.constraints.max_total !== undefined && newTotal > c.constraints.max_total) {
+        throw new AppError('BUDGET_EXCEEDED', `${quantity} × ${dish.name} would make the total ₹${newTotal}, above the ₹${c.constraints.max_total} limit the user set for this order.`,
+          'Tell the user the new total and ask if they want to raise the limit.');
+      }
+      run('UPDATE cart_items SET quantity = ? WHERE user_id = ? AND dish_id = ?', quantity, user.id, dish.id);
+    }
+    return touched(user);
+  });
+}
+
+export function clearCart(user: User, opts: { keepConstraints?: boolean } = {}): CartView {
+  return tx(() => {
+    ensureCart(user.id);
+    run('DELETE FROM cart_items WHERE user_id = ?', user.id);
+    run('UPDATE carts SET restaurant_id = NULL' + (opts.keepConstraints ? '' : ", constraints = '{}'") + ' WHERE user_id = ?', user.id);
+    return touched(user);
+  });
+}
+
+export interface ConstraintsInput {
+  avoid_allergens?: unknown; diet?: unknown; max_total?: unknown; max_eta_minutes?: unknown; reset?: boolean;
+}
+
+/**
+ * Record what the user said for this order ("no peanuts", "under 300", "in 30 minutes").
+ * Allergens accumulate; items already in the cart that now violate a rule are removed and reported.
+ */
+export function setConstraints(user: User, input: ConstraintsInput): { cart: CartView; removed: Array<{ dish_id: string; name: string; reason: string }> } {
+  return tx(() => {
+    ensureCart(user.id);
+    const c = load(user.id);
+    const next: OrderConstraints = input.reset ? {} : { ...c.constraints };
+    if (input.avoid_allergens !== undefined) {
+      next.avoid_allergens = [...new Set([...(next.avoid_allergens ?? []), ...normalizeAllergens(input.avoid_allergens)])].sort();
+    }
+    if (input.diet !== undefined && input.diet !== null) {
+      const d = normalizeDiet(input.diet);
+      if (!d) throw new AppError('VALIDATION', `Unknown diet "${String(input.diet)}".`, 'Use one of: veg, jain, eggetarian, nonveg.');
+      next.diet = d;
+    }
+    for (const key of ['max_total', 'max_eta_minutes'] as const) {
+      const v = input[key];
+      if (v === null) delete next[key];
+      else if (v !== undefined) {
+        const n = Math.floor(Number(v));
+        if (!Number.isFinite(n) || n <= 0) throw new AppError('VALIDATION', `${key} must be a positive number.`);
+        next[key] = n;
+      }
+    }
+    run('UPDATE carts SET constraints = ? WHERE user_id = ?', JSON.stringify(next), user.id);
+    const rules = effectiveRules(user, next);
+    const removed: Array<{ dish_id: string; name: string; reason: string }> = [];
+    for (const l of c.lines) {
+      const v = checkDish(l.dish, rules);
+      if (!v.ok) {
+        run('DELETE FROM cart_items WHERE user_id = ? AND dish_id = ?', user.id, l.dish.id);
+        removed.push({ dish_id: l.dish.id, name: l.dish.name, reason: v.reason });
+      }
+    }
+    if (removed.length === c.lines.length && c.lines.length) run('UPDATE carts SET restaurant_id = NULL WHERE user_id = ?', user.id);
+    return { cart: touched(user), removed };
+  });
+}
+
+// ---------- preview / place ----------
+
+function fingerprint(user: User, c: Loaded): string {
+  const body = JSON.stringify({
+    u: user.id, r: c.restaurant?.id, a: [user.address, user.lat, user.lng],
+    i: c.lines.map((l) => [l.dish.id, l.quantity, l.dish.price]).sort(),
+  });
+  return createHash('sha256').update(body).digest('hex');
+}
+
+/** Re-run every rule against the cart as it is now. Used by both preview and place. */
+function validateForOrder(user: User, c: Loaded): void {
+  if (!c.restaurant || c.lines.length === 0) throw new AppError('CART_EMPTY', 'The cart is empty.', 'Add at least one dish with add_to_cart first.');
+  for (const l of c.lines) assertOrderable(user, l.dish, c.restaurant, c.constraints);
+  const total = totalOf(c.lines);
+  if (c.constraints.max_total !== undefined && total > c.constraints.max_total) {
+    throw new AppError('BUDGET_EXCEEDED', `Cart total ₹${total} is above the ₹${c.constraints.max_total} limit the user set for this order.`, 'Remove or swap items, or ask the user to raise the limit.');
+  }
+}
+
+export interface PreviewView {
+  confirmation_id: string;
+  expires_at: string;
+  expires_in_seconds: number;
+  cart: CartView;
+  total: number;
+  eta_minutes: number;
+  requires_reconfirmation: boolean;
+  reconfirmation_reasons: string[];
+  next_step: string;
+}
+
+export function previewOrder(user: User): PreviewView {
+  return tx(() => {
+    const c = load(user.id);
+    validateForOrder(user, c);
+    const cart = view(user, c);
+    const reasons = reconfirmReasons(user, cart.total);
+    const id = `cnf_${randomBytes(18).toString('base64url')}`;
+    const expiresAt = now() + config.confirmationTtlSeconds * 1000;
+    // Only the newest preview is valid.
+    run('UPDATE confirmations SET superseded = 1 WHERE user_id = ? AND used_at IS NULL', user.id);
+    run('INSERT INTO confirmations (id, user_id, cart_hash, total, reconfirm_reasons, created_at, expires_at) VALUES (?,?,?,?,?,?,?)',
+      id, user.id, fingerprint(user, c), cart.total, JSON.stringify(reasons), now(), expiresAt);
+    return {
+      confirmation_id: id,
+      expires_at: new Date(expiresAt).toISOString(),
+      expires_in_seconds: config.confirmationTtlSeconds,
+      cart,
+      total: cart.total,
+      eta_minutes: cart.eta_minutes!,
+      requires_reconfirmation: reasons.length > 0,
+      reconfirmation_reasons: reasons,
+      next_step: reasons.length
+        ? 'Show this summary to the user and wait for an explicit yes. Then, because of the reasons listed, ask a SECOND time stating the total, and only after that second yes call place_order with user_reconfirmed=true.'
+        : 'Show this summary (items, total, ETA, address) to the user and wait for an explicit yes before calling place_order with this confirmation_id.',
+    };
+  });
+}
+
+export function placeOrder(user: User, confirmationId: unknown, userReconfirmed = false): OrderView {
+  if (typeof confirmationId !== 'string' || !confirmationId.trim()) {
+    throw new AppError('CONFIRMATION_REQUIRED', 'place_order needs the confirmation_id returned by preview_order.', 'Call preview_order, show the summary to the user, and wait for a yes.');
+  }
+  return tx(() => {
+    const conf = get<Record<string, any>>('SELECT * FROM confirmations WHERE id = ? AND user_id = ?', confirmationId.trim(), user.id);
+    // An id that belongs to another user is indistinguishable from one that never existed.
+    if (!conf) throw new AppError('CONFIRMATION_INVALID', 'That confirmation id is not valid for this user.', 'Call preview_order to get a fresh confirmation id.');
+    if (conf.used_at) throw new AppError('CONFIRMATION_USED', 'That confirmation id was already used to place an order.', 'The order exists; use track_order.', { order_id: conf.order_id });
+    if (conf.expires_at < now()) throw new AppError('CONFIRMATION_EXPIRED', 'That confirmation id has expired.', 'Call preview_order again and re-confirm with the user.');
+    const c = load(user.id);
+    if (conf.superseded || conf.cart_hash !== fingerprint(user, c)) {
+      throw new AppError('CART_CHANGED', 'The cart or delivery address changed after this preview, so the confirmation no longer matches.', 'Call preview_order again and show the user the new summary.');
+    }
+    validateForOrder(user, c);
+    const total = totalOf(c.lines);
+    const reasons = reconfirmReasons(user, total);
+    if (reasons.length && userReconfirmed !== true) {
+      throw new AppError('RECONFIRMATION_REQUIRED', `This order needs a second confirmation: ${reasons.join(' ')}`,
+        'Ask the user again, stating the total. Only if they say yes again, call place_order with the same confirmation_id and user_reconfirmed=true.', { total, reasons });
+    }
+    const travel = travelFor(c.restaurant!, user).travelMinutes;
+    const order = createOrder(user, c.restaurant!, c.lines, total, travel, conf.id);
+    run('UPDATE confirmations SET used_at = ?, order_id = ? WHERE id = ?', now(), order.order_id, conf.id);
+    run('DELETE FROM cart_items WHERE user_id = ?', user.id);
+    run("UPDATE carts SET restaurant_id = NULL, constraints = '{}', updated_at = ? WHERE user_id = ?", now(), user.id);
+    publish({ type: 'cart', userId: user.id, data: viewCart(user) });
+    return order;
+  });
+}
+
+/** Dishes the user may order at a restaurant, for the group-order page. */
+export function isDishInRestaurant(dishId: string, restaurantId: string): boolean {
+  return catalog().dishes.get(dishId)?.restaurantId === restaurantId;
+}

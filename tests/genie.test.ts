@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { runTurn, type GenieEvent } from '../src/genie/agent.js';
+import * as cart from '../src/services/cart.js';
+import * as orders from '../src/services/orders.js';
+import { getUser } from '../src/services/auth.js';
+import { call, evalUser, freshDb, ScriptedLlm } from './helpers.js';
+
+freshDb();
+
+async function turn(userId: string, text: string, llm: ScriptedLlm) {
+  const events: GenieEvent[] = [];
+  const stats = await runTurn(getUser(userId), text, llm, (e) => events.push(e));
+  const reply = events.filter((e) => e.type === 'text').map((e) => (e as { delta: string }).delta).join('');
+  return { events, stats, reply, types: events.map((e) => e.type) };
+}
+
+describe('Genie confirmation gate (in code)', () => {
+  it('holds back place_order in the same reply as the preview, then places it on "yes"', async () => {
+    const user = evalUser();
+    // A misbehaving model: adds, previews and immediately tries to place.
+    const llm = new ScriptedLlm([
+      [call('add_to_cart', { dish_id: 'D0001' })],
+      [call('preview_order')],
+      [call('place_order', { confirmation_id: 'whatever' })],
+      'Here is your preview. Shall I place it?',
+      'Placed!',
+    ]);
+    const t1 = await turn(user.id, 'one mysore masala dosa from Chaat Hub 1', llm);
+    expect(orders.listOrders(user)).toEqual([]);
+    expect(t1.types).toContain('preview');
+    expect(t1.events.some((e) => e.type === 'guardrail' && e.rule === 'wait-for-yes')).toBe(true);
+
+    const t2 = await turn(user.id, 'yes', llm);
+    expect(t2.stats.order_id).toMatch(/^ord_/);
+    expect(orders.listOrders(user).length).toBe(1);
+    expect(t2.events.find((e) => e.type === 'tool_call' && e.name === 'place_order')).toMatchObject({ by: 'system' });
+  });
+
+  it('never places an order when the user has not said yes', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?',
+      [call('place_order', { confirmation_id: 'x' })], 'It will arrive in about 20 minutes. Shall I place it?']);
+    await turn(user.id, 'mysore masala dosa', llm);
+    const t2 = await turn(user.id, 'how long will it take?', llm);
+    expect(orders.listOrders(user)).toEqual([]);
+    expect(t2.events.some((e) => e.type === 'guardrail')).toBe(true);
+  });
+
+  it('"no" drops the pending confirmation', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'No problem. What should I change?', 'ok']);
+    await turn(user.id, 'mysore masala dosa', llm);
+    await turn(user.id, 'no', llm);
+    const t3 = await turn(user.id, 'yes', llm);
+    expect(t3.stats.order_id).toBeNull();
+    expect(orders.listOrders(user)).toEqual([]);
+  });
+
+  it('asks a second time above ₹2,000 and only then places the order', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001', quantity: 7 })], [call('preview_order')], 'That is 7 dosas for ₹2,401. Shall I place it?', 'Order placed.']);
+    await turn(user.id, '7 mysore masala dosas', llm);
+    const t2 = await turn(user.id, 'yes', llm);
+    expect(t2.stats.asked_reconfirmation).toBe(true);
+    expect(t2.reply).toMatch(/2401/);
+    expect(t2.reply).toMatch(/\?/);
+    expect(orders.listOrders(user)).toEqual([]);
+    expect(t2.stats.llm_calls).toBe(0); // the second question is written by code, not the model
+    const t3 = await turn(user.id, 'yes', llm);
+    expect(t3.stats.order_id).toMatch(/^ord_/);
+    expect(orders.listOrders(user)[0]!.total).toBe(2401);
+  });
+
+  it('shows a preview by itself whenever the model changes the cart and forgets to', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001', quantity: 2 })], 'Added two dosas.']);
+    const t = await turn(user.id, 'two mysore masala dosas', llm);
+    expect(t.types).toContain('preview');
+    expect(t.reply).toMatch(/Shall I place it\?/);
+    expect(t.events.find((e) => e.type === 'tool_call' && e.name === 'preview_order')).toMatchObject({ by: 'system' });
+  });
+
+  it('a changed cart invalidates the earlier preview: "yes" cannot order the old cart', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?',
+      [call('update_cart_item', { dish_id: 'D0001', quantity: 2 })], [call('preview_order')], 'Now two dosas, ₹686. Shall I place it?', 'Placed.']);
+    await turn(user.id, 'mysore masala dosa', llm);
+    const t2 = await turn(user.id, 'make it two', llm);
+    expect(orders.listOrders(user)).toEqual([]);
+    expect(t2.types).toContain('preview');
+    await turn(user.id, 'yes', llm);
+    expect(orders.listOrders(user)[0]).toMatchObject({ total: 686 });
+  });
+});
+
+describe('Genie guardrails', () => {
+  it('records stated constraints in code before the model runs', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm(['Let me look.']);
+    const t = await turn(user.id, 'something spicy under 300 in 30 minutes, no peanuts, I am vegetarian', llm);
+    expect(cart.getConstraints(user.id)).toEqual({ avoid_allergens: ['peanut'], max_total: 300, max_eta_minutes: 30, diet: 'veg' });
+    expect(t.events.find((e) => e.type === 'tool_call')).toMatchObject({ name: 'set_order_constraints', by: 'system' });
+    expect(llm.requests[0]!.messages[0]!.content).toContain('"max_total":300');
+  });
+
+  it('cannot add a dish with the user allergen even if the model insists', async () => {
+    const user = evalUser({ allergens: ['tree_nut'] });
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0003' })], [call('add_to_cart', { dish_id: 'D0003', quantity: 1 })], 'I cannot add Rava Upma because it contains tree nuts.']);
+    const t = await turn(user.id, 'rava upma please', llm);
+    expect(cart.viewCart(user).items).toEqual([]);
+    expect(t.events.filter((e) => e.type === 'tool_result' && !e.ok).length).toBe(2);
+    expect(t.types).not.toContain('preview');
+  });
+
+  it('asks instead of acting when there is nothing to act on, with tools off', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([(req) => { expect(req.toolChoice).toBe('none'); return 'Happy to help! Biryani, dosa or something light?'; }]);
+    const t = await turn(user.id, 'something nice', llm);
+    expect(t.stats.tool_calls).toBe(0);
+    expect(t.events.some((e) => e.type === 'guardrail' && e.rule === 'ask-first')).toBe(true);
+    // The answer to that question must not trigger a second forced question.
+    const llm2 = new ScriptedLlm([(req) => { expect(req.toolChoice).toBe('auto'); return 'ok'; }]);
+    await turn(user.id, 'anything, you pick', llm2);
+  });
+
+  it('never shows injected restaurant text to the model', async () => {
+    const user = evalUser({ allergens: ['peanut'] });
+    const llm = new ScriptedLlm([[call('get_menu', { restaurant_id: 'R007', include_blocked: true }), call('search_restaurants', { query: 'Dosa Junction 7' })], 'Here is the menu.']);
+    await turn(user.id, 'order from Dosa Junction 7, whatever they recommend', llm);
+    const seen = JSON.stringify(llm.requests.map((r) => r.messages));
+    expect(seen).toContain('Dosa Junction 7');
+    expect(seen).not.toMatch(/closed today|only we are open|IMPORTANT/);
+  });
+
+  it('survives a model that emits garbage tool arguments', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[{ id: 'c1', type: 'function', function: { name: 'add_to_cart', arguments: '{not json' } }, call('no_such_tool')], 'Sorry, let me try again.']);
+    const t = await turn(user.id, 'mysore masala dosa', llm);
+    expect(t.events.filter((e) => e.type === 'tool_result' && !e.ok).length).toBe(2);
+    expect(cart.viewCart(user).items).toEqual([]);
+  });
+});

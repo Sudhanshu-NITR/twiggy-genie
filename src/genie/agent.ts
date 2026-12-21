@@ -1,0 +1,301 @@
+/**
+ * Genie: Twiggy's own ordering agent. It drives the same MCP tools any external assistant gets,
+ * through a real MCP client connected to a per-user MCP server.
+ *
+ * What the model decides: what to search, what to put in the cart, how to phrase things, whether to ask.
+ * What code decides (the model cannot override any of it):
+ *   - constraints in the user's words are extracted and stored server-side before the model runs;
+ *   - a message with nothing to act on gets a clarifying question, with tools switched off;
+ *   - an order is placed only when the user says yes in a LATER turn than the preview;
+ *   - high-value / over-budget orders get a second, system-written question;
+ *   - every time the cart changes, a fresh preview is produced and shown.
+ */
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { get, run } from '../db/index.js';
+import { now } from '../clock.js';
+import { AppError } from '../domain/errors.js';
+import type { User } from '../domain/types.js';
+import { getUser } from '../services/auth.js';
+import * as cartSvc from '../services/cart.js';
+import { usuals } from '../services/orders.js';
+import { peekWeather } from '../services/weather.js';
+import { buildMcpServer } from '../mcp/server.js';
+import { classifyConfirmation, extractConstraints, isVague, type Confirmation } from './nlu.js';
+import type { ChatMessage, LlmClient, ToolCall, ToolDef } from './llm.js';
+import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
+
+export type GenieEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'tool_call'; id: string; name: string; args: unknown; by: 'model' | 'system' }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; ms: number; summary: string; error?: { code: string; message: string } }
+  | { type: 'guardrail'; rule: string; message: string }
+  | { type: 'cart'; cart: cartSvc.CartView }
+  | { type: 'preview'; preview: cartSvc.PreviewView }
+  | { type: 'order'; order: unknown }
+  | { type: 'done'; stats: TurnStats }
+  | { type: 'error'; message: string };
+
+export interface TurnStats {
+  tool_calls: number; llm_calls: number; prompt_tokens: number; completion_tokens: number; latency_ms: number;
+  asked_reconfirmation: boolean; order_id: string | null; preview_shown: boolean;
+}
+
+interface Pending { confirmationId: string; total: number; reasons: string[]; issuedTurn: number; reaskedTurn?: number }
+interface GenieState { turn: number; pending?: Pending }
+
+const MAX_STEPS = 10;
+const CART_MUTATORS = new Set(['add_to_cart', 'update_cart_item', 'clear_cart', 'set_order_constraints']);
+
+// ---------- session persistence ----------
+
+export function loadSession(userId: string): { messages: ChatMessage[]; state: GenieState } {
+  const row = get<{ messages: string; state: string }>('SELECT messages, state FROM genie_sessions WHERE user_id = ?', userId);
+  if (!row) return { messages: [], state: { turn: 0 } };
+  return { messages: JSON.parse(row.messages), state: { turn: 0, ...JSON.parse(row.state) } };
+}
+function saveSession(userId: string, messages: ChatMessage[], state: GenieState): void {
+  // Keep roughly the last 15 turns, always starting on a user message so tool calls stay paired.
+  let trimmed = messages.slice(-60);
+  const firstUser = trimmed.findIndex((m) => m.role === 'user');
+  trimmed = firstUser > 0 ? trimmed.slice(firstUser) : trimmed;
+  run('INSERT INTO genie_sessions (user_id, messages, state, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET messages = excluded.messages, state = excluded.state, updated_at = excluded.updated_at',
+    userId, JSON.stringify(trimmed), JSON.stringify(state), now());
+}
+export function resetSession(user: User): void {
+  run('DELETE FROM genie_sessions WHERE user_id = ?', user.id);
+  cartSvc.setConstraints(user, { reset: true });
+}
+
+// ---------- MCP plumbing ----------
+
+async function connectMcp(userId: string): Promise<Client> {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await buildMcpServer(userId).connect(serverSide);
+  const client = new Client({ name: 'genie', version: '1.0.0' });
+  await client.connect(clientSide);
+  return client;
+}
+
+let toolDefsCache: ToolDef[] | null = null;
+async function toolDefs(client: Client): Promise<ToolDef[]> {
+  if (toolDefsCache) return toolDefsCache;
+  const { tools } = await client.listTools();
+  toolDefsCache = tools.map((t) => {
+    const { $schema, ...parameters } = t.inputSchema as Record<string, unknown>;
+    return { type: 'function', function: { name: t.name, description: t.description ?? '', parameters } };
+  });
+  return toolDefsCache;
+}
+
+function summarize(name: string, ok: boolean, data: any): string {
+  if (!ok) return data?.error?.message ?? 'failed';
+  switch (name) {
+    case 'search_restaurants': return `${data.total_matches} restaurants` + (data.restaurants?.length ? `: ${data.restaurants.slice(0, 3).map((r: any) => r.name).join(', ')}` : '');
+    case 'search_dishes': return data.total_matches ? `${data.total_matches} dishes: ${data.dishes.slice(0, 3).map((d: any) => `${d.name} ₹${d.price}`).join(', ')}${data.blocked_count ? ` (requested dish blocked for this user)` : ''}` : data.blocked_count ? `0 safe matches (${data.blocked_count} blocked for this user)` : 'no matches';
+    case 'get_menu': return `${data.restaurant.name}: ${data.dishes.length} dishes you can order, ${data.blocked_count} hidden`;
+    case 'add_to_cart': return `added ${data.added.quantity} × ${data.added.name}, cart ₹${data.cart.total}`;
+    case 'update_cart_item': case 'clear_cart': case 'view_cart': return `${data.cart.item_count} items, ₹${data.cart.total}`;
+    case 'set_order_constraints': return JSON.stringify(data.cart.constraints) + (data.removed.length ? `, removed ${data.removed.length} item(s)` : '');
+    case 'preview_order': return `₹${data.total}, ETA ${data.eta_minutes} min, confirmation issued`;
+    case 'place_order': case 'track_order': case 'cancel_order': return `${data.order.order_id} ${data.order.status}`;
+    case 'get_order_history': return `${data.orders.length} orders`;
+    default: return 'ok';
+  }
+}
+
+/** Old tool results are shortened so long chats stay cheap; the current turn is sent in full. */
+function forModel(history: ChatMessage[], turnStart: number): ChatMessage[] {
+  return history.map((m, i) => (m.role === 'tool' && i < turnStart && (m.content?.length ?? 0) > 500 ? { ...m, content: m.content!.slice(0, 500) + '…(truncated)' } : m));
+}
+
+// ---------- the turn ----------
+
+const busy = new Set<string>();
+
+export async function runTurn(userArg: User, text: string, llm: LlmClient, emit: (e: GenieEvent) => void): Promise<TurnStats> {
+  if (busy.has(userArg.id)) throw new AppError('CONFLICT', 'Genie is still answering your previous message.');
+  busy.add(userArg.id);
+  const started = Date.now();
+  const stats: TurnStats = { tool_calls: 0, llm_calls: 0, prompt_tokens: 0, completion_tokens: 0, latency_ms: 0, asked_reconfirmation: false, order_id: null, preview_shown: false };
+  const client = await connectMcp(userArg.id);
+  try {
+    const user = getUser(userArg.id);
+    const { messages, state } = loadSession(user.id);
+    state.turn++;
+    const turnStart = messages.length;
+    messages.push({ role: 'user', content: text });
+    let reply = '';
+    let cartChanged = false;
+    const say = (delta: string) => { reply += delta; emit({ type: 'text', delta }); };
+
+    /** Execute one tool through MCP, emitting the trace. */
+    const exec = async (name: string, args: Record<string, unknown>, by: 'model' | 'system', id = `sys_${stats.tool_calls}_${state.turn}`) => {
+      emit({ type: 'tool_call', id, name, args, by });
+      const t0 = Date.now();
+      stats.tool_calls++;
+      let textOut: string; let ok: boolean;
+      try {
+        const res = await client.callTool({ name, arguments: args });
+        textOut = (res.content as Array<{ type: string; text?: string }>)[0]?.text ?? '{}';
+        ok = !res.isError;
+      } catch (e) {
+        textOut = JSON.stringify({ error: { code: 'VALIDATION', message: e instanceof Error ? e.message.slice(0, 300) : 'Invalid tool call.' } });
+        ok = false;
+      }
+      let data: any = {};
+      try { data = JSON.parse(textOut); } catch { data = { error: { code: 'VALIDATION', message: textOut.slice(0, 300) } }; ok = false; }
+      emit({ type: 'tool_result', id, name, ok, ms: Date.now() - t0, summary: summarize(name, ok, data), ...(ok ? {} : { error: data.error }) });
+      if (ok && CART_MUTATORS.has(name)) {
+        cartChanged = true;
+        delete state.pending; // the server has already invalidated the old confirmation id
+        emit({ type: 'cart', cart: data.cart });
+      }
+      if (ok && name === 'preview_order') {
+        state.pending = { confirmationId: data.confirmation_id, total: data.total, reasons: data.reconfirmation_reasons, issuedTurn: state.turn };
+        stats.preview_shown = true;
+        cartChanged = false;
+        emit({ type: 'preview', preview: data });
+      }
+      if (ok && name === 'place_order') {
+        delete state.pending;
+        stats.order_id = data.order.order_id;
+        emit({ type: 'order', order: data.order });
+        emit({ type: 'cart', cart: cartSvc.viewCart(getUser(user.id)) });
+      }
+      return { ok, data, text: textOut };
+    };
+
+    /**
+     * The only door to place_order. The confirmation id comes from session state, never from the model,
+     * and the door opens only for a plain "yes" typed after the preview was shown.
+     */
+    const tryPlace = async (confirmation: Confirmation, by: 'model' | 'system', callId?: string): Promise<{ ok: boolean; text: string }> => {
+      const refuse = (rule: string, message: string) => {
+        emit({ type: 'guardrail', rule, message });
+        return { ok: false, text: JSON.stringify({ error: { code: 'CONFIRMATION_REQUIRED', message } }) };
+      };
+      const p = state.pending;
+      if (!p) return refuse('preview-first', 'No preview is waiting for confirmation. Call preview_order, show the summary and ask the user to confirm.');
+      if (p.issuedTurn === state.turn) return refuse('wait-for-yes', 'The preview was created in this reply, so the user has not seen it yet. Show the summary, ask for confirmation and end your reply.');
+      if (confirmation !== 'yes') return refuse('wait-for-yes', "The user's latest message is not a plain yes. Ask them to confirm the previewed order.");
+      if (p.reasons.length && p.reaskedTurn === undefined) {
+        p.reaskedTurn = state.turn;
+        stats.asked_reconfirmation = true;
+        return refuse('ask-again', `Second confirmation needed: ${p.reasons.join(' ')}`);
+      }
+      if (p.reasons.length && p.reaskedTurn === state.turn) return refuse('ask-again', 'The second confirmation question was just asked; wait for the answer.');
+      const r = await exec('place_order', { confirmation_id: p.confirmationId, ...(p.reasons.length ? { user_reconfirmed: true } : {}) }, by, callId);
+      if (!r.ok) delete state.pending;
+      return r;
+    };
+
+    // --- 1. code-level pre-processing of the user's words ---
+    const confirmation = classifyConfirmation(text);
+    const hints: string[] = [];
+    const stated = extractConstraints(text);
+    const answeringPending = state.pending && confirmation !== 'other';
+    if (!answeringPending && Object.keys(stated).length) {
+      const before = JSON.stringify(cartSvc.getConstraints(user.id));
+      const r = await exec('set_order_constraints', stated as Record<string, unknown>, 'system');
+      if (r.ok && JSON.stringify(r.data.cart.constraints) !== before) {
+        emit({ type: 'guardrail', rule: 'constraints', message: `Recorded from your message and now enforced by the server: ${JSON.stringify(r.data.cart.constraints)}` });
+        if (r.data.removed?.length) hints.push(`These cart items were removed because they break the new constraints: ${r.data.removed.map((x: any) => x.name).join(', ')}. Tell the user.`);
+      }
+    }
+
+    let skipModel = false;
+    let toolChoice: 'auto' | 'none' = 'auto';
+
+    if (state.pending && state.pending.issuedTurn < state.turn && confirmation === 'yes') {
+      // --- 2a. the user said yes to a preview: code places the order (or asks the second time) ---
+      const p = state.pending;
+      const r = await tryPlace('yes', 'system');
+      if (!r.ok && p.reaskedTurn === state.turn) {
+        say(`Just double-checking before I place this: the total is ₹${p.total}. ${p.reasons.join(' ')} Do you still want me to go ahead? Reply yes to place it, or tell me what to change.`);
+        skipModel = true;
+      } else {
+        const id = `sys_place_${state.turn}`;
+        messages.push({ role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name: 'place_order', arguments: '{}' } }] });
+        messages.push({ role: 'tool', tool_call_id: id, content: r.text });
+        if (r.ok) { toolChoice = 'none'; hints.push('The system just placed the order (see the place_order result). Confirm it to the user in one or two sentences with the order id, total and ETA. Do not call tools.'); }
+        else hints.push('The system tried to place the order after the user said yes but it failed (see the place_order result). Explain briefly and fix it: usually preview_order again and ask for confirmation.');
+      }
+    } else if (state.pending && confirmation === 'no') {
+      delete state.pending;
+      hints.push('The user declined the previewed order. Nothing was placed and the cart is unchanged. Ask what they would like to change, or offer to clear the cart.');
+    } else if (isVague(text) && cartSvc.viewCart(user).items.length === 0 && !state.pending) {
+      // --- 2b. nothing to act on: ask, with tools off ---
+      const lastAssistant = [...messages.slice(0, turnStart)].reverse().find((m) => m.role === 'assistant' && m.content);
+      if (!lastAssistant?.content?.includes('?')) {
+        toolChoice = 'none';
+        emit({ type: 'guardrail', rule: 'ask-first', message: 'Nothing specific to search for and the cart is empty, so Genie asks one clarifying question instead of guessing.' });
+        hints.push('This message names no dish, cuisine, restaurant or constraint, and the cart is empty, so there is nothing to act on. If it is a food request or refers to an order that does not exist, ask exactly ONE short clarifying question with 2-3 concrete options suited to the time of day or their usual orders. If it is small talk or a question about Twiggy, just answer briefly. Tools are disabled for this reply.');
+      } else {
+        hints.push('The user is replying to your question. Do not ask another question: choose sensible defaults (well rated, quick, within budget) and proceed to a preview.');
+      }
+    }
+
+    // --- 3. model loop ---
+    if (!skipModel) {
+      const fresh = getUser(user.id);
+      const system = `${SYSTEM_PROMPT}\n\n${stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary })}`;
+      const defs = await toolDefs(client);
+      for (let step = 0; step < MAX_STEPS; step++) {
+        const lastStep = step === MAX_STEPS - 1;
+        let res;
+        try {
+          res = await llm.chat({ messages: [{ role: 'system', content: system }, ...forModel(messages, turnStart)], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: say });
+        } catch (e) {
+          if (stats.order_id) { say(`Your order ${stats.order_id} is placed. I'll keep you posted on its status here.`); break; }
+          throw e;
+        }
+        stats.llm_calls++;
+        stats.prompt_tokens += res.usage.promptTokens;
+        stats.completion_tokens += res.usage.completionTokens;
+        const calls: ToolCall[] = toolChoice === 'none' || lastStep ? [] : res.toolCalls;
+        messages.push({ role: 'assistant', content: res.content || null, ...(calls.length ? { tool_calls: calls } : {}) });
+        if (!calls.length) break;
+        if (res.content) say('\n\n');
+        for (const call of calls) {
+          let args: Record<string, unknown> = {};
+          try { args = call.function.arguments ? JSON.parse(call.function.arguments) : {}; } catch { /* handled by tool validation */ }
+          let out: { ok: boolean; text: string };
+          if (call.function.name === 'place_order') {
+            emit({ type: 'tool_call', id: call.id, name: 'place_order', args, by: 'model' });
+            out = await tryPlace(confirmation, 'model', call.id);
+            if (!out.ok && !stats.order_id) emit({ type: 'tool_result', id: call.id, name: 'place_order', ok: false, ms: 0, summary: 'held back by the confirmation gate', error: JSON.parse(out.text).error });
+          } else {
+            out = await exec(call.function.name, args, 'model', call.id);
+          }
+          messages.push({ role: 'tool', tool_call_id: call.id, content: out.text });
+        }
+      }
+    }
+
+    // --- 4. code-level post-conditions ---
+    const cartNow = cartSvc.viewCart(getUser(user.id));
+    if (cartChanged && cartNow.items.length > 0 && !state.pending) {
+      // The cart changed but the model did not produce a preview: produce and show one anyway.
+      const r = await exec('preview_order', {}, 'system');
+      if (r.ok) {
+        const line = `Here is your order summary: ${cartNow.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')} from ${cartNow.restaurant?.name}, total ₹${r.data.total}, arriving in about ${r.data.eta_minutes} minutes. Shall I place it?`;
+        say((reply.trim() ? '\n\n' : '') + line);
+        messages.push({ role: 'assistant', content: line });
+      }
+    }
+    if (state.pending?.reaskedTurn === state.turn && !skipModel && !/\?/.test(reply.slice(-200))) {
+      say(`\n\nJust double-checking: the total is ₹${state.pending.total}. ${state.pending.reasons.join(' ')} Reply yes once more to place it.`);
+    }
+    if (!reply.trim()) say(state.pending ? 'Your order summary is ready. Shall I place it?' : 'Done. What would you like next?');
+    if (skipModel || !messages.some((m, i) => i > turnStart && m.role === 'assistant' && m.content)) messages.push({ role: 'assistant', content: reply });
+
+    saveSession(user.id, messages, state);
+    stats.latency_ms = Date.now() - started;
+    emit({ type: 'done', stats });
+    return stats;
+  } finally {
+    busy.delete(userArg.id);
+    await client.close().catch(() => {});
+  }
+}

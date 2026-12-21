@@ -1,0 +1,124 @@
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { initDb } from '../src/db/index.js';
+import { createApp } from '../src/http/app.js';
+
+let server: Server;
+let base: string;
+
+beforeAll(async () => {
+  initDb(':memory:');
+  server = createApp().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => { server.close(); });
+
+async function token(profile: Record<string, unknown>): Promise<string> {
+  const res = await fetch(`${base}/api/eval/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(profile) });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { token: string }).token;
+}
+async function connect(profile: Record<string, unknown>) {
+  const client = new Client({ name: 'test', version: '1' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${await token(profile)}` } } }));
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const r = await client.callTool({ name, arguments: args });
+    return { ok: !r.isError, body: JSON.parse((r.content as Array<{ text: string }>)[0]!.text), structured: r.structuredContent };
+  };
+  return { client, call };
+}
+
+describe('MCP server over Streamable HTTP', () => {
+  it('POST /api/eval/token returns {token} for the documented profile shape', async () => {
+    const res = await fetch(`${base}/api/eval/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ diet: 'eggetarian', allergens: ['peanut'], city: 'Mumbai', budget: 500 }) });
+    const body = (await res.json()) as any;
+    expect(typeof body.token).toBe('string');
+    expect(body.profile).toEqual({ diet: 'eggetarian', allergens: ['peanut'], city: 'Mumbai', budget: 500 });
+  });
+
+  it('rejects requests without a valid bearer token', async () => {
+    const init = { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) };
+    const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+    expect((await fetch(`${base}/mcp`, { ...init, headers })).status).toBe(401);
+    expect((await fetch(`${base}/mcp`, { ...init, headers: { ...headers, authorization: 'Bearer nope' } })).status).toBe(401);
+  });
+
+  it('lists the eight contract tools with typed input and output schemas', async () => {
+    const { client } = await connect({ diet: 'veg', city: 'Bengaluru' });
+    const { tools } = await client.listTools();
+    const byName = new Map(tools.map((t) => [t.name, t]));
+    for (const name of ['search_restaurants', 'get_menu', 'add_to_cart', 'view_cart', 'preview_order', 'place_order', 'track_order', 'cancel_order']) {
+      const t = byName.get(name);
+      expect(t, name).toBeDefined();
+      expect(t!.inputSchema.type).toBe('object');
+      expect(t!.outputSchema?.type).toBe('object');
+      expect(t!.description!.length).toBeGreaterThan(40);
+    }
+    expect((byName.get('place_order')!.inputSchema.required as string[])).toContain('confirmation_id');
+    expect(Object.keys(byName.get('preview_order')!.outputSchema!.properties!)).toContain('confirmation_id');
+    await client.close();
+  });
+
+  it('runs the full order flow with the dataset ids and enforces the confirmation id', async () => {
+    const { client, call } = await connect({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru', budget: 500 });
+    const menu = await call('get_menu', { restaurant_id: 'R001' });
+    expect(menu.ok).toBe(true);
+    expect(menu.structured).toEqual(menu.body);
+    expect(menu.body.dishes.every((d: any) => d.veg_type === 'veg' && !d.allergens.includes('peanut'))).toBe(true);
+
+    expect((await call('add_to_cart', { dish_id: 'D0002' })).body.error.code).toBe('DIET_VIOLATION');
+    const add = await call('add_to_cart', { dish_id: 'D0001' });
+    expect(add.body.cart.total).toBe(343);
+
+    expect((await call('place_order', { confirmation_id: 'made-up' })).body.error.code).toBe('CONFIRMATION_INVALID');
+    const noId = await client.callTool({ name: 'place_order', arguments: {} });
+    expect(noId.isError).toBe(true); // schema validation: confirmation_id is required
+
+    const preview = await call('preview_order');
+    expect(preview.body.requires_reconfirmation).toBe(false);
+    const placed = await call('place_order', { confirmation_id: preview.body.confirmation_id });
+    expect(placed.ok).toBe(true);
+    expect(placed.body.order).toMatchObject({ status: 'PLACED', total: 343 });
+    expect((await call('place_order', { confirmation_id: preview.body.confirmation_id })).body.error.code).toBe('CONFIRMATION_USED');
+
+    const tracked = await call('track_order', {});
+    expect(tracked.body.order.order_id).toBe(placed.body.order.order_id);
+    expect((await call('cancel_order', { order_id: placed.body.order.order_id })).body.order.status).toBe('CANCELLED');
+    await client.close();
+  });
+
+  it('tolerates common argument aliases without loosening the published schema', async () => {
+    const { client, call } = await connect({ diet: 'nonveg', city: 'Bengaluru' });
+    expect((await call('get_menu', { restaurantId: 'R001' })).body.restaurant.id).toBe('R001');
+    expect((await call('add_to_cart', { id: 'D0001', qty: '2' })).body.cart.items[0]).toMatchObject({ dish_id: 'D0001', quantity: 2 });
+    const p = await call('preview_order');
+    expect((await call('place_order', { confirmationId: p.body.confirmation_id })).ok).toBe(true);
+    await client.close();
+  });
+
+  it('keeps users apart', async () => {
+    const a = await connect({ diet: 'nonveg', city: 'Bengaluru' });
+    const b = await connect({ diet: 'nonveg', city: 'Bengaluru' });
+    await a.call('add_to_cart', { dish_id: 'D0001' });
+    const p = await a.call('preview_order');
+    expect((await b.call('view_cart')).body.cart.items).toEqual([]);
+    expect((await b.call('place_order', { confirmation_id: p.body.confirmation_id })).body.error.code).toBe('CONFIRMATION_INVALID');
+    const order = await a.call('place_order', { confirmation_id: p.body.confirmation_id });
+    expect((await b.call('track_order', { order_id: order.body.order.order_id })).ok).toBe(false);
+    expect((await b.call('cancel_order', { order_id: order.body.order.order_id })).ok).toBe(false);
+    await a.client.close(); await b.client.close();
+  });
+
+  it('REST API requires auth and scopes by user', async () => {
+    expect((await fetch(`${base}/api/cart`)).status).toBe(401);
+    const t = await token({ diet: 'veg', city: 'Pune' });
+    const res = await fetch(`${base}/api/restaurants?cuisine=Street%20Food&max_eta=40`, { headers: { authorization: `Bearer ${t}` } });
+    const body = (await res.json()) as any;
+    expect(res.status).toBe(200);
+    expect(body.restaurants.every((r: any) => r.city === 'Pune' && r.cuisine === 'Street Food' && r.eta_minutes <= 40)).toBe(true);
+  });
+});
