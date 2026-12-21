@@ -32,7 +32,7 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 
 Each call creates a fresh, isolated user with that profile. `diet` is `veg | jain | eggetarian | nonveg`, `city` is one of the six dataset cities, `allergens` and `budget` are optional. The token is the MCP bearer token (and also works on the REST API). It expires after 72 hours.
 
-Real users get a token from the developer console at `/dev`: **MCP connect → Token for my account**. The same page mints test tokens and shows a ready-to-paste client config.
+From the browser: open the app, flip the switch at the top to **For developers**, then either create a developer account (name, email, password) or press **Look around without an account** for a 3-day guest developer. The console's **MCP connect** tab mints test tokens like the curl above, gives a token for your own account, and shows a ready-to-paste client config.
 
 ## Connecting an MCP client
 
@@ -129,16 +129,18 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md): 
 | `/` | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). |
 | `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
 | `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
-| `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, raw tool traces. |
+| `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, raw tool traces. Needs a developer account (see below). |
 
 The customer pages use plain language only. Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
+
+Customers and developers sign in separately. The front page has an **Order food / For developers** switch. Developer sign-up asks for no food profile, and **Look around without an account** creates a guest developer that expires after 3 days. A customer account that opens `/dev` sees a short "this part is for developer accounts" page, and the customer pages never link to the console. `POST /api/eval/token` stays public, as the contract requires.
 
 The "Review order" button is handled in code (`isReviewRequest`): it produces the preview without a model call, and the order still needs a yes.
 
 ## Tests
 
 ```bash
-npm test          # 118 tests, about 2 seconds, no network or LLM needed
+npm test          # 119 tests, about 2 seconds, no network or LLM needed
 npm run typecheck
 ```
 
@@ -159,7 +161,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 | `POST /api/genie/chat` (SSE), `GET /api/genie/session`, `POST /api/genie/reset`, `GET /api/genie/suggestions` | Genie |
 | `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/items`, `POST /api/groups/:code/import` | Group orders |
 
-`GET /api/dev/info` and `POST /api/dev/traps` back the developer console. The trap demo runs the real MCP tool handlers for throwaway users and involves no model.
+`POST /api/auth/signup` takes `role: "developer"`, `POST /api/auth/login` takes `as: "developer"` (customer accounts get 403), and `POST /api/auth/developer-guest` creates a guest developer. `GET /api/dev/info` and `POST /api/dev/traps` back the developer console and need a developer session. The trap demo runs the real MCP tool handlers for throwaway users and involves no model.
 
 ## Good-to-have and bonus features
 

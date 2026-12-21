@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
   lat           REAL NOT NULL,
   lng           REAL NOT NULL,
   is_eval       INTEGER NOT NULL DEFAULT 0,
+  role          TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer','developer')),
   created_at    INTEGER NOT NULL
 );
 

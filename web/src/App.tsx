@@ -6,7 +6,7 @@ import { DevConsole } from './Dev';
 import { GroupPage, GuestPage } from './Group';
 import { Onboarding, ProfilePage } from './Profile';
 import { AgainTile, ArrivesTile, BigOrderTile, BudgetStat, CartTile, EtaStat, GroupTeaser, HeldStat, LookingOut, PicksTile, ProgressTile, RouteTile, UsualTile } from './tiles';
-import { Avatar, Logo, Tile, cx } from './ui';
+import { Avatar, Logo, PillButton, Tile, cx } from './ui';
 
 const NO_META: Meta = { cities: [], cuisines: [], high_value_threshold: 2000, confirmation_ttl_seconds: 600 };
 const ACTIVE = (o: Order) => !['DELIVERED', 'CANCELLED'].includes(o.status);
@@ -28,10 +28,28 @@ export function App() {
 
   const guest = /^\/g\/([A-Za-z0-9]+)/.exec(path);
   if (guest) return <GuestPage code={guest[1]!} />;
-  if (path.startsWith('/dev')) return <DevConsole user={user ?? null} meta={meta} />;
   if (user === undefined) return <div className="min-h-screen grid place-items-center text-mute font-semibold">Setting the table…</div>;
-  if (user === null) return <Onboarding meta={meta} onAuthed={(u) => { setUser(u); go('/'); }} />;
+  const logout = async (then = '/') => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); setUser(null); go(then); };
+  const isDev = path.startsWith('/dev');
+  if (user === null) return <Onboarding meta={meta} side={isDev ? 'developer' : 'customer'} onAuthed={(u) => { setUser(u); go(isDev ? '/dev' : '/'); }} />;
+  if (isDev && user.role === 'developer') return <DevConsole user={user} meta={meta} onLogout={() => logout('/dev')} />;
+  if (isDev) return <DevLocked user={user} onSwitch={() => logout('/dev')} />;
   return <Signed path={path} user={user} setUser={setUser} meta={meta} />;
+}
+
+/** A customer account opened /dev. Nothing technical is shown; they can go back or switch accounts. */
+function DevLocked({ user, onSwitch }: { user: User; onSwitch: () => void }) {
+  return (
+    <div className="min-h-screen px-4 lg:px-10 pt-5 max-w-[880px] mx-auto">
+      <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span></div>
+      <Tile span="" className="mt-10 lg:mt-16">
+        <div className="label">For developers</div>
+        <h1 className="text-[28px] font-extrabold tracking-tight mt-3">This part is for developer accounts</h1>
+        <p className="text-mute mt-2">You're signed in as {user.name}, which is a food-ordering account. To use the developer tools, log out and sign in or sign up under "For developers".</p>
+        <div className="mt-5 flex gap-3 flex-wrap"><PillButton kind="primary" onClick={() => go('/')}>Back to Genie</PillButton><PillButton onClick={onSwitch}>Log out and switch</PillButton></div>
+      </Tile>
+    </div>
+  );
 }
 
 function Signed({ path, user, setUser, meta }: { path: string; user: User; setUser: (u: User | null) => void; meta: Meta }) {
@@ -163,7 +181,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
 
       <footer className={cx('mt-6 flex items-center justify-between text-[12px] text-mute font-medium', !page && 'max-lg:hidden')}>
         <span>Genie never orders until you say yes.</span>
-        <a href="/dev" onClick={(e) => { e.preventDefault(); go('/dev'); }} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] hover:text-ink hover:border-ink">Developer</a>
+        {user.role === 'developer' && <a href="/dev" onClick={(e) => { e.preventDefault(); go('/dev'); }} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] hover:text-ink hover:border-ink">Developer console</a>}
       </footer>
     </div>
   );

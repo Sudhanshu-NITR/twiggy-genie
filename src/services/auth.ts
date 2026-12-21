@@ -6,7 +6,7 @@ import { config } from '../config.js';
 import { AppError } from '../domain/errors.js';
 import { haversineKm, normalizeCity } from '../domain/geo.js';
 import { normalizeAllergens, normalizeDiet } from '../domain/guardrails.js';
-import type { Diet, User } from '../domain/types.js';
+import type { Diet, Role, User } from '../domain/types.js';
 import { cities, cityCentre } from './catalog.js';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -26,7 +26,7 @@ function verifyPassword(password: string, stored: string | null): boolean {
 function rowToUser(r: Record<string, any>): User {
   return {
     id: r.id, email: r.email, name: r.name, diet: r.diet as Diet, allergens: JSON.parse(r.allergens), budget: r.budget,
-    city: r.city, address: r.address, lat: r.lat, lng: r.lng, isEval: !!r.is_eval,
+    city: r.city, address: r.address, lat: r.lat, lng: r.lng, isEval: !!r.is_eval, role: r.role === 'developer' ? 'developer' : 'customer',
   };
 }
 
@@ -77,31 +77,41 @@ function parseProfile(input: ProfileInput, base?: User) {
   return { name, diet, allergens, budget, city, address, lat, lng };
 }
 
-function insertUser(p: ReturnType<typeof parseProfile>, email: string | null, passwordHash: string | null, isEval: boolean): User {
+function insertUser(p: ReturnType<typeof parseProfile>, email: string | null, passwordHash: string | null, isEval: boolean, role: Role = 'customer'): User {
   const id = `usr_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
-  run('INSERT INTO users (id,email,password_hash,name,diet,allergens,budget,city,address,lat,lng,is_eval,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, email, passwordHash, p.name, p.diet, JSON.stringify(p.allergens), p.budget, p.city, p.address, p.lat, p.lng, isEval ? 1 : 0, now());
+  run('INSERT INTO users (id,email,password_hash,name,diet,allergens,budget,city,address,lat,lng,is_eval,role,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, email, passwordHash, p.name, p.diet, JSON.stringify(p.allergens), p.budget, p.city, p.address, p.lat, p.lng, isEval ? 1 : 0, role, now());
   return getUser(id);
 }
 
-export function signup(input: ProfileInput & { email?: unknown; password?: unknown }): { user: User; token: string } {
+/**
+ * Create an account. Developer accounts skip the food profile: they get neutral defaults
+ * (non-veg, no allergens, Bengaluru) that they can change later to try Genie as a customer.
+ */
+export function signup(input: ProfileInput & { email?: unknown; password?: unknown; role?: unknown }): { user: User; token: string } {
+  const role: Role = input.role === 'developer' ? 'developer' : 'customer';
   const email = String(input.email ?? '').trim().toLowerCase();
   const password = String(input.password ?? '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new AppError('VALIDATION', 'Enter a valid email address.');
   if (password.length < 8 || password.length > 200) throw new AppError('VALIDATION', 'Password must be at least 8 characters.');
-  const profile = parseProfile(input);
+  const profile = parseProfile(role === 'developer' ? { diet: 'nonveg', allergens: [], city: 'Bengaluru', ...input } : input);
   return tx(() => {
     if (get('SELECT 1 AS x FROM users WHERE email = ?', email)) throw new AppError('CONFLICT', 'An account with this email already exists.');
-    const user = insertUser(profile, email, hashPassword(password), false);
+    const user = insertUser(profile, email, hashPassword(password), false, role);
     return { user, token: issueToken(user.id, 'session') };
   });
 }
 
-export function login(emailRaw: unknown, passwordRaw: unknown): { user: User; token: string } {
+/** Log in. With `as: 'developer'` (the developer entrance) a customer account is turned away before a session is made. */
+export function login(emailRaw: unknown, passwordRaw: unknown, as?: unknown): { user: User; token: string } {
   const email = String(emailRaw ?? '').trim().toLowerCase();
   const row = get<Record<string, any>>('SELECT * FROM users WHERE email = ?', email);
   if (!verifyPassword(String(passwordRaw ?? ''), row?.password_hash ?? null) || !row) throw new AppError('UNAUTHORIZED', 'Wrong email or password.');
-  return { user: rowToUser(row), token: issueToken(row.id, 'session') };
+  const user = rowToUser(row);
+  if (as === 'developer' && user.role !== 'developer') {
+    throw new AppError('FORBIDDEN', 'This is a customer account.', 'Use "Order food" to sign in with it, or create a developer account.');
+  }
+  return { user, token: issueToken(row.id, 'session') };
 }
 
 export function updateProfile(userId: string, patch: ProfileInput): User {
@@ -137,6 +147,15 @@ export function listApiTokens(userId: string) {
 }
 export function revokeApiToken(userId: string, idPrefix: string): void {
   run("DELETE FROM auth_tokens WHERE user_id = ? AND kind = 'api' AND substr(token_hash,1,12) = ?", userId, idPrefix);
+}
+
+/** "Look around without an account": a throwaway developer user, valid as long as an eval token. */
+export function createGuestDeveloper(): { user: User; token: string } {
+  const p = parseProfile({ name: 'Guest developer', diet: 'nonveg', allergens: [], city: 'Bengaluru' });
+  return tx(() => {
+    const user = insertUser(p, null, null, true, 'developer');
+    return { user, token: issueToken(user.id, 'eval') };
+  });
 }
 
 /** POST /api/eval/token: a fresh, isolated user with the given profile and a bearer token for /mcp. */

@@ -58,6 +58,15 @@ function requireUser(req: Request, _res: Response, next: NextFunction) {
 }
 const u = (req: Request) => (req as Authed).user;
 
+/** The /dev console's data is for developer accounts only (signed in through the developer entrance). */
+function requireDeveloper(req: Request, res: Response, next: NextFunction) {
+  requireUser(req, res, (err?: unknown) => {
+    if (err) return next(err);
+    if (u(req).role !== 'developer') return next(new AppError('FORBIDDEN', 'The developer console needs a developer account.'));
+    next();
+  });
+}
+
 const num = (v: unknown) => (v === undefined || v === '' ? undefined : Number.isFinite(Number(v)) ? Number(v) : undefined);
 const flag = (v: unknown) => (v === undefined ? undefined : /^(1|true|yes)$/i.test(String(v)));
 function filters(q: Request['query']) {
@@ -71,7 +80,7 @@ function filters(q: Request['query']) {
     sort: (['relevance', 'rating', 'eta', 'price'] as const).find((s) => s === q.sort),
   };
 }
-const publicUser = (x: User) => ({ id: x.id, email: x.email, name: x.name, diet: x.diet, allergens: x.allergens, budget: x.budget, city: x.city, address: x.address, lat: x.lat, lng: x.lng });
+const publicUser = (x: User) => ({ id: x.id, email: x.email, name: x.name, role: x.role, guest: x.isEval && x.role === 'developer', diet: x.diet, allergens: x.allergens, budget: x.budget, city: x.city, address: x.address, lat: x.lat, lng: x.lng });
 
 export function createApp() {
   const app = express();
@@ -110,9 +119,14 @@ export function createApp() {
     res.status(201).json({ user: publicUser(user) });
   });
   app.post('/api/auth/login', authLimit, (req, res) => {
-    const { user, token } = auth.login(req.body?.email, req.body?.password);
+    const { user, token } = auth.login(req.body?.email, req.body?.password, req.body?.as);
     setSession(res, token);
     res.json({ user: publicUser(user) });
+  });
+  app.post('/api/auth/developer-guest', rateLimit('dev-guest', 10, 60_000), (_req, res) => {
+    const { user, token } = auth.createGuestDeveloper();
+    setSession(res, token);
+    res.status(201).json({ user: publicUser(user) });
   });
   app.post('/api/auth/logout', (req, res) => {
     if (req.cookies?.[COOKIE]) auth.revokeToken(req.cookies[COOKIE]);
@@ -136,8 +150,8 @@ export function createApp() {
   });
 
   // ---------- developer console (/dev) ----------
-  app.get('/api/dev/info', (_req, res) => { res.json(devInfo(llm.model)); });
-  app.post('/api/dev/traps', rateLimit('traps', 20, 60_000), (_req, res) => { res.json({ traps: runTraps() }); });
+  app.get('/api/dev/info', requireDeveloper, (_req, res) => { res.json(devInfo(llm.model)); });
+  app.post('/api/dev/traps', requireDeveloper, rateLimit('traps', 20, 60_000), (_req, res) => { res.json({ traps: runTraps() }); });
 
   // ---------- catalogue (M2) ----------
   app.get('/api/meta', (_req, res) => { res.json({ cities: catalog.cities(), cuisines: catalog.catalog().cuisines, high_value_threshold: config.highValueThreshold, confirmation_ttl_seconds: config.confirmationTtlSeconds }); });

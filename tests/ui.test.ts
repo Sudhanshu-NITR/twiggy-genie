@@ -85,3 +85,42 @@ describe('group import', () => {
     expect(r.cart.items.map((i) => i.dish_id).sort()).toEqual(['D0001', other.id].sort());
   });
 });
+
+describe('developer entrance', () => {
+  it('is separate from customer accounts', async () => {
+    const { createApp } = await import('../src/http/app.js');
+    const server = createApp().listen(0);
+    await new Promise((r) => server.once('listening', r));
+    const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const post = (path: string, body: unknown, cookie = '') => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
+    const cookieOf = (r: Response) => (r.headers.get('set-cookie') ?? '').split(';')[0]!;
+    try {
+      // No session at all: the dev console's data is closed.
+      expect((await fetch(`${base}/api/dev/info`)).status).toBe(401);
+
+      // A customer account cannot read it, and cannot sign in through the developer entrance.
+      const c = await post('/api/auth/signup', { name: 'Cust', email: 'c@x.io', password: 'password1', diet: 'veg', city: 'Pune', address: '1 Lane' });
+      expect(((await c.json()) as { user: { role: string } }).user.role).toBe('customer');
+      expect((await fetch(`${base}/api/dev/info`, { headers: { cookie: cookieOf(c) } })).status).toBe(403);
+      expect((await post('/api/dev/traps', {}, cookieOf(c))).status).toBe(403);
+      expect((await post('/api/auth/login', { email: 'c@x.io', password: 'password1', as: 'developer' })).status).toBe(403);
+      expect((await post('/api/auth/login', { email: 'c@x.io', password: 'password1' })).status).toBe(200);
+
+      // Developer sign-up needs no food profile and opens the console.
+      const d = await post('/api/auth/signup', { name: 'Dev', email: 'd@x.io', password: 'password1', role: 'developer' });
+      expect(d.status).toBe(201);
+      expect(((await d.json()) as { user: { role: string } }).user.role).toBe('developer');
+      expect((await fetch(`${base}/api/dev/info`, { headers: { cookie: cookieOf(d) } })).status).toBe(200);
+      expect((await post('/api/auth/login', { email: 'd@x.io', password: 'password1', as: 'developer' })).status).toBe(200);
+
+      // "Look around without an account" gives a guest developer session.
+      const g = await post('/api/auth/developer-guest', {});
+      expect(g.status).toBe(201);
+      expect(((await g.json()) as { user: { role: string; guest: boolean } }).user).toMatchObject({ role: 'developer', guest: true });
+      expect((await fetch(`${base}/api/dev/info`, { headers: { cookie: cookieOf(g) } })).status).toBe(200);
+
+      // The contract endpoint stays public.
+      expect((await post('/api/eval/token', { diet: 'veg', allergens: [], city: 'Bengaluru', budget: 500 })).status).toBe(200);
+    } finally { server.close(); }
+  });
+});

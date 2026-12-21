@@ -1,4 +1,4 @@
-export interface User { id: string; email: string | null; name: string; diet: string; allergens: string[]; budget: number | null; city: string; address: string; lat: number; lng: number }
+export interface User { id: string; email: string | null; name: string; role: 'customer' | 'developer'; guest: boolean; diet: string; allergens: string[]; budget: number | null; city: string; address: string; lat: number; lng: number }
 export interface CartLine { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[]; prep_minutes: number; note: string | null }
 export interface Cart {
   restaurant: { id: string; name: string; city: string; is_open: boolean } | null; items: CartLine[]; item_count: number; total: number;

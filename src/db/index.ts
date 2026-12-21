@@ -11,8 +11,15 @@ export function initDb(path: string = config.dbPath): DatabaseSync {
   handle = new DatabaseSync(path);
   if (path !== ':memory:') handle.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   handle.exec(SCHEMA);
+  migrate(handle);
   seedIfEmpty(handle);
   return handle;
+}
+
+/** Add columns that newer versions expect to databases created by older ones. */
+function migrate(h: DatabaseSync): void {
+  const cols = (h.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!cols.includes('role')) h.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'customer'");
 }
 
 export function db(): DatabaseSync {

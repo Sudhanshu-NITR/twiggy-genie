@@ -18,7 +18,10 @@ export interface Dish {
 export interface User {
   id: string; email: string | null; name: string; diet: Diet; allergens: string[];
   budget: number | null; city: string; address: string; lat: number; lng: number; isEval: boolean;
+  /** Developers can open the /dev console. Everyone can order food. */
+  role: Role;
 }
+export type Role = 'customer' | 'developer';
 
 /** Constraints the user stated for the current order. They can only tighten the profile, never loosen it. */
 export interface OrderConstraints {

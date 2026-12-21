@@ -23,7 +23,7 @@ function Copy({ text, label = 'Copy' }: { text: string; label?: string }) {
   return <button type="button" className="rounded-full bg-ink text-white text-[12px] font-bold px-3 py-1 shrink-0" onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); }}>{done ? 'Copied' : label}</button>;
 }
 
-export function DevConsole({ user, meta }: { user: User | null; meta: Meta }) {
+export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; onLogout: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Evals');
   const [info, setInfo] = useState<Info | null>(null);
   const [traps, setTraps] = useState<Trap[] | null>(null);
@@ -38,7 +38,7 @@ export function DevConsole({ user, meta }: { user: User | null; meta: Meta }) {
   const [trapError, setTrapError] = useState('');
   const runTraps = async () => { setTrapBusy(true); setTrapError(''); try { setTraps((await api<{ traps: Trap[] }>('/api/dev/traps', { method: 'POST', body: {} })).traps); } catch (e) { setTrapError((e as Error).message); } finally { setTrapBusy(false); } };
   const evalToken = async () => { const r = await api<{ token: string }>('/api/eval/token', { body: profile }); setToken(r.token); setTokenNote(`Fresh test user: ${profile.diet}, avoids ${profile.allergens.join(', ') || 'nothing'}, ${profile.city}, budget ₹${profile.budget}.`); };
-  const myToken = async () => { const r = await api<{ token: string }>('/api/me/tokens', { body: { label: 'MCP client' } }); setToken(r.token); setTokenNote(`Acts as ${user?.name}. Shown once; revoke it by creating a new account token later.`); };
+  const myToken = async () => { const r = await api<{ token: string }>('/api/me/tokens', { body: { label: 'MCP client' } }); setToken(r.token); setTokenNote(user.guest ? 'Acts as this guest account for its 3 days. Shown once.' : `Acts as ${user.name}, with your food profile. Shown once.`); };
 
   const ev = info?.evals ?? null;
   const [passed, ran] = ev ? ev.summary.task_success.split(' ')[0]!.split('/').map(Number) as [number, number] : [0, 0];
@@ -54,8 +54,15 @@ export function DevConsole({ user, meta }: { user: User | null; meta: Meta }) {
         <div className="flex gap-1 rounded-full bg-white p-1 text-[13px] font-semibold" role="tablist">
           {TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('rounded-full px-4 py-1.5', tab === t ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>{t}</button>)}
         </div>
-        <a href="/" onClick={(e) => { e.preventDefault(); go('/'); }} className="ml-auto text-[13px] font-semibold text-mute hover:text-ink">← Back to customer app</a>
+        <div className="ml-auto flex items-center gap-4 text-[13px] font-semibold">
+          <a href="/" onClick={(e) => { e.preventDefault(); go('/'); }} className="text-mute hover:text-ink">Try Genie as a customer →</a>
+          <span className="text-mute max-sm:hidden">{user.guest ? 'Guest developer' : user.name}</span>
+          <button type="button" onClick={onLogout} className="text-mute hover:text-chilli">Log out</button>
+        </div>
       </div>
+      {user.guest && (
+        <p className="mb-4 bg-amber-bg text-amber-fg rounded-tile px-5 py-3 text-[13px] font-semibold">You're looking around as a guest. This account and its tokens disappear after 3 days. Log out and create a developer account to keep them.</p>
+      )}
 
       {tab === 'Evals' && (
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
@@ -141,7 +148,7 @@ export function DevConsole({ user, meta }: { user: User | null; meta: Meta }) {
               <label>budget<input type="number" className="field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.budget} onChange={(e) => setProfile({ ...profile, budget: Number(e.target.value) })} /></label>
               <label>allergens<select multiple className="field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.allergens} onChange={(e) => setProfile({ ...profile, allergens: [...e.target.selectedOptions].map((o) => o.value) })}>{ALLERGENS.map((a) => <option key={a}>{a}</option>)}</select></label>
             </div>
-            <div className="mt-3 flex gap-2 flex-wrap"><PillButton kind="dark" size="sm" onClick={evalToken}>Get a test token</PillButton>{user && <PillButton size="sm" onClick={myToken}>Token for my account</PillButton>}</div>
+            <div className="mt-3 flex gap-2 flex-wrap"><PillButton kind="dark" size="sm" onClick={evalToken}>Get a test token</PillButton><PillButton size="sm" onClick={myToken}>{user.guest ? 'Token for this guest account' : 'Token for my account'}</PillButton></div>
             {token && <><div className="mt-3 flex items-center gap-2 rounded-inner bg-cream px-3 py-2"><span className="dev text-[12px] flex-1 break-all">Bearer {token}</span><Copy text={token} /></div><p className="text-[12px] text-mute mt-1">{tokenNote}</p></>}
           </Tile>
 

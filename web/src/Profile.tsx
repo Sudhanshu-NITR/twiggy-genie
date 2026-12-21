@@ -1,6 +1,6 @@
 /** Sign up, log in and the food profile. The same bento tiles are used for onboarding and for editing later. */
 import { useState } from 'react';
-import { ALLERGENS, api, go, rupees, type Meta, type User } from './api';
+import { ALLERGENS, ApiError, api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, cap, friendlyError } from './copy';
 import { HelpTip, Logo, PillButton, Tile, cx } from './ui';
 
@@ -83,7 +83,80 @@ export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Fo
 
 const startFood = (u?: User): Food => ({ diet: u?.diet ?? 'veg', allergens: u?.allergens ?? [], budget: u ? u.budget : 500, city: u?.city ?? 'Bengaluru', address: u?.address ?? '', coords: null });
 
-export function Onboarding({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) => void }) {
+/** The front page has two doors: ordering food (customers) and the developer console. The URL says which: / or /dev. */
+export function Onboarding({ meta, side, onAuthed }: { meta: Meta; side: 'customer' | 'developer'; onAuthed: (u: User) => void }) {
+  return (
+    <div className="min-h-screen px-4 lg:px-10 pt-5 pb-10 max-w-[1280px] mx-auto">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px] tracking-tight whitespace-nowrap">Twiggy Genie</span></div>
+        <div className="flex p-1 rounded-full bg-white text-[13px] font-bold" role="tablist" aria-label="Who are you?">
+          {([['customer', 'Order food', '/'], ['developer', 'For developers', '/dev']] as const).map(([k, label, path]) => (
+            <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => go(path)} className={cx('px-4 py-1.5 rounded-full', side === k ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>{label}</button>
+          ))}
+        </div>
+      </div>
+      {side === 'customer' ? <CustomerEntrance meta={meta} onAuthed={onAuthed} /> : <DeveloperEntrance onAuthed={onAuthed} />}
+    </div>
+  );
+}
+
+const PERKS: Array<[string, string]> = [
+  ['Connect over MCP', 'One endpoint, a bearer token, and your assistant can search, build a cart and order.'],
+  ['Test users on demand', 'Mint a token for any diet, allergies, city and budget.'],
+  ['Evals and a live guardrail demo', 'See the latest eval run and watch the allergen, budget and injection traps hold.'],
+  ['Raw traces', "Every tool call behind Genie's replies, with timings."],
+];
+
+function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
+  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [acct, setAcct] = useState({ name: '', email: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<'' | 'form' | 'guest'>('');
+  const a = (k: keyof typeof acct) => (e: React.ChangeEvent<HTMLInputElement>) => setAcct({ ...acct, [k]: e.target.value });
+  const run = async (kind: 'form' | 'guest', fn: () => Promise<{ user: User }>) => {
+    setBusy(kind); setError('');
+    try { onAuthed((await fn()).user); }
+    catch (err) {
+      setError(err instanceof ApiError && err.code === 'FORBIDDEN' ? 'That is a customer account. Sign in with it under "Order food", or create a developer account here.' : friendlyError((err as Error).message));
+    } finally { setBusy(''); }
+  };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run('form', () => api<{ user: User }>(`/api/auth/${mode}`, { body: mode === 'login' ? { email: acct.email, password: acct.password, as: 'developer' } : { ...acct, role: 'developer' } }));
+  };
+  return (
+    <div className="grid lg:grid-cols-12 gap-4 mt-8 lg:mt-14 items-stretch">
+      <Tile span="lg:col-span-7" className="flex flex-col justify-between gap-6 min-h-[260px] lg:min-h-[440px]">
+        <div className="label">For developers</div>
+        <div>
+          <h1 className="text-[34px] lg:text-[48px] font-extrabold tracking-tight leading-[1.05]">Plug Twiggy into your AI assistant.</h1>
+          <p className="text-[15px] text-mute mt-4 max-w-[480px]">The same tools Genie uses, with the same food rules and the same rule that nothing is ordered without a fresh preview.</p>
+        </div>
+        <ul className="grid sm:grid-cols-2 gap-3">
+          {PERKS.map(([title, body]) => <li key={title} className="bg-cream rounded-card p-4"><b className="text-[14px]">{title}</b><p className="text-[12.5px] text-mute mt-1 leading-snug">{body}</p></li>)}
+        </ul>
+      </Tile>
+      <Tile span="lg:col-span-5">
+        <form onSubmit={submit} className="flex flex-col gap-3 h-full">
+          <div className="flex p-1 rounded-full bg-cream text-[13px] font-bold self-start" role="tablist">
+            {(['signup', 'login'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); }} className={cx('px-4 py-1.5 rounded-full', mode === m ? 'bg-ink text-white' : 'text-mute')}>{m === 'signup' ? 'New developer' : 'I have an account'}</button>)}
+          </div>
+          {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
+          <label className="text-[12px] font-semibold text-mute">Email<input className="field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
+          <label className="text-[12px] font-semibold text-mute">Password<input className="field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+          {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters.</p>}
+          {error && <p role="alert" className="text-chilli font-semibold text-[13px]">{error}</p>}
+          <PillButton kind="primary" size="lg" type="submit" disabled={!!busy} className="mt-auto">{busy === 'form' ? 'One moment…' : mode === 'signup' ? 'Create developer account' : 'Log in'}</PillButton>
+          <div className="flex items-center gap-3 text-[12px] text-mute font-semibold" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
+          <PillButton size="lg" disabled={!!busy} onClick={() => run('guest', () => api<{ user: User }>('/api/auth/developer-guest', { method: 'POST', body: {} }))}>{busy === 'guest' ? 'One moment…' : 'Look around without an account'}</PillButton>
+          <p className="text-[12px] text-mute text-center">A throwaway developer account that lasts 3 days.</p>
+        </form>
+      </Tile>
+    </div>
+  );
+}
+
+function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) => void }) {
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [step, setStep] = useState(1);
   const [acct, setAcct] = useState({ name: '', email: '', password: '' });
@@ -104,17 +177,12 @@ export function Onboarding({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User)
   };
 
   return (
-    <form onSubmit={submit} className="min-h-screen px-4 lg:px-10 pt-5 pb-10 max-w-[1280px] mx-auto">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px] tracking-tight">Twiggy Genie</span></div>
-        {mode === 'signup' ? (
-          <div className="flex items-center gap-3"><div className="flex gap-1.5" aria-hidden><span className="w-6 h-1.5 rounded-full bg-ink" /><span className={cx('w-6 h-1.5 rounded-full', step === 2 ? 'bg-ink' : 'bg-line')} /></div><span className="text-[12px] font-semibold text-mute">{step} of 2</span></div>
-        ) : null}
-      </div>
+    <form onSubmit={submit}>
 
       {mode === 'signup' && step === 2 ? (
         <>
           <div className="mt-7 mb-6">
+            <p className="text-[12px] font-semibold text-mute">Step 2 of 2</p>
             <h1 className="text-[28px] font-extrabold tracking-tight">Tell Genie how you eat</h1>
             <p className="text-[14px] text-mute mt-1">Genie will never suggest anything that breaks these.</p>
           </div>
@@ -141,7 +209,7 @@ export function Onboarding({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User)
             {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
             <label className="text-[12px] font-semibold text-mute">Email<input className="field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
             <label className="text-[12px] font-semibold text-mute">Password<input className="field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
-            {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters.</p>}
+            {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters. Next, you'll tell Genie how you eat.</p>}
             {error && <p role="alert" className="text-chilli font-semibold text-[13px]">{error}</p>}
             <PillButton kind="primary" size="lg" type="submit" disabled={busy} className="mt-auto">{busy ? 'One moment…' : mode === 'signup' ? 'Continue' : 'Log in'}</PillButton>
           </Tile>
@@ -178,9 +246,11 @@ export function ProfilePage({ user, meta, onSaved, onLogout }: { user: User; met
         <Tile span="lg:col-span-8" className="flex items-center gap-4 flex-wrap">
           <div className="flex-1 min-w-[220px]">
             <div className="label flex items-center gap-1.5">Use Twiggy in your AI assistant <HelpTip text="Assistants like Claude can order from Twiggy for you, with the same food rules and the same 'ask before ordering' promise." /></div>
-            <p className="text-[13px] mt-2">Already chat with an AI assistant? It can find food and build your cart here too. Setup takes a minute.</p>
+            <p className="text-[13px] mt-2">{user.role === 'developer'
+              ? 'Your developer console has the address, a token for this account and a ready-to-paste setup.'
+              : 'Assistants like Claude can find food and build your cart here too, with the same food rules. Whoever sets up your assistant can create a developer account under "For developers" on the front page.'}</p>
           </div>
-          <PillButton size="sm" onClick={() => go('/dev')}>Show me how</PillButton>
+          {user.role === 'developer' && <PillButton size="sm" onClick={() => go('/dev')}>Open developer console</PillButton>}
         </Tile>
         <Tile span="lg:col-span-4" className="flex items-center justify-between gap-3 flex-wrap">
           <PillButton onClick={onLogout}>Log out</PillButton>
