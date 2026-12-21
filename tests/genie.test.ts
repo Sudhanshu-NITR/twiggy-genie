@@ -140,3 +140,15 @@ describe('Genie guardrails', () => {
     expect(cart.viewCart(user).items).toEqual([]);
   });
 });
+
+describe('tool schemas shown to the model', () => {
+  it('lets optional fields be null and drops the nulls before the real tool runs', async () => {
+    const { nullableOptionals, dropNulls } = await import('../src/genie/agent.js');
+    const s = nullableOptionals({ type: 'object', required: ['query'], properties: { query: { type: 'string' }, max_price: { type: 'integer' }, diet: { enum: ['veg', 'jain'] } } });
+    const p = s.properties as Record<string, any>;
+    expect(p.query.type).toBe('string');
+    expect(p.max_price.type).toEqual(['integer', 'null']);
+    expect(p.diet.anyOf).toEqual([{ enum: ['veg', 'jain'] }, { type: 'null' }]);
+    expect(dropNulls({ query: 'prawn curry', max_price: null, max_eta_minutes: null })).toEqual({ query: 'prawn curry' });
+  });
+});

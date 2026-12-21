@@ -103,8 +103,11 @@ Errors come back as `isError: true` with `{"error": {"code", "message", "hint"}}
 ```bash
 npm run eval                       # all 40 sample intents, in-process, fresh in-memory DB
 npm run eval -- --ids 1-25         # a subset
+npm run eval -- --ids 21-40 --merge   # finish a run later; keeps the earlier results for other ids
 BASE_URL=https://<live-url> npm run eval   # against a deployment
 ```
+
+If the provider's daily token limit runs out mid-run, the harness stops, prints the ids still to run and leaves them out of the scores rather than counting them as failures.
 
 The harness creates a user per intent through `/api/eval/token`, talks to Genie over the real HTTP/SSE endpoint with a scripted simulated user (answers a clarifying question with "you choose", says "yes" to a preview), and scores the result against the **raw dataset**, not against the app's own guardrail code:
 
@@ -140,7 +143,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 119 tests, about 2 seconds, no network or LLM needed
+npm test          # 120 tests, about 2 seconds, no network or LLM needed
 npm run typecheck
 ```
 

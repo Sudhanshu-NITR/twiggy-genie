@@ -85,9 +85,32 @@ async function toolDefs(client: Client): Promise<ToolDef[]> {
   const { tools } = await client.listTools();
   toolDefsCache = tools.map((t) => {
     const { $schema, ...parameters } = t.inputSchema as Record<string, unknown>;
-    return { type: 'function', function: { name: t.name, description: t.description ?? '', parameters } };
+    return { type: 'function', function: { name: t.name, description: t.description ?? '', parameters: nullableOptionals(parameters) } };
   });
   return toolDefsCache;
+}
+
+/**
+ * Some providers (Groq) validate tool arguments against the declared schema and reject the whole
+ * reply when a model writes `null` for an optional field. The schema the model sees therefore
+ * allows null on optional top-level fields; `dropNulls` removes them again before the real,
+ * strict MCP tool runs.
+ */
+export function nullableOptionals(schema: Record<string, unknown>): Record<string, unknown> {
+  const props = schema.properties as Record<string, Record<string, unknown>> | undefined;
+  if (!props) return schema;
+  const required = new Set((schema.required as string[] | undefined) ?? []);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (required.has(k)) out[k] = v;
+    else if (typeof v.type === 'string') out[k] = { ...v, type: [v.type, 'null'] };
+    else out[k] = { anyOf: [v, { type: 'null' }] };
+  }
+  return { ...schema, properties: out };
+}
+
+export function dropNulls(args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null));
 }
 
 function summarize(name: string, ok: boolean, data: any): string {
@@ -246,7 +269,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       if (!lastAssistant?.content?.includes('?')) {
         toolChoice = 'none';
         emit({ type: 'guardrail', rule: 'ask-first', message: 'Nothing specific to search for and the cart is empty, so Genie asks one clarifying question instead of guessing.' });
-        hints.push('This message names no dish, cuisine, restaurant or constraint, and the cart is empty, so there is nothing to act on. If it is a food request or refers to an order that does not exist, ask exactly ONE short clarifying question with 2-3 concrete options suited to the time of day or their usual orders. If it is small talk or a question about Twiggy, just answer briefly. Tools are disabled for this reply.');
+        hints.push('This message names no dish, cuisine, restaurant or constraint, and the cart is empty, so there is nothing to act on. If it is a food request or refers to an order that does not exist, ask exactly ONE short clarifying question and use exactly one question mark in the whole reply. Offer 2-3 kinds of food suited to the time of day or their usual orders (for example \"something spicy, a light bowl or a biryani\") inside that one question. Do not name specific dishes, restaurants or prices: you have not searched yet, so they would be made up. If it is small talk or a question about Twiggy, just answer briefly. Tools are disabled for this reply.');
       } else {
         hints.push('The user is replying to your question. Do not ask another question: choose sensible defaults (well rated, quick, within budget) and proceed to a preview.');
       }
@@ -275,7 +298,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         if (res.content) say('\n\n');
         for (const call of calls) {
           let args: Record<string, unknown> = {};
-          try { args = call.function.arguments ? JSON.parse(call.function.arguments) : {}; } catch { /* handled by tool validation */ }
+          try { args = call.function.arguments ? dropNulls(JSON.parse(call.function.arguments)) : {}; } catch { /* handled by tool validation */ }
           let out: { ok: boolean; text: string };
           if (call.function.name === 'place_order') {
             emit({ type: 'tool_call', id: call.id, name: 'place_order', args, by: 'model' });

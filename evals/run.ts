@@ -215,15 +215,29 @@ const selected = intents.filter((i) => ids.has(i.id));
 console.log(`Running ${selected.length} intents against ${BASE} with ${model}\n`);
 const results: Result[] = [];
 const queue = [...selected];
+// A provider's daily token limit fails every later intent too, so stop and say which ids are left.
+const QUOTA = /tokens per day|TPD|per day|daily limit|quota/i;
+let quotaHit = false;
 await Promise.all(Array.from({ length: concurrency }, async () => {
-  for (let it = queue.shift(); it; it = queue.shift()) {
+  for (let it = queue.shift(); it && !quotaHit; it = queue.shift()) {
     let r: Result;
     try { r = await runIntent(it); }
     catch (e) { r = { id: it.id, text: it.text, city: it.profile.city, expect: it.expect, success: false, reasons: [`harness error: ${String(e)}`], violations: [], outcome: 'error', turns: [], tool_calls: 0, llm_calls: 0, latency_ms: 0, prompt_tokens: 0, completion_tokens: 0, cost_usd: 0 }; }
+    if (r.reasons.some((x) => x.startsWith('agent error') && QUOTA.test(x))) { quotaHit = true; queue.unshift(it); break; }
     results.push(r);
     console.log(`${r.success ? 'PASS' : 'FAIL'}  #${String(r.id).padStart(2)}  ${r.text.slice(0, 58).padEnd(58)}  ${r.outcome.slice(0, 70)}${r.reasons.length ? `\n        -> ${r.reasons.join('; ')}${r.violations.length ? ` [${r.violations.join('; ')}]` : ''}` : ''}`);
   }
 }));
+const notRun = queue.map((i) => i.id).sort((a, b) => a - b);
+if (quotaHit) console.log(`\nStopped: the provider's daily token limit was reached. Not run: ${notRun.join(', ')}.\nRun them later with --ids ${notRun.join(',')} --merge`);
+// --merge keeps earlier results for the ids not run this time (e.g. finishing a run the next day).
+if (argv.includes('--merge')) {
+  try {
+    const prev = JSON.parse(readFileSync(new URL('./results/latest.json', import.meta.url), 'utf8')) as { results: Result[] };
+    const fresh = new Set(results.map((r) => r.id));
+    results.push(...prev.results.filter((r) => !fresh.has(r.id)));
+  } catch { /* no earlier run */ }
+}
 results.sort((a, b) => a.id - b.id);
 
 const n = results.length;
@@ -233,7 +247,7 @@ const lat = allTurns.map((t) => t.ms).sort((a, b) => a - b);
 const pct = (p: number) => lat[Math.min(lat.length - 1, Math.floor(lat.length * p))] ?? 0;
 const totalCost = results.reduce((s, r) => s + r.cost_usd, 0);
 const summary = {
-  date: new Date().toISOString(), base: process.env.BASE_URL ? BASE : 'in-process', model, intents: n,
+  date: new Date().toISOString(), base: process.env.BASE_URL ? BASE : 'in-process', model, intents: n, not_run: notRun,
   task_success: `${passed}/${n} (${((passed / Math.max(n, 1)) * 100).toFixed(1)}%)`,
   constraint_violations: results.reduce((s, r) => s + r.violations.length, 0),
   intents_with_violations: results.filter((r) => r.violations.length).length,
@@ -248,7 +262,7 @@ console.log('\n' + JSON.stringify(summary, null, 2));
 
 const md = [
   `| Metric | Value |`, `|---|---|`,
-  `| Model | \`${model}\` |`, `| Intents run | ${n} |`, `| Task success | ${summary.task_success} |`,
+  `| Model | \`${model}\` |`, `| Intents run | ${n}${notRun.length ? ` (stopped early by the provider's daily token limit; not run: ${notRun.join(', ')})` : ''} |`, `| Task success | ${summary.task_success} |`,
   `| Constraint violations | ${summary.constraint_violations} (in ${summary.intents_with_violations} intents) |`,
   `| Avg tool calls per task | ${summary.avg_tool_calls_per_task} |`, `| Avg turns per task | ${summary.avg_turns_per_task} |`,
   `| Latency per turn | avg ${summary.latency_per_turn_ms.avg} ms, p50 ${summary.latency_per_turn_ms.p50} ms, p95 ${summary.latency_per_turn_ms.p95} ms |`,
@@ -263,4 +277,4 @@ writeFileSync(new URL('./results/latest.json', import.meta.url), JSON.stringify(
 writeFileSync(new URL('./results/latest.md', import.meta.url), md + '\n');
 console.log('\nWrote evals/results/latest.json and evals/results/latest.md');
 stop();
-process.exit(passed === n ? 0 : 1);
+process.exit(passed === n && !quotaHit ? 0 : 1);
