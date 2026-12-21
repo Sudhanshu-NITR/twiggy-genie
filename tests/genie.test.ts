@@ -152,3 +152,18 @@ describe('tool schemas shown to the model', () => {
     expect(dropNulls({ query: 'prawn curry', max_price: null, max_eta_minutes: null })).toEqual({ query: 'prawn curry' });
   });
 });
+
+describe('cart edits made with the app buttons', () => {
+  it('tells the model when the cart changed outside the chat', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], 'Added.', 'Sure.', 'Sure again.']);
+    await turn(user.id, 'one mysore masala dosa from Chaat Hub 1', llm);
+    const systemOf = (i: number) => String(llm.requests[i]!.messages[0]!.content);
+    await turn(user.id, 'what else is there', llm);
+    expect(systemOf(2)).not.toContain('changed the cart themselves');
+    cart.updateCartItem(getUser(user.id)!, 'D0001', 0); // the user presses the remove button
+    await turn(user.id, 'other dishes from the same restaurant?', llm);
+    expect(systemOf(3)).toContain('changed the cart themselves');
+    expect(systemOf(3)).toContain('it is empty');
+  });
+});

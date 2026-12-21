@@ -44,7 +44,12 @@ export interface TurnStats {
 }
 
 interface Pending { confirmationId: string; total: number; reasons: string[]; issuedTurn: number; reaskedTurn?: number }
-interface GenieState { turn: number; pending?: Pending }
+interface GenieState { turn: number; pending?: Pending; cartSeen?: string }
+
+/** What the cart looked like when Genie last replied, to notice edits made with the app's buttons. */
+function cartKey(c: cartSvc.CartView): string {
+  return c.items.map((i) => `${i.dish_id}x${i.quantity}`).sort().join(',');
+}
 
 const MAX_STEPS = 10;
 const CART_MUTATORS = new Set(['add_to_cart', 'update_cart_item', 'clear_cart', 'set_order_constraints']);
@@ -220,6 +225,10 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     // --- 1. code-level pre-processing of the user's words ---
     const confirmation = classifyConfirmation(text);
     const hints: string[] = [];
+    const cartAtStart = cartSvc.viewCart(user);
+    if (state.cartSeen !== undefined && state.cartSeen !== cartKey(cartAtStart)) {
+      hints.push(`Since your last reply the user changed the cart themselves with the app's buttons. The cart in STATE is the truth now${cartAtStart.items.length ? `: ${cartAtStart.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')} from ${cartAtStart.restaurant?.name}` : ': it is empty'}. Anything earlier in this conversation about what is in the cart is out of date. "This restaurant" or "the same restaurant" means ${cartAtStart.restaurant?.name ?? 'the restaurant last discussed'}.`);
+    }
     const stated = extractConstraints(text);
     const answeringPending = state.pending && confirmation !== 'other';
     const chips = answeringPending ? [] : understoodChips(text, stated);
@@ -329,6 +338,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     if (!reply.trim()) say(state.pending ? 'Your order summary is ready. Shall I place it?' : 'Done. What would you like next?');
     if (skipModel || !messages.some((m, i) => i > turnStart && m.role === 'assistant' && m.content)) messages.push({ role: 'assistant', content: reply });
 
+    state.cartSeen = cartKey(cartSvc.viewCart(user));
     saveSession(user.id, messages, state);
     stats.latency_ms = Date.now() - started;
     emit({ type: 'done', stats });

@@ -222,6 +222,12 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
     }
   };
 
+  const removeDish = async (d: DishCard) => {
+    setCardError('');
+    try { onCart((await api<{ cart: Cart }>(`/api/cart/items/${encodeURIComponent(d.id)}`, { method: 'DELETE' })).cart); }
+    catch (e) { setCardError(friendlyError((e as Error).message)); }
+  };
+
   const dropRule = async (k: 'max_total' | 'max_eta_minutes' | 'diet' | 'allergen', value?: string) => {
     const c = { ...(cart?.constraints ?? {}) };
     if (k === 'allergen') c.avoid_allergens = (c.avoid_allergens ?? []).filter((a) => a !== value); else delete c[k];
@@ -330,7 +336,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
                   <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
                     {cards.map((d, i) => (
                       <DishCardView key={d.id} dish={d} className={cx('w-[210px] shrink-0 lg:w-auto', i > 2 && 'lg:hidden')} why={whyFor(d, user, cart)} disabled={busy || !!preview}
-                        inCart={cart?.items.find((x) => x.dish_id === d.id)?.quantity ?? 0} onAdd={() => addDish(d)} />
+                        inCart={cart?.items.find((x) => x.dish_id === d.id)?.quantity ?? 0} onAdd={() => addDish(d)} onRemove={() => removeDish(d)} />
                     ))}
                   </div>
                   {isLast && swap && (

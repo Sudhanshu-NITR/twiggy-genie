@@ -115,7 +115,8 @@ export function friendlyError(message: string): string {
 export function quickAnswers(text: string): string[] {
   const clean = (s: string) => s.replace(/\*\*/g, '').replace(/\s*[(\-–:].*$/, '').replace(/[?.!]+$/, '').trim();
   const bullets = text.split('\n').map((l) => /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(l)?.[1]).filter((x): x is string => !!x).map(clean).filter((x) => x.length > 1 && x.length <= 40);
-  if (bullets.length >= 2) return bullets.slice(0, 4);
+  const unique = bullets.filter((b, i) => bullets.findIndex((x) => x.toLowerCase() === b.toLowerCase()) === i);
+  if (unique.length >= 2) return unique.slice(0, 4);
   const q = text.split(/(?<=[.!?])\s+/).reverse().find((s) => s.includes('?') && /\bor\b/.test(s));
   if (!q) return [];
   const m = /(?:like|prefer|want|fancy|for|:|,)?\s*([^,:?]{2,40}(?:,\s*[^,?]{2,40})*,?\s+or\s+[^,?]{2,40})\?/i.exec(q);

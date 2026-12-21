@@ -130,7 +130,7 @@ export function DishArt({ name, className }: { name: string; className?: string 
 }
 
 export interface WhyLine { ok: boolean; text: string }
-export function DishCardView({ dish, inCart, disabled, onAdd, why, className }: { dish: Dish; inCart: number; disabled?: boolean; onAdd: () => void; why: WhyLine[]; className?: string }) {
+export function DishCardView({ dish, inCart, disabled, onAdd, onRemove, why, className }: { dish: Dish; inCart: number; disabled?: boolean; onAdd: () => void; onRemove?: () => void; why: WhyLine[]; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <article className={cx('rounded-card border border-line overflow-hidden bg-white flex flex-col min-w-0', className)}>
@@ -148,10 +148,18 @@ export function DishCardView({ dish, inCart, disabled, onAdd, why, className }: 
             {why.map((w) => <li key={w.text} className="flex gap-1.5"><span className={w.ok ? 'text-leaf font-bold' : 'text-chilli font-bold'}>{w.ok ? '✓' : '!'}</span>{w.text}</li>)}
           </ul>
         )}
-        <button type="button" disabled={disabled} onClick={onAdd}
-          className={cx('mt-auto pt-0 rounded-full font-bold text-[13px] py-1.5 transition-colors duration-150', inCart ? 'bg-leaf/10 text-leaf mt-2' : 'border border-line hover:bg-cream mt-2')}>
-          {inCart ? `Added ✓${inCart > 1 ? ` · ${inCart}` : ''}` : 'Add'}
-        </button>
+        <div className="mt-auto pt-2 flex gap-1.5">
+          <button type="button" disabled={disabled} onClick={onAdd} title={inCart ? 'Add one more' : undefined}
+            className={cx('flex-1 rounded-full font-bold text-[13px] py-1.5 transition-colors duration-150', inCart ? 'bg-leaf/10 text-leaf hover:bg-leaf/20' : 'border border-line hover:bg-cream')}>
+            {inCart ? `Added ✓${inCart > 1 ? ` · ${inCart}` : ''}` : 'Add'}
+          </button>
+          {inCart > 0 && onRemove && (
+            <button type="button" disabled={disabled} onClick={onRemove} aria-label={`Remove ${dish.name} from cart`} title="Remove from cart"
+              className="shrink-0 w-[34px] rounded-[10px] bg-chilli/10 text-chilli hover:bg-chilli hover:text-white grid place-items-center transition-colors duration-150">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -166,8 +174,28 @@ export function Rich({ text }: { text: string }) {
   const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') && p.endsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong> : p));
   const blocks: ReactNode[] = [];
   let list: string[] = [];
-  const flush = () => { if (list.length) { blocks.push(<ul key={blocks.length} className="list-disc pl-5 space-y-0.5">{list.map((l, i) => <li key={i}>{bold(l)}</li>)}</ul>); list = []; } };
+  let table: string[][] = [];
+  const flush = () => {
+    if (list.length) { blocks.push(<ul key={blocks.length} className="list-disc pl-5 space-y-0.5">{list.map((l, i) => <li key={i}>{bold(l)}</li>)}</ul>); list = []; }
+    if (table.length) {
+      const [head, ...rows] = table;
+      blocks.push(
+        <div key={blocks.length} className="overflow-x-auto"><table className="text-[13px] border-collapse">
+          <thead><tr>{head!.map((h, i) => <th key={i} className="text-left font-semibold text-mute pr-4 pb-1">{bold(h)}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="pr-4 py-1">{bold(c)}</td>)}</tr>)}</tbody>
+        </table></div>,
+      );
+      table = [];
+    }
+  };
   for (const line of text.split('\n')) {
+    // Models sometimes answer with a Markdown table despite the prompt; show it as a table, not as pipes.
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      if (list.length) { const t = table; table = []; flush(); table = t; }
+      if (!/^\s*\|[\s:|-]+\|\s*$/.test(line)) table.push(line.trim().slice(1, -1).split('|').map((c) => c.trim()));
+      continue;
+    }
+    if (table.length) flush();
     const m = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
     if (m) list.push(m[1]!);
     else { flush(); if (line.trim()) blocks.push(<p key={blocks.length}>{bold(line.replace(/^#+\s*/, ''))}</p>); }
