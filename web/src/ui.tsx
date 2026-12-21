@@ -1,5 +1,6 @@
 /** Shared Warm Bento pieces: Tile, StatTile, Chip, PillButton, HelpTip, DishCard and small marks. */
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { rupees, type DishCard as Dish } from './api';
 import { dishPhotoUrl } from './photos';
 import { useTheme } from './theme';
@@ -18,7 +19,8 @@ export function StatTile({ label, value, unit, note, help, span = 'col-span-1', 
       <p className="text-[12px] font-semibold text-mute flex items-center gap-1.5">{label}{help && <HelpTip text={help} />}</p>
       <div>
         <p className={cx('text-[40px] font-extrabold leading-none tracking-tight', tone === 'leaf' && 'text-leaf-ink', tone === 'chilli' && 'text-chilli-ink')}>{value}{unit && <span className="text-[15px] font-bold text-mute ml-1">{unit}</span>}</p>
-        {note && <p className="text-[11px] text-mute mt-2 font-medium">{note}</p>}
+        {/* The note line is always there, so numbers in neighbouring tiles share a baseline. */}
+        <p className="text-[11px] text-mute mt-2 font-medium" aria-hidden={note ? undefined : true}>{note || '\u00a0'}</p>
       </div>
     </section>
   );
@@ -46,23 +48,119 @@ export function PillButton({ kind = 'plain', size = 'md', className, children, .
   );
 }
 
-/** A small ? that opens a one-sentence plain explanation. */
+/**
+ * A small ? that opens a one-sentence plain explanation. The bubble is drawn in a layer above the page
+ * (a portal), so no tile can clip or cover it, and it is kept inside the window.
+ */
 export function HelpTip({ text, side = 'top' }: { text: string; side?: 'top' | 'bottom' }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
   const id = useId();
-  const ref = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!open || !btn.current) { setPos(null); return; }
+    const place = () => {
+      const r = btn.current!.getBoundingClientRect();
+      const w = Math.min(240, innerWidth - 16);
+      const h = tip.current?.offsetHeight ?? 64;
+      const below = side === 'bottom' ? r.bottom + 8 + h < innerHeight : r.top - 8 - h < 0;
+      const left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      setPos({ left, top: below ? r.bottom + 8 : r.top - 8 - h, below });
+    };
+    place();
+    addEventListener('scroll', place, true); addEventListener('resize', place);
+    return () => { removeEventListener('scroll', place, true); removeEventListener('resize', place); };
+  }, [open, side]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !btn.current?.contains(e.target as Node)) setOpen(false); };
     addEventListener('pointerdown', close); addEventListener('keydown', close);
     return () => { removeEventListener('pointerdown', close); removeEventListener('keydown', close); };
   }, [open]);
   return (
-    <span ref={ref} className="relative inline-flex normal-case tracking-normal" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button type="button" aria-label="What does this mean?" aria-expanded={open} aria-describedby={open ? id : undefined} onClick={() => setOpen((o) => !o)}
+    <span className="relative inline-flex normal-case tracking-normal" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button ref={btn} type="button" aria-label="What does this mean?" aria-expanded={open} aria-describedby={open ? id : undefined} onClick={() => setOpen((o) => !o)}
         className="w-4 h-4 rounded-full border border-mute text-mute text-[10px] font-bold grid place-items-center leading-none hover:border-ink hover:text-ink shrink-0">?</button>
-      {open && <span id={id} role="tooltip" className={cx('absolute left-1/2 -translate-x-1/2 w-56 shadow-tile bg-ink text-on-ink text-[12px] font-normal text-left leading-snug rounded-inner p-3 z-30', side === 'top' ? 'bottom-6' : 'top-6')}>{text}</span>}
+      {open && createPortal(
+        <span ref={tip} id={id} role="tooltip" style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: Math.min(240, innerWidth - 16) }}
+          className="fixed z-50 shadow-tile bg-ink text-on-ink text-[12px] font-medium text-left leading-snug rounded-inner px-3 py-2.5 pointer-events-none animate-rise">{text}</span>,
+        document.body,
+      )}
     </span>
+  );
+}
+
+/**
+ * A styled dropdown instead of the browser's native one, so the open list matches the theme.
+ * Keyboard: Enter/Space/arrows open it, arrows move, Enter picks, Escape closes.
+ */
+export function Select<T extends string>({ value, options, onChange, label, className, size = 'md', mono }: {
+  value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void; label?: string; className?: string; size?: 'sm' | 'md'; mono?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const listId = useId();
+  const current = options.find((o) => o.value === value);
+  // The list lives in a portal so a neighbouring tile can never cover it; it opens below the
+  // button, or above when there is no room, and follows the button on scroll.
+  useLayoutEffect(() => {
+    if (!open || !wrap.current) { setPos(null); return; }
+    const place = () => {
+      const r = wrap.current!.getBoundingClientRect();
+      const want = Math.min(256, (list.current?.scrollHeight ?? 256) + 2);
+      const below = innerHeight - r.bottom - 12;
+      const up = below < want && r.top - 12 > below;
+      const maxHeight = Math.max(120, Math.min(256, up ? r.top - 12 : below));
+      setPos({ left: r.left, width: r.width, maxHeight, top: up ? r.top - 6 - Math.min(want, maxHeight) : r.bottom + 6 });
+    };
+    place();
+    addEventListener('scroll', place, true); addEventListener('resize', place);
+    return () => { removeEventListener('scroll', place, true); removeEventListener('resize', place); };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    const close = (e: Event) => { const t = e.target as Node; if (!wrap.current?.contains(t) && !list.current?.contains(t)) setOpen(false); };
+    addEventListener('pointerdown', close);
+    return () => removeEventListener('pointerdown', close);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (v: T) => { onChange(v); setOpen(false); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { setOpen(false); return; }
+    if (!open && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); setOpen(true); return; }
+    if (!open) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(options.length - 1, a + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(options[active]!.value); }
+    else if (e.key === 'Tab') setOpen(false);
+  };
+  return (
+    <div ref={wrap} className={cx('relative', className)}>
+      <button type="button" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId} aria-label={label}
+        aria-activedescendant={open ? `${listId}-${active}` : undefined} onClick={() => setOpen((o) => !o)} onKeyDown={onKey}
+        className={cx('input w-full flex items-center justify-between gap-2 text-left text-ink font-semibold', size === 'sm' ? 'h-9 px-3 text-[12px]' : 'h-11 px-4 text-[14px]', mono && 'dev', open && '!border-saffron')}>
+        <span className="truncate">{current?.label ?? value}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+          className={cx('shrink-0 text-mute transition-transform duration-150', open && 'rotate-180')}><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && createPortal(
+        <ul ref={list} id={listId} role="listbox" aria-label={label} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: pos?.width, maxHeight: pos?.maxHeight }}
+          className={cx('fixed z-50 bg-tile border border-line rounded-inner shadow-tile p-1 overflow-auto scroll-thin animate-rise', mono && 'dev')}>
+          {options.map((o, i) => (
+            <li key={o.value} id={`${listId}-${i}`} role="option" aria-selected={o.value === value} onPointerEnter={() => setActive(i)} onClick={() => pick(o.value)}
+              className={cx('flex items-center justify-between gap-2 rounded-[8px] cursor-pointer', size === 'sm' ? 'px-2.5 py-1.5 text-[12px]' : 'px-3 py-2 text-[14px]', i === active && 'bg-tile-2', o.value === value ? 'font-bold text-ink' : 'font-medium text-ink')}>
+              {o.label}
+              {o.value === value && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="text-leaf-ink" aria-hidden><path d="M5 12l5 5 9-10" /></svg>}
+            </li>
+          ))}
+        </ul>,
+        document.body,
+      )}
+    </div>
   );
 }
 

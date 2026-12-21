@@ -159,7 +159,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
     }).catch(() => {});
   }, [user.id]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [items, preview]);
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [items, preview, swap, cardError]);
 
   // A held price is only good for the cart it was made for, and only until it runs out.
   useEffect(() => { if (preview && cartSig(cart) !== cartSig(preview.cart)) setPreview(null); }, [cart, preview, setPreview]);
@@ -280,11 +280,13 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
           </button>
           {menu && (
-            <div className="absolute right-0 top-11 z-20 w-64 bg-tile border border-line rounded-card p-3 space-y-3 text-[13px]">
+            <div className="absolute right-0 top-11 z-20 w-64 bg-tile border border-line rounded-card shadow-tile p-3 space-y-3 text-[13px] animate-rise">
               {'speechSynthesis' in window && <label className="flex items-center justify-between gap-2 font-semibold">Read replies aloud<input type="checkbox" checked={speakOn} onChange={(e) => { setSpeakOn(e.target.checked); if (!e.target.checked) speechSynthesis.cancel(); }} /></label>}
-              <label className="flex items-center justify-between gap-2 font-semibold">I speak
-                <select className="border border-line rounded-full px-2 py-1 bg-tile" value={lang} onChange={(e) => setLang(e.target.value as 'en-IN' | 'hi-IN')}><option value="en-IN">English</option><option value="hi-IN">Hindi / Hinglish</option></select>
-              </label>
+              <div className="flex items-center justify-between gap-2 font-semibold">I speak
+                <div className="segmented flex text-[12px] font-bold" role="tablist" aria-label="Language for voice">
+                  {([['en-IN', 'English'], ['hi-IN', 'Hinglish']] as const).map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={lang === v} onClick={() => setLang(v)} className={cx('px-2.5 py-1 rounded-full transition-[color,background-color,box-shadow] duration-150', lang === v ? 'text-ink' : 'text-mute hover:text-ink')}>{l}</button>)}
+                </div>
+              </div>
               <button type="button" className="font-bold text-chilli-ink" onClick={reset}>Start a fresh chat</button>
             </div>
           )}

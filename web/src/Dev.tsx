@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ALLERGENS, api, go, type Meta, type User } from './api';
 import type { RawStep } from './copy';
-import { Logo, PillButton, ThemeToggle, Tile, cx } from './ui';
+import { Logo, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
 
 interface EvalRun {
   summary: { date: string; model: string; intents: number; task_success: string; constraint_violations: number; intents_with_violations: number; avg_tool_calls_per_task: number; avg_latency_per_task_ms: number; latency_per_turn_ms: { avg: number; p50: number; p95: number }; cost_usd: { total: number; per_task: number } };
@@ -117,11 +117,11 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
             <Tile span="col-span-2 lg:col-span-12" className="overflow-x-auto">
               <p className="text-[15px] font-bold mb-3">Intents</p>
               <div className="text-[13px] min-w-[720px]">
-                <div className="grid grid-cols-[48px_1fr_90px_70px_70px_1fr] gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-mute border-b border-line"><span>#</span><span>Intent</span><span>Result</span><span>Calls</span><span>Time</span><span>Outcome</span></div>
+                <div className="grid grid-cols-[48px_minmax(0,1fr)_90px_70px_70px_minmax(0,1.4fr)] gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-mute border-b border-line"><span>#</span><span>Intent</span><span>Result</span><span>Calls</span><span>Time</span><span>Outcome</span></div>
                 {ev.results.map((r) => (
-                  <div key={r.id} className={cx('grid grid-cols-[48px_1fr_90px_70px_70px_1fr] gap-3 px-3 py-3', r.success ? 'border-b border-line' : 'rounded-inner bg-chilli/10')}>
+                  <div key={r.id} className={cx('grid grid-cols-[48px_minmax(0,1fr)_90px_70px_70px_minmax(0,1.4fr)] gap-3 px-3 py-3', r.success ? 'border-b border-line' : 'rounded-inner bg-chilli/10')}>
                     <span className="text-mute">{r.id}</span><span>{r.text}</span><span className={cx('font-bold', r.success ? 'text-leaf-ink' : 'text-chilli-ink')}>{r.success ? 'Passed' : 'Failed'}</span>
-                    <span>{r.tool_calls}</span><span>{(r.latency_ms / 1000).toFixed(1)}s</span><span className="text-mute">{r.success ? r.outcome : [...r.reasons, ...r.violations].join('; ')}</span>
+                    <span>{r.tool_calls}</span><span>{(r.latency_ms / 1000).toFixed(1)}s</span><span className="text-mute [overflow-wrap:anywhere]">{r.success ? r.outcome : [...r.reasons, ...r.violations].join('; ')}</span>
                   </div>
                 ))}
               </div>
@@ -143,11 +143,15 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
           <Tile span="col-span-2 lg:col-span-6">
             <p className="text-[15px] font-bold">Bearer token</p>
             <p className="text-[12px] text-mute mt-1">A test token is a brand-new user with the profile below. POST <span className="dev">/api/eval/token</span>.</p>
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px] font-semibold text-mute">
-              <label>diet<select className="input field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.diet} onChange={(e) => setProfile({ ...profile, diet: e.target.value })}>{['veg', 'jain', 'eggetarian', 'nonveg'].map((d) => <option key={d}>{d}</option>)}</select></label>
-              <label>city<select className="input field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })}>{(meta.cities.length ? meta.cities : ['Bengaluru']).map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label>budget<input type="number" className="input field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.budget} onChange={(e) => setProfile({ ...profile, budget: Number(e.target.value) })} /></label>
-              <label>allergens<select multiple className="input field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.allergens} onChange={(e) => setProfile({ ...profile, allergens: [...e.target.selectedOptions].map((o) => o.value) })}>{ALLERGENS.map((a) => <option key={a}>{a}</option>)}</select></label>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-[12px] font-semibold text-mute">
+              <div className="flex flex-col gap-1">diet<Select size="sm" mono label="Diet" value={profile.diet} onChange={(d) => setProfile({ ...profile, diet: d })} options={['veg', 'jain', 'eggetarian', 'nonveg'].map((d) => ({ value: d, label: d }))} /></div>
+              <div className="flex flex-col gap-1">city<Select size="sm" mono label="City" value={profile.city} onChange={(c) => setProfile({ ...profile, city: c })} options={(meta.cities.length ? meta.cities : ['Bengaluru']).map((c) => ({ value: c, label: c }))} /></div>
+              <label>budget<input type="number" min={0} className="input field mt-1 !h-9 !px-3 dev text-ink text-[12px]" value={profile.budget} onChange={(e) => setProfile({ ...profile, budget: Number(e.target.value) })} /></label>
+            </div>
+            <div className="mt-3 text-[12px] font-semibold text-mute">allergens
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {ALLERGENS.map((a) => { const on = profile.allergens.includes(a); return <button key={a} type="button" aria-pressed={on} onClick={() => setProfile({ ...profile, allergens: on ? profile.allergens.filter((x) => x !== a) : [...profile.allergens, a] })} className="chip danger dev px-2.5 py-1 text-[11.5px]">{a}</button>; })}
+              </div>
             </div>
             <div className="mt-3 flex gap-2 flex-wrap"><PillButton kind="dark" size="sm" onClick={evalToken}>Get a test token</PillButton><PillButton size="sm" onClick={myToken}>{user.guest ? 'Token for this guest account' : 'Token for my account'}</PillButton></div>
             {token && <><div className="mt-3 flex items-center gap-2 rounded-inner bg-cream px-3 py-2"><span className="dev text-[12px] flex-1 break-all">Bearer {token}</span><Copy text={token} /></div><p className="text-[12px] text-mute mt-1">{tokenNote}</p></>}
@@ -160,7 +164,7 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
           </Tile>
           <Tile span="col-span-2 lg:col-span-6">
             <div className="flex justify-between items-center gap-2"><p className="text-[15px] font-bold">Same thing with curl</p><Copy text={curl} /></div>
-            <pre className="mt-3 rounded-inner bg-ink text-cream dark:bg-tile-2 dark:text-ink dark:border dark:border-line dev text-[11.5px] leading-5 p-3 overflow-x-auto">{curl}</pre>
+            <pre className="mt-3 rounded-inner bg-ink text-cream dark:bg-tile-2 dark:text-ink dark:border dark:border-line dev text-[11.5px] leading-5 p-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{curl}</pre>
           </Tile>
         </div>
       )}

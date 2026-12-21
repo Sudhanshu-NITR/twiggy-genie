@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, go, rupees, type Cart, type Group, type User } from './api';
 import { allergen, friendlyError, plural } from './copy';
-import { Avatar, HelpTip, Logo, PillButton, Spice, StatTile, Tick, Tile, VegMark, cx } from './ui';
+import { Avatar, HelpTip, Logo, PillButton, Spice, StatTile, ThemeToggle, Tick, Tile, VegMark, cx } from './ui';
 
 interface Person { name: string; you: boolean; lines: Array<{ label: string; amount: number }>; amount: number }
 
@@ -117,7 +117,7 @@ export function GuestPage({ code }: { code: string }) {
 
   return (
     <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-10 max-w-[1280px] mx-auto">
-      <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-tile text-[12px] font-semibold">Group order</span></header>
+      <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-tile text-[12px] font-semibold">Group order</span><span className="ml-auto"><ThemeToggle /></span></header>
       <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
         <Tile span="col-span-2 lg:col-span-8">
           <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{group.host_name} is ordering from {group.restaurant.name}</h1>

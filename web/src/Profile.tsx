@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ALLERGENS, ApiError, api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, cap, friendlyError } from './copy';
-import { HelpTip, Logo, PillButton, ThemeToggle, Tile, cx } from './ui';
+import { HelpTip, Logo, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
 
 export interface Food { diet: string; allergens: string[]; budget: number | null; city: string; address: string; coords: { lat: number; lng: number } | null }
 
@@ -60,15 +60,15 @@ export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Fo
           <input type="range" min={100} max={2000} step={50} value={f.budget ?? 2000} disabled={!f.budget} onChange={(e) => set({ budget: Number(e.target.value) })} aria-label="Budget per order in rupees" className="w-full mt-5" />
           <div className="flex justify-between text-[12px] text-mute font-semibold mt-2"><span>₹100</span><span>₹2,000</span></div>
         </div>
-        <label className="flex items-center gap-2 mt-3 text-[13px] font-semibold"><input type="checkbox" className="accent-[var(--saffron)] w-4 h-4" checked={!f.budget} onChange={(e) => set({ budget: e.target.checked ? null : 500 })} /> I don't want a budget</label>
+        <label className="flex items-center gap-2 mt-3 text-[13px] font-semibold"><input type="checkbox" checked={!f.budget} onChange={(e) => set({ budget: e.target.checked ? null : 500 })} /> I don't want a budget</label>
       </Tile>
 
       <Tile span="col-span-2 lg:col-span-8" label="Deliver to">
         <div className="label mb-4">Deliver to</div>
         <div className="grid sm:grid-cols-[180px_1fr] gap-3">
-          <label className="text-[12px] font-semibold text-mute">City
-            <select className="input field mt-1 text-ink font-semibold" value={f.city} onChange={(e) => set({ city: e.target.value, coords: null })}>{(cities.length ? cities : [f.city]).map((c) => <option key={c}>{c}</option>)}</select>
-          </label>
+          <div className="text-[12px] font-semibold text-mute flex flex-col gap-1">City
+            <Select label="City" value={f.city} onChange={(c) => set({ city: c, coords: null })} options={(cities.length ? cities : [f.city]).map((c) => ({ value: c, label: c }))} />
+          </div>
           <label className="text-[12px] font-semibold text-mute">Address
             <input className="input field mt-1 text-ink" required value={f.address} onChange={(e) => set({ address: e.target.value })} placeholder="Flat, street, area" autoComplete="street-address" />
           </label>
@@ -152,7 +152,7 @@ function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
           <label className="text-[12px] font-semibold text-mute">Password<input className="input field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
           {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters.</p>}
           {error && <p role="alert" className="text-chilli-ink font-semibold text-[13px]">{error}</p>}
-          <PillButton kind="primary" size="lg" type="submit" disabled={!!busy} className="mt-auto">{busy === 'form' ? 'One moment…' : mode === 'signup' ? 'Create developer account' : 'Log in'}</PillButton>
+          <PillButton kind="primary" size="lg" type="submit" disabled={!!busy} className="mt-2">{busy === 'form' ? 'One moment…' : mode === 'signup' ? 'Create developer account' : 'Log in'}</PillButton>
           <div className="flex items-center gap-3 text-[12px] text-mute font-semibold" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
           <PillButton size="lg" disabled={!!busy} onClick={() => run('guest', () => api<{ user: User }>('/api/auth/developer-guest', { method: 'POST', body: {} }))}>{busy === 'guest' ? 'One moment…' : 'Look around without an account'}</PillButton>
           <p className="text-[12px] text-mute text-center">A throwaway developer account that lasts 3 days.</p>
@@ -204,8 +204,7 @@ function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) 
           <Tile span="lg:col-span-7" className="relative overflow-hidden flex flex-col lg:min-h-[420px]">
             {/* Food on the right, text over the empty plaster on the left. On phones the photo sits below the text instead. */}
             <img src="/hero-spread.webp" alt="" width={1536} height={1024} decoding="async" fetchPriority="high"
-              className="food-photo object-right max-lg:order-last max-lg:-mx-5 max-lg:-mb-5 max-lg:mt-5 max-lg:h-44 max-lg:w-[calc(100%+40px)] max-lg:max-w-none lg:absolute lg:inset-0 lg:w-full lg:h-full" />
-            <div aria-hidden className="max-lg:hidden absolute inset-0 bg-gradient-to-r from-tile/85 from-15% via-tile/50 via-40% to-transparent to-60% dark:from-tile dark:from-20% dark:via-tile/80 dark:via-45% dark:to-transparent dark:to-75%" />
+              className="food-photo hero-photo object-right max-lg:order-last max-lg:-mx-5 max-lg:-mb-5 max-lg:mt-5 max-lg:h-44 max-lg:w-[calc(100%+40px)] max-lg:max-w-none lg:absolute lg:inset-0 lg:w-full lg:h-full" />
             <div className="label relative">Food, the easy way</div>
             <div className="relative mt-10 lg:mt-14">
               <h1 className="text-[34px] lg:text-[46px] font-extrabold tracking-tight leading-[1.05] lg:max-w-[340px]">Say what you're hungry for.</h1>
@@ -221,7 +220,7 @@ function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) 
             <label className="text-[12px] font-semibold text-mute">Password<input className="input field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
             {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters. Next, you'll tell Genie how you eat.</p>}
             {error && <p role="alert" className="text-chilli-ink font-semibold text-[13px]">{error}</p>}
-            <PillButton kind="primary" size="lg" type="submit" disabled={busy} className="mt-auto">{busy ? 'One moment…' : mode === 'signup' ? 'Continue' : 'Log in'}</PillButton>
+            <PillButton kind="primary" size="lg" type="submit" disabled={busy} className="mt-2">{busy ? 'One moment…' : mode === 'signup' ? 'Continue' : 'Log in'}</PillButton>
           </Tile>
         </div>
       )}

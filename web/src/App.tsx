@@ -41,7 +41,7 @@ export function App() {
 function DevLocked({ user, onSwitch }: { user: User; onSwitch: () => void }) {
   return (
     <div className="min-h-screen px-4 lg:px-10 pt-5 max-w-[880px] mx-auto">
-      <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span></div>
+      <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-auto"><ThemeToggle /></span></div>
       <Tile span="" className="mt-10 lg:mt-16">
         <div className="label">For developers</div>
         <h1 className="text-[28px] font-extrabold tracking-tight mt-3">This part is for developer accounts</h1>
