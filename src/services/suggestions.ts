@@ -21,6 +21,8 @@ export async function suggestionsFor(user: User) {
   if (weather?.raining) out.push('Something hot and spicy for the rain');
   else if (weather && weather.tempC >= 33) out.push('Something light and cool, it is hot today');
   else if (weather && weather.tempC <= 18) out.push('A warm, comforting meal for a chilly day');
-  out.push(...(BY_MEAL[t.meal] ?? BY_MEAL.dinner!));
+  // Never suggest meat to someone who doesn't eat it.
+  const meat = /chicken|mutton|fish|prawn/i;
+  out.push(...(BY_MEAL[t.meal] ?? BY_MEAL.dinner!).map((x) => (user.diet !== 'nonveg' && meat.test(x) ? x.replace(/chicken|mutton|fish|prawn/i, user.diet === 'eggetarian' ? 'Egg' : 'Veg dum') : x)));
   return { meal: t.meal, time: t.label, weather: weather?.summary ?? null, suggestions: out.slice(0, 4) };
 }

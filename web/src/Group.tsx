@@ -37,7 +37,7 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
     <div className="pb-8">
       <div className="flex items-center justify-between mb-5 gap-3">
         <div><button type="button" className="text-[13px] font-semibold text-mute hover:text-ink" onClick={() => go('/')}>← Back to Genie</button>
-          <p className="mt-1 inline-flex ml-3 px-3 py-1.5 rounded-full bg-white text-[12px] font-semibold">Group order · {group.restaurant.name}</p></div>
+          <p className="mt-1 inline-flex ml-3 px-3 py-1.5 rounded-full bg-tile text-[12px] font-semibold">Group order · {group.restaurant.name}</p></div>
         <div className="flex -space-x-2">{ps.slice(0, 5).map((p) => <span key={p.name} className="ring-2 ring-cream rounded-full"><Avatar name={p.name} size={32} /></span>)}</div>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
@@ -58,8 +58,8 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
 
         <Tile className="flex flex-col gap-3">
           <div className="label flex items-center gap-1.5">Invite <HelpTip text="Anyone with this link can add food to the cart. They don't need an account." /></div>
-          <div className="flex items-center h-12 pl-5 pr-1.5 rounded-full border border-line bg-white text-[13px]"><span className="flex-1 font-semibold truncate">{link.replace(/^https?:\/\//, '')}</span>
-            <button type="button" className="h-9 px-4 rounded-full bg-ink text-white text-[12px] font-bold" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied ✓' : 'Copy'}</button></div>
+          <div className="flex items-center h-12 pl-5 pr-1.5 rounded-full border border-line bg-tile text-[13px]"><span className="flex-1 font-semibold truncate">{link.replace(/^https?:\/\//, '')}</span>
+            <button type="button" className="h-9 px-4 rounded-full bg-ink text-on-ink text-[12px] font-bold" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied ✓' : 'Copy'}</button></div>
           <a className="h-11 px-5 rounded-full border border-line font-bold text-[14px] inline-flex items-center justify-center hover:bg-cream self-start" target="_blank" rel="noreferrer"
             href={`https://wa.me/?text=${encodeURIComponent(`Add your food to our ${group.restaurant.name} order: ${link}`)}`}>Share on WhatsApp</a>
         </Tile>
@@ -67,8 +67,8 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
         <Tile className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <div className="label flex items-center gap-1.5">Split the bill <HelpTip text="Choose how the total is shared. You pay the restaurant; this shows who owes you what." /></div>
-            <div className="flex p-1 rounded-full bg-cream text-[12px] font-bold" role="tablist">
-              {(['equal', 'items'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={split === m} onClick={() => setSplit(m)} className={cx('px-3 py-1 rounded-full', split === m ? 'bg-ink text-white' : 'text-mute')}>{m === 'equal' ? 'Equal' : 'By items'}</button>)}
+            <div className="segmented flex text-[12px] font-bold" role="tablist">
+              {(['equal', 'items'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={split === m} onClick={() => setSplit(m)} className={cx('px-3 py-1 rounded-full transition-[color,background-color,box-shadow] duration-150', split === m ? 'text-ink' : 'text-mute hover:text-ink')}>{m === 'equal' ? 'Equal' : 'By items'}</button>)}
             </div>
           </div>
           <div>{ps.map((p) => <div key={p.name} className="flex items-center justify-between py-2.5 border-b border-line last:border-0 text-[13.5px]"><span>{p.name}</span><span className="font-semibold">{p.amount ? rupees(split === 'equal' ? total / eaters : p.amount) : '—'}</span></div>)}</div>
@@ -83,7 +83,7 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
         </Tile>
         <div className="col-span-2 lg:col-span-4 flex justify-end items-end"><PillButton kind="primary" size="lg" disabled={!group.items.length} onClick={bring}>Review group order</PillButton></div>
       </div>
-      {error && <p role="alert" className="mt-4 text-chilli font-semibold">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-chilli-ink font-semibold">{error}</p>}
     </div>
   );
 }
@@ -117,18 +117,18 @@ export function GuestPage({ code }: { code: string }) {
 
   return (
     <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-10 max-w-[1280px] mx-auto">
-      <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-white text-[12px] font-semibold">Group order</span></header>
+      <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-tile text-[12px] font-semibold">Group order</span></header>
       <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
         <Tile span="col-span-2 lg:col-span-8">
           <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{group.host_name} is ordering from {group.restaurant.name}</h1>
           <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}. Add what you'd like. {group.host_name} checks the order and places it.</p>
           {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">This group order is closed. {group.host_name} has taken it from here.</p> : (
             <div className="grid sm:grid-cols-2 gap-3 mt-4">
-              <label className="text-[12px] font-semibold text-mute">Your name<input id="guest-name" className="field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
-              <label className="text-[12px] font-semibold text-mute">Find a dish<input className="field mt-1 text-ink" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="paneer, dosa…" /></label>
+              <label className="text-[12px] font-semibold text-mute">Your name<input id="guest-name" className="input field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
+              <label className="text-[12px] font-semibold text-mute">Find a dish<input className="input field mt-1 text-ink" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="paneer, dosa…" /></label>
             </div>
           )}
-          {error && <p role="alert" className="mt-3 text-chilli font-semibold text-[13px]">{error}</p>}
+          {error && <p role="alert" className="mt-3 text-chilli-ink font-semibold text-[13px]">{error}</p>}
         </Tile>
         <StatTile label="Group total" value={rupees(group.total)} span="col-span-1 lg:col-span-2" />
         <StatTile label="Your share" value={rupees(mine.reduce((s, i) => s + i.line_total, 0))} span="col-span-1 lg:col-span-2" note={mine.length ? plural(mine.length, 'dish', 'dishes') : 'nothing yet'} />
@@ -141,7 +141,7 @@ export function GuestPage({ code }: { code: string }) {
                 <li key={d.id} className="flex items-center gap-3 py-3 border-b border-line last:border-0">
                   <VegMark type={d.veg_type} />
                   <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{d.name}</div>
-                    <div className="text-[12px] text-mute flex items-center gap-1.5 flex-wrap"><Spice level={d.spice_level} size={11} />{d.jain_friendly && <span>· Jain-friendly</span>}{d.allergens.length > 0 && <span className="text-chilli font-semibold">· has {d.allergens.map(allergen).join(', ')}</span>}</div></div>
+                    <div className="text-[12px] text-mute flex items-center gap-1.5 flex-wrap"><Spice level={d.spice_level} size={11} />{d.jain_friendly && <span>· Jain-friendly</span>}{d.allergens.length > 0 && <span className="text-chilli-ink font-semibold">· has {d.allergens.map(allergen).join(', ')}</span>}</div></div>
                   <b className="text-[14px]">{rupees(d.price)}</b>
                   <PillButton size="sm" onClick={() => add(d.id)}>Add</PillButton>
                 </li>
@@ -159,7 +159,7 @@ export function GuestPage({ code }: { code: string }) {
                   <Avatar name={i.guest_name} size={32} />
                   <div className="flex-1 min-w-0"><div className="font-semibold">{i.name} ×{i.quantity}</div><div className="text-[12px] text-mute">{i.guest_name}</div></div>
                   <span className="font-semibold">{rupees(i.line_total)}</span>
-                  {!closed && i.guest_name === name.trim() && <button type="button" className="text-[12px] font-bold text-chilli" onClick={() => remove(i.id)}>Remove</button>}
+                  {!closed && i.guest_name === name.trim() && <button type="button" className="text-[12px] font-bold text-chilli-ink" onClick={() => remove(i.id)}>Remove</button>}
                 </li>
               ))}
             </ul>

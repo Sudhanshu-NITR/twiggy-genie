@@ -90,6 +90,10 @@ export function headline(steps: RawStep[]): string | null {
   if (!last?.ui) return null;
   const n = last.ui.restaurants_checked ?? 0;
   const m = last.ui.matches ?? 0;
+  if (last.name === 'search_restaurants') {
+    const shown = Math.min(last.ui.restaurants?.length ?? m, 5);
+    return `Checked ${plural(n, 'restaurant')} nearby · ${!m ? 'nothing fits just yet' : m <= shown ? `${plural(m, 'place')} fit` : `${m} places fit, here are the top ${shown}`}`;
+  }
   const shown = Math.min(last.ui.dishes?.length ?? m, 3);
   return `Checked ${plural(n, 'restaurant')} nearby · ${!m ? 'nothing fits just yet' : m <= 3 ? `found ${m === 1 ? '1 great match' : `${m} great matches`}` : `${m} dishes fit, here are the top ${shown}`}`;
 }
@@ -123,4 +127,22 @@ export function quickAnswers(text: string): string[] {
   if (!m) return [];
   const parts = m[1]!.split(/,\s*|\s+or\s+/).map((p) => clean(p.replace(/^(?:(?:or|and|a|an|some|maybe|perhaps|something|would you like|do you want|are you in the mood for)\s+)+/i, ''))).filter((p) => p.length > 1 && p.split(' ').length <= 5);
   return parts.length >= 2 ? parts.slice(-4).map(cap) : [];
+}
+
+/** The 46 dishes in the dataset (every dish is a size or pack variant of one of these). */
+export const DISH_NAMES = ['Aloo Paratha', 'Bhel Puri', 'Butter Chicken', 'Chettinad Chicken', 'Chicken Kathi Roll', 'Chilli Paneer', 'Chocolate Brownie', 'Chole Bhature',
+  'Crab Masala', 'Dabeli', 'Dal Makhani', 'Egg Biryani', 'Egg Fried Rice', 'Fish Fry', 'Fruit Custard', 'Grilled Chicken Bowl', 'Gulab Jamun', 'Hyderabadi Chicken Biryani',
+  'Idli Sambar', 'Jeera Rice', 'Kadai Paneer', 'Kung Pao Chicken', 'Lemon Rice', 'Masala Dosa', 'Medu Vada', 'Millet Khichdi', 'Mutton Biryani', 'Mysore Masala Dosa',
+  'Paneer Biryani', 'Paneer Butter Masala', 'Paneer Tikka Salad', 'Pani Puri', 'Pav Bhaji', 'Peanut Chikki', 'Prawn Curry', 'Quinoa Salad', 'Rasmalai', 'Rava Upma',
+  'Rogan Josh', 'Schezwan Fried Rice', 'Sprouts Chaat', 'Vada Pav', 'Veg Dum Biryani', 'Veg Hakka Noodles', 'Veg Manchurian', 'Veg Thali'];
+
+const PHOTO_HINTS: Array<[RegExp, string]> = [
+  [/chicken biryani/i, 'Hyderabadi Chicken Biryani'], [/veg dum biryani|biryani/i, 'Veg Dum Biryani'], [/dosa/i, 'Masala Dosa'], [/thali/i, 'Veg Thali'],
+  [/pani puri|bhel/i, 'Pani Puri'], [/dessert|sweet/i, 'Gulab Jamun'], [/spicy|rain/i, 'Chilli Paneer'], [/light|healthy|cool/i, 'Quinoa Salad'],
+  [/warm|comforting/i, 'Dal Makhani'], [/quick|open/i, 'Vada Pav'], [/chai|snack/i, 'Medu Vada'], [/lunch|dinner/i, 'Veg Thali'],
+];
+/** A dish to picture next to a suggestion: a dish named in it, else a dish that suits its mood. */
+export function photoFor(text: string, fallback?: string): string | undefined {
+  const named = [...DISH_NAMES].sort((a, b) => b.length - a.length).find((n) => text.toLowerCase().includes(n.toLowerCase()));
+  return named ?? fallback ?? PHOTO_HINTS.find(([re]) => re.test(text))?.[1];
 }

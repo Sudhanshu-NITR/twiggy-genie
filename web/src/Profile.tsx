@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ALLERGENS, ApiError, api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, cap, friendlyError } from './copy';
-import { HelpTip, Logo, PillButton, Tile, cx } from './ui';
+import { HelpTip, Logo, PillButton, ThemeToggle, Tile, cx } from './ui';
 
 export interface Food { diet: string; allergens: string[]; budget: number | null; city: string; address: string; coords: { lat: number; lng: number } | null }
 
@@ -25,13 +25,13 @@ export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Fo
             const on = f.diet === k;
             return (
               <div key={k} role="radio" aria-checked={on} tabIndex={0} onClick={() => set({ diet: k })} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set({ diet: k }); } }}
-                className={cx('rounded-card border-2 p-4 flex items-center gap-3 cursor-pointer transition-colors duration-150', on ? 'border-ink bg-cream' : 'border-line hover:border-mute')}>
-                <span className={cx('w-10 h-10 rounded-full grid place-items-center shrink-0', on ? 'bg-ink text-white' : 'bg-cream')}>
+                className="choice p-4 flex items-center gap-3 cursor-pointer">
+                <span className={cx('w-10 h-10 rounded-full grid place-items-center shrink-0 transition-colors duration-150', on ? 'bg-leaf-bg text-leaf-ink' : 'bg-tile-2')}>
                   <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><path d={DIET_ICON[k]} /></svg>
                 </span>
                 <span className="font-bold text-[15px]">{d.name}</span>
                 {d.help && <HelpTip text={d.help} />}
-                {on && <span className="ml-auto w-5 h-5 rounded-full bg-leaf text-white grid place-items-center text-[11px]" aria-hidden>✓</span>}
+                {on && <span className="ml-auto w-5 h-5 rounded-full bg-leaf text-on-ink grid place-items-center text-[11px]" aria-hidden>✓</span>}
               </div>
             );
           })}
@@ -43,10 +43,10 @@ export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Fo
         <div className="flex flex-wrap gap-2.5">
           {all.map((a) => {
             const on = f.allergens.includes(a);
-            return <button type="button" key={a} aria-pressed={on} onClick={() => toggle(a)} className={cx('px-4 py-2.5 rounded-full text-[13px] transition-colors duration-150', on ? 'bg-chilli text-white font-bold' : 'bg-cream font-semibold hover:bg-line')}>{on ? '✕ ' : ''}{cap(allergen(a))}</button>;
+            return <button type="button" key={a} aria-pressed={on} onClick={() => toggle(a)} className={cx('chip danger px-4 py-2.5 text-[13px]', on && 'font-bold')}>{on ? '✕ ' : ''}{cap(allergen(a))}</button>;
           })}
           <form className="inline-flex" onSubmit={(e) => { e.preventDefault(); const v = other.trim().toLowerCase(); if (v && !f.allergens.includes(v)) set({ allergens: [...f.allergens, v] }); setOther(''); }}>
-            <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={24} placeholder="+ Add other" aria-label="Add another food to avoid" className="px-4 py-2.5 w-36 rounded-full border border-dashed border-mute text-[13px] font-semibold placeholder:text-mute bg-white" />
+            <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={24} placeholder="+ Add other" aria-label="Add another food to avoid" className="input !rounded-full !border-dashed !border-mute px-4 py-2.5 w-36 text-[13px] font-semibold" />
           </form>
         </div>
         <p className="text-[12px] text-mute mt-4">Genie leaves these out of every search and every cart.</p>
@@ -55,19 +55,22 @@ export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Fo
       <Tile span="col-span-2 lg:col-span-4" label="Usual budget per order">
         <div className="label">Usual budget per order</div>
         <div className="text-[44px] font-extrabold tracking-tight mt-2 leading-none">{f.budget ? rupees(f.budget) : 'No limit'}</div>
-        <input type="range" min={100} max={2000} step={50} value={f.budget ?? 2000} disabled={!f.budget} onChange={(e) => set({ budget: Number(e.target.value) })} aria-label="Budget per order in rupees" className="w-full mt-5" />
-        <div className="flex justify-between text-[12px] text-mute font-semibold mt-2"><span>₹100</span><span>₹2,000</span></div>
-        <label className="flex items-center gap-2 mt-3 text-[13px] font-semibold"><input type="checkbox" checked={!f.budget} onChange={(e) => set({ budget: e.target.checked ? null : 500 })} /> I don't want a budget</label>
+        {/* With "no budget" ticked the slider is greyed out and locked, so the two never disagree. */}
+        <div className={cx('transition-opacity duration-150', !f.budget && 'opacity-40')} aria-disabled={!f.budget}>
+          <input type="range" min={100} max={2000} step={50} value={f.budget ?? 2000} disabled={!f.budget} onChange={(e) => set({ budget: Number(e.target.value) })} aria-label="Budget per order in rupees" className="w-full mt-5" />
+          <div className="flex justify-between text-[12px] text-mute font-semibold mt-2"><span>₹100</span><span>₹2,000</span></div>
+        </div>
+        <label className="flex items-center gap-2 mt-3 text-[13px] font-semibold"><input type="checkbox" className="accent-[var(--saffron)] w-4 h-4" checked={!f.budget} onChange={(e) => set({ budget: e.target.checked ? null : 500 })} /> I don't want a budget</label>
       </Tile>
 
       <Tile span="col-span-2 lg:col-span-8" label="Deliver to">
         <div className="label mb-4">Deliver to</div>
         <div className="grid sm:grid-cols-[180px_1fr] gap-3">
           <label className="text-[12px] font-semibold text-mute">City
-            <select className="field mt-1 text-ink font-semibold" value={f.city} onChange={(e) => set({ city: e.target.value, coords: null })}>{(cities.length ? cities : [f.city]).map((c) => <option key={c}>{c}</option>)}</select>
+            <select className="input field mt-1 text-ink font-semibold" value={f.city} onChange={(e) => set({ city: e.target.value, coords: null })}>{(cities.length ? cities : [f.city]).map((c) => <option key={c}>{c}</option>)}</select>
           </label>
           <label className="text-[12px] font-semibold text-mute">Address
-            <input className="field mt-1 text-ink" required value={f.address} onChange={(e) => set({ address: e.target.value })} placeholder="Flat, street, area" autoComplete="street-address" />
+            <input className="input field mt-1 text-ink" required value={f.address} onChange={(e) => set({ address: e.target.value })} placeholder="Flat, street, area" autoComplete="street-address" />
           </label>
         </div>
         <div className="mt-3 flex items-center gap-3 flex-wrap text-[13px]">
@@ -89,10 +92,13 @@ export function Onboarding({ meta, side, onAuthed }: { meta: Meta; side: 'custom
     <div className="min-h-screen px-4 lg:px-10 pt-5 pb-10 max-w-[1280px] mx-auto">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px] tracking-tight whitespace-nowrap">Twiggy Genie</span></div>
-        <div className="flex p-1 rounded-full bg-white text-[13px] font-bold" role="tablist" aria-label="Who are you?">
+        <div className="flex items-center gap-2">
+        <div className="segmented flex text-[13px] font-bold" role="tablist" aria-label="Who are you?">
           {([['customer', 'Order food', '/'], ['developer', 'For developers', '/dev']] as const).map(([k, label, path]) => (
-            <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => go(path)} className={cx('px-4 py-1.5 rounded-full', side === k ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => go(path)} className={cx('px-4 py-1.5 rounded-full transition-[color,background-color,box-shadow] duration-150', side === k ? 'text-ink' : 'text-mute hover:text-ink')}>{label}</button>
           ))}
+        </div>
+        <ThemeToggle />
         </div>
       </div>
       {side === 'customer' ? <CustomerEntrance meta={meta} onAuthed={onAuthed} /> : <DeveloperEntrance onAuthed={onAuthed} />}
@@ -138,14 +144,14 @@ function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
       </Tile>
       <Tile span="lg:col-span-5">
         <form onSubmit={submit} className="flex flex-col gap-3 h-full">
-          <div className="flex p-1 rounded-full bg-cream text-[13px] font-bold self-start" role="tablist">
-            {(['signup', 'login'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); }} className={cx('px-4 py-1.5 rounded-full', mode === m ? 'bg-ink text-white' : 'text-mute')}>{m === 'signup' ? 'New developer' : 'I have an account'}</button>)}
+          <div className="segmented flex text-[13px] font-bold self-start" role="tablist">
+            {(['signup', 'login'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); }} className={cx('px-4 py-1.5 rounded-full transition-[color,background-color,box-shadow] duration-150', mode === m ? 'text-ink' : 'text-mute hover:text-ink')}>{m === 'signup' ? 'New developer' : 'I have an account'}</button>)}
           </div>
-          {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
-          <label className="text-[12px] font-semibold text-mute">Email<input className="field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
-          <label className="text-[12px] font-semibold text-mute">Password<input className="field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+          {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="input field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
+          <label className="text-[12px] font-semibold text-mute">Email<input className="input field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
+          <label className="text-[12px] font-semibold text-mute">Password<input className="input field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
           {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters.</p>}
-          {error && <p role="alert" className="text-chilli font-semibold text-[13px]">{error}</p>}
+          {error && <p role="alert" className="text-chilli-ink font-semibold text-[13px]">{error}</p>}
           <PillButton kind="primary" size="lg" type="submit" disabled={!!busy} className="mt-auto">{busy === 'form' ? 'One moment…' : mode === 'signup' ? 'Create developer account' : 'Log in'}</PillButton>
           <div className="flex items-center gap-3 text-[12px] text-mute font-semibold" aria-hidden><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
           <PillButton size="lg" disabled={!!busy} onClick={() => run('guest', () => api<{ user: User }>('/api/auth/developer-guest', { method: 'POST', body: {} }))}>{busy === 'guest' ? 'One moment…' : 'Look around without an account'}</PillButton>
@@ -187,7 +193,7 @@ function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) 
             <p className="text-[14px] text-mute mt-1">Genie will never suggest anything that breaks these.</p>
           </div>
           <FoodTiles f={food} set={(p) => setFood({ ...food, ...p })} cities={meta.cities} />
-          {error && <p role="alert" className="mt-4 text-chilli font-semibold">{error}</p>}
+          {error && <p role="alert" className="mt-4 text-chilli-ink font-semibold">{error}</p>}
           <div className="mt-6 flex items-center justify-between">
             <PillButton onClick={() => setStep(1)}>Back</PillButton>
             <PillButton kind="primary" size="lg" type="submit" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</PillButton>
@@ -195,22 +201,26 @@ function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) 
         </>
       ) : (
         <div className="grid lg:grid-cols-12 gap-4 mt-8 lg:mt-14 items-stretch">
-          <Tile span="lg:col-span-7" className="flex flex-col justify-between min-h-[260px] lg:min-h-[420px]">
-            <div className="label">Food, the easy way</div>
-            <div>
-              <h1 className="text-[34px] lg:text-[52px] font-extrabold tracking-tight leading-[1.05]">Say what you're hungry for.</h1>
-              <p className="text-[15px] text-mute mt-4 max-w-[460px]">“Something spicy under ₹300, here in half an hour, no peanuts.” Genie finds it, keeps to how you eat, and never orders until you say yes.</p>
+          <Tile span="lg:col-span-7" className="relative overflow-hidden flex flex-col lg:min-h-[420px]">
+            {/* Food on the right, text over the empty plaster on the left. On phones the photo sits below the text instead. */}
+            <img src="/hero-spread.webp" alt="" width={1536} height={1024} decoding="async" fetchPriority="high"
+              className="food-photo object-right max-lg:order-last max-lg:-mx-5 max-lg:-mb-5 max-lg:mt-5 max-lg:h-44 max-lg:w-[calc(100%+40px)] max-lg:max-w-none lg:absolute lg:inset-0 lg:w-full lg:h-full" />
+            <div aria-hidden className="max-lg:hidden absolute inset-0 bg-gradient-to-r from-tile/85 from-15% via-tile/50 via-40% to-transparent to-60% dark:from-tile dark:from-20% dark:via-tile/80 dark:via-45% dark:to-transparent dark:to-75%" />
+            <div className="label relative">Food, the easy way</div>
+            <div className="relative mt-10 lg:mt-14">
+              <h1 className="text-[34px] lg:text-[46px] font-extrabold tracking-tight leading-[1.05] lg:max-w-[340px]">Say what you're hungry for.</h1>
+              <p className="text-[15px] text-mute mt-4 lg:max-w-[250px]">“Something spicy under ₹300, here in half an hour, no peanuts.” Genie finds it, keeps to how you eat, and never orders until you say yes.</p>
             </div>
           </Tile>
           <Tile span="lg:col-span-5" className="flex flex-col gap-3">
-            <div className="flex p-1 rounded-full bg-cream text-[13px] font-bold self-start" role="tablist">
-              {(['signup', 'login'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); }} className={cx('px-4 py-1.5 rounded-full', mode === m ? 'bg-ink text-white' : 'text-mute')}>{m === 'signup' ? 'New here' : 'I have an account'}</button>)}
+            <div className="segmented flex text-[13px] font-bold self-start" role="tablist">
+              {(['signup', 'login'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); }} className={cx('px-4 py-1.5 rounded-full transition-[color,background-color,box-shadow] duration-150', mode === m ? 'text-ink' : 'text-mute hover:text-ink')}>{m === 'signup' ? 'New here' : 'I have an account'}</button>)}
             </div>
-            {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
-            <label className="text-[12px] font-semibold text-mute">Email<input className="field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
-            <label className="text-[12px] font-semibold text-mute">Password<input className="field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+            {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="input field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
+            <label className="text-[12px] font-semibold text-mute">Email<input className="input field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
+            <label className="text-[12px] font-semibold text-mute">Password<input className="input field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
             {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters. Next, you'll tell Genie how you eat.</p>}
-            {error && <p role="alert" className="text-chilli font-semibold text-[13px]">{error}</p>}
+            {error && <p role="alert" className="text-chilli-ink font-semibold text-[13px]">{error}</p>}
             <PillButton kind="primary" size="lg" type="submit" disabled={busy} className="mt-auto">{busy ? 'One moment…' : mode === 'signup' ? 'Continue' : 'Log in'}</PillButton>
           </Tile>
         </div>
@@ -239,7 +249,7 @@ export function ProfilePage({ user, meta, onSaved, onLogout }: { user: User; met
           <h1 className="text-[28px] font-extrabold tracking-tight mt-1">How you eat</h1>
           <p className="text-[14px] text-mute mt-1">Genie will never suggest anything that breaks these.</p>
         </div>
-        <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink w-56" required value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="text-[12px] font-semibold text-mute">Your name<input className="input field mt-1 text-ink w-56" required value={name} onChange={(e) => setName(e.target.value)} /></label>
       </div>
       <FoodTiles f={food} set={(p) => { setFood({ ...food, ...p }); setMsg(''); }} cities={meta.cities} />
       <div className="grid lg:grid-cols-12 gap-4 mt-4">
@@ -257,7 +267,7 @@ export function ProfilePage({ user, meta, onSaved, onLogout }: { user: User; met
           <PillButton kind="primary" type="submit">Save changes</PillButton>
         </Tile>
       </div>
-      <div aria-live="polite">{msg && <p className="mt-4 text-leaf font-semibold">✓ {msg}</p>}{error && <p role="alert" className="mt-4 text-chilli font-semibold">{error}</p>}</div>
+      <div aria-live="polite">{msg && <p className="mt-4 text-leaf-ink font-semibold">✓ {msg}</p>}{error && <p role="alert" className="mt-4 text-chilli-ink font-semibold">{error}</p>}</div>
     </form>
   );
 }

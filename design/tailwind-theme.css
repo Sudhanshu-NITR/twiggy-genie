@@ -1,18 +1,25 @@
-/* Same tokens for Tailwind v4 (@theme). Tailwind v3: copy into theme.extend. */
-@theme {
-  --color-cream: #f7f1e6;
-  --color-ink: #2a2622;
-  --color-mute: #8a8178;
-  --color-line: #ece4d6;
-  --color-saffron: #f2a024;
-  --color-chilli: #d8432f;
-  --color-leaf: #3f8f4a;
-  --color-amber-bg: #fbefd6;
-  --color-amber-fg: #8a5a10;
+/* Tailwind v4 names for the tokens in tokens-v2.css. Values are variables, so utilities follow data-theme. */
+@theme inline {
+  --color-cream: var(--cream);
+  --color-tile: var(--tile);
+  --color-tile-2: var(--tile-2);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-saffron: var(--saffron);
+  --color-on-saffron: var(--on-saffron);
+  --color-chilli: var(--chilli);
+  --color-leaf: var(--leaf);
+  --color-leaf-bg: var(--leaf-bg);
+  --color-leaf-ink: var(--leaf-text);
+  --color-chilli-ink: var(--chilli-text);
+  --color-amber-bg: var(--amber-bg);
+  --color-amber-fg: var(--amber-fg);
   --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --radius-tile: 20px;
   --radius-card: 16px;
   --radius-inner: 12px;
-  --shadow-tile: 0 1px 2px #2a262210, 0 8px 24px -12px #2a262222;
+  --shadow-tile: var(--shadow-tile);
 }

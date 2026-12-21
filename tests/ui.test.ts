@@ -124,3 +124,27 @@ describe('developer entrance', () => {
     } finally { server.close(); }
   });
 });
+
+describe('food photos and restaurant cards', () => {
+  it('every dish in the dataset maps to a photo file that exists', async () => {
+    const { existsSync, readFileSync } = await import('node:fs');
+    const { dishSlug } = await import('../web/src/photos.js');
+    const dishes = JSON.parse(readFileSync(new URL('../data/dishes.json', import.meta.url), 'utf8')) as Array<{ name: string }>;
+    const slugs = new Set(dishes.map((d) => dishSlug(d.name)));
+    expect(slugs.size).toBe(46);
+    expect(dishSlug('Schezwan Fried Rice (Large)')).toBe('schezwan-fried-rice');
+    for (const s of slugs) expect(existsSync(new URL(`../web/public/dishes/${s}.webp`, import.meta.url)), s).toBe(true);
+  });
+
+  it('shows restaurant results as cards with a price range and a time', async () => {
+    const user = evalUser();
+    const events = await turn(user.id, 'show me chinese restaurants', new ScriptedLlm([[call('search_restaurants', { cuisine: 'Chinese' })], 'Here you go.']));
+    const r = events.find((e) => e.type === 'tool_result' && e.name === 'search_restaurants') as Extract<GenieEvent, { type: 'tool_result' }>;
+    const list = r.ui?.restaurants ?? [];
+    expect(list.length).toBeGreaterThan(0);
+    for (const x of list) {
+      expect(x.name).toBeTruthy();
+      expect(x.price_min).toBeLessThanOrEqual(x.price_max);
+    }
+  });
+});

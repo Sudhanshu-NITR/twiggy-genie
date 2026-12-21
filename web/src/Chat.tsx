@@ -1,8 +1,8 @@
 /** The hero tile: the conversation with Genie, in plain language. Raw tool traces are kept for /dev only. */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ApiError, api, go, rupees, streamChat, type Cart, type DishCard, type GenieEvent, type Meta, type Order, type Preview, type UnderstoodChip, type User } from './api';
+import { ApiError, api, go, rupees, streamChat, type Cart, type DishCard, type GenieEvent, type Meta, type Order, type Preview, type RestaurantCard, type UnderstoodChip, type User } from './api';
 import { DIET, STATUS, allergen, cap, clock, friendlyError, headline, plainSteps, quickAnswers, runningLabel, type RawStep } from './copy';
-import { Chip, DishArt, DishCardView, Dots, HelpTip, Logo, PillButton, Rich, Tick, cx, type WhyLine } from './ui';
+import { Chip, DishCardView, DishPhoto, Dots, HelpTip, Logo, PhotoStack, PillButton, Rich, Tick, cx, type WhyLine } from './ui';
 
 type Item =
   | { kind: 'user'; key: string; text: string; chips?: UnderstoodChip[] }
@@ -78,10 +78,13 @@ function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: 
     <div className={cx('space-y-3', state === 'old' && 'opacity-60')}>
       <div className="border border-line rounded-tile overflow-hidden">
         <div className="flex">
-          <DishArt name={c.items[0]?.name ?? ''} className="w-28 sm:w-40 shrink-0" />
+          <div className="relative w-28 sm:w-40 shrink-0 min-h-[140px]"><DishPhoto name={c.items[0]?.name ?? ''} width={160} height={200} className="absolute inset-0 w-full h-full" /></div>
           <div className="p-4 sm:p-5 flex-1 min-w-0">
-            <p className="text-[17px] font-bold leading-tight">{c.restaurant?.name}</p>
-            <p className="text-[13px] text-mute mt-1"><span className="text-leaf font-semibold">Open now</span> · arrives in about {preview.eta_minutes} min</p>
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[17px] font-bold leading-tight">{c.restaurant?.name}</p>
+              {c.items.length > 1 && <PhotoStack names={c.items.map((i) => i.name)} size={30} />}
+            </div>
+            <p className="text-[13px] text-mute mt-1"><span className="text-leaf-ink font-semibold">Open now</span> · arrives in about {preview.eta_minutes} min</p>
             <ul className="mt-3 text-[14px] space-y-1.5">
               {c.items.map((i) => <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.quantity} × {i.name}</span><span>{rupees(i.line_total)}</span></li>)}
             </ul>
@@ -90,7 +93,7 @@ function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: 
         </div>
         <div className="px-4 sm:px-5 py-3 bg-cream/60 border-t border-line flex justify-between gap-3 text-[13px]">
           <span className="truncate">Deliver to <b>{c.delivery_address}</b></span>
-          {state === 'active' && <button type="button" className="text-chilli font-semibold shrink-0" onClick={() => go('/profile')}>Change</button>}
+          {state === 'active' && <button type="button" className="text-chilli-ink font-semibold shrink-0" onClick={() => go('/profile')}>Change</button>}
         </div>
       </div>
       {state === 'active' || state === 'busy' ? (
@@ -102,6 +105,27 @@ function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: 
         <div className="flex items-center gap-3 flex-wrap text-[13px]"><span className="text-mute">The held price ran out, so nothing was ordered.</span><PillButton size="sm" onClick={onRefresh}>Refresh the total</PillButton></div>
       ) : null}
     </div>
+  );
+}
+
+/** Restaurant results as tappable rows: tapping asks Genie for that restaurant's menu. */
+function RestaurantRows({ list, disabled, onPick }: { list: RestaurantCard[]; disabled: boolean; onPick: (r: RestaurantCard) => void }) {
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2">
+      {list.slice(0, 5).map((r) => (
+        <li key={r.id}>
+          <button type="button" disabled={disabled} onClick={() => onPick(r)} className="dish-card w-full flex items-center gap-3 p-2 pr-3 text-left">
+            {r.photo_dish ? <DishPhoto name={r.photo_dish} width={56} height={56} className="!w-14 !h-14 !aspect-square shrink-0" rounded="rounded-inner" /> : <span className="w-14 h-14 rounded-inner bg-tile-2 shrink-0" />}
+            <span className="flex-1 min-w-0">
+              <b className="block text-[14px] leading-snug truncate">{r.name}</b>
+              <span className="block text-[12px] text-mute truncate">{r.cuisine} · ★ {r.rating.toFixed(1)}</span>
+              <span className="block text-[12px] mt-0.5">{r.price_min ? (r.price_min === r.price_max ? rupees(r.price_min) : `${rupees(r.price_min)}–${rupees(r.price_max)}`) : ''}{r.eta_minutes ? `${r.price_min ? ' · ' : ''}from ~${r.eta_minutes} min` : ''}</span>
+            </span>
+            <span aria-hidden className="text-mute text-[18px]">›</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -256,12 +280,12 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
           </button>
           {menu && (
-            <div className="absolute right-0 top-11 z-20 w-64 bg-white border border-line rounded-card p-3 space-y-3 text-[13px]">
+            <div className="absolute right-0 top-11 z-20 w-64 bg-tile border border-line rounded-card p-3 space-y-3 text-[13px]">
               {'speechSynthesis' in window && <label className="flex items-center justify-between gap-2 font-semibold">Read replies aloud<input type="checkbox" checked={speakOn} onChange={(e) => { setSpeakOn(e.target.checked); if (!e.target.checked) speechSynthesis.cancel(); }} /></label>}
               <label className="flex items-center justify-between gap-2 font-semibold">I speak
-                <select className="border border-line rounded-full px-2 py-1 bg-white" value={lang} onChange={(e) => setLang(e.target.value as 'en-IN' | 'hi-IN')}><option value="en-IN">English</option><option value="hi-IN">Hindi / Hinglish</option></select>
+                <select className="border border-line rounded-full px-2 py-1 bg-tile" value={lang} onChange={(e) => setLang(e.target.value as 'en-IN' | 'hi-IN')}><option value="en-IN">English</option><option value="hi-IN">Hindi / Hinglish</option></select>
               </label>
-              <button type="button" className="font-bold text-chilli" onClick={reset}>Start a fresh chat</button>
+              <button type="button" className="font-bold text-chilli-ink" onClick={reset}>Start a fresh chat</button>
             </div>
           )}
         </div>
@@ -287,20 +311,20 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
             ];
             return (
               <div key={it.key} className="flex flex-col gap-3 animate-rise">
-                <div className="self-end max-w-[85%] lg:max-w-[70%] bg-ink text-white rounded-tile rounded-br-md px-4 py-3 text-[14px] whitespace-pre-wrap break-words">{it.text}</div>
+                <div className="self-end max-w-[85%] lg:max-w-[70%] bg-ink text-on-ink rounded-tile rounded-br-md px-4 py-3 text-[14px] whitespace-pre-wrap break-words">{it.text}</div>
                 {it.chips && it.chips.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 text-[12px]">
                     <span className="text-mute font-semibold">Genie understood:</span>
                     {editing && it.key === lastUser ? (
                       <>
                         {rules.length === 0 && <span className="text-mute">No rules on this order.</span>}
-                        {rules.map((r) => <Chip key={r.label} onClick={r.drop} aria-label={`Remove ${r.label}`}>{r.label} <span aria-hidden className="text-chilli font-bold">×</span></Chip>)}
+                        {rules.map((r) => <Chip key={r.label} onClick={r.drop} aria-label={`Remove ${r.label}`}>{r.label} <span aria-hidden className="text-chilli-ink font-bold">×</span></Chip>)}
                         <button type="button" className="text-ink font-bold underline ml-1" onClick={() => setEditing(false)}>Done</button>
                       </>
                     ) : (
                       <>
-                        {it.chips.map((ch) => <Chip key={ch.label} className={ch.kind === 'diet' ? 'text-leaf' : undefined}>{ch.label}</Chip>)}
-                        {it.key === lastUser && !busy && <button type="button" className="text-chilli font-bold underline ml-1" onClick={() => setEditing(true)}>Edit</button>}
+                        {it.chips.map((ch) => <Chip key={ch.label} className={ch.kind === 'diet' ? 'text-leaf-ink' : undefined}>{ch.label}</Chip>)}
+                        {it.key === lastUser && !busy && <button type="button" className="text-chilli-ink font-bold underline ml-1" onClick={() => setEditing(true)}>Edit</button>}
                       </>
                     )}
                   </div>
@@ -321,7 +345,9 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
             );
           }
           const running = it.streaming ? it.steps.find((s) => s.kind === 'tool' && s.status === 'running') : undefined;
-          const cards = [...it.steps].reverse().find((s): s is Extract<RawStep, { kind: 'tool' }> => s.kind === 'tool' && s.status === 'ok' && !!s.ui?.dishes?.length)?.ui?.dishes ?? [];
+          const lastResult = [...it.steps].reverse().find((s): s is Extract<RawStep, { kind: 'tool' }> => s.kind === 'tool' && s.status === 'ok' && !!(s.ui?.dishes?.length || s.ui?.restaurants?.length));
+          const cards = lastResult?.ui?.dishes ?? [];
+          const places = lastResult?.ui?.restaurants ?? [];
           const isLast = it === lastAssistant;
           const answers = isLast && !it.streaming && !it.preview && !busy && it.text.includes('?') ? (quickAnswers(it.text).length ? quickAnswers(it.text) : it.asked ? (suggest?.suggestions.slice(0, 3) ?? []) : []) : [];
           const cardState = !it.preview ? 'old' : preview?.confirmation_id === it.preview.confirmation_id ? (busy ? 'busy' : 'active') : isLast && expired ? 'expired' : 'old';
@@ -331,6 +357,9 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
               {running && running.kind === 'tool' && <p className="text-[13px] text-mute font-semibold flex items-center gap-2"><Dots /> {runningLabel(running.name)}</p>}
               {it.text ? <div className="self-start max-w-[92%] lg:max-w-[80%] bg-cream rounded-tile rounded-bl-md px-4 py-3 text-[14px] leading-relaxed break-words"><Rich text={it.text} /></div>
                 : it.streaming && !running ? <div className="self-start bg-cream rounded-tile rounded-bl-md px-4 py-3.5"><Dots /></div> : null}
+              {places.length > 0 && !it.preview && !it.streaming && (
+                <RestaurantRows list={places} disabled={busy || !!preview} onPick={(r) => void send(`Show me the menu at ${r.name}`)} />
+              )}
               {cards.length > 0 && !it.preview && !it.streaming && (
                 <>
                   <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
@@ -346,12 +375,12 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
                       <button type="button" className="font-bold underline" onClick={() => setSwap(null)}>Keep it</button>
                     </div>
                   )}
-                  {isLast && cardError && <p role="alert" className="text-chilli text-[13px] font-semibold">{cardError}</p>}
+                  {isLast && cardError && <p role="alert" className="text-chilli-ink text-[13px] font-semibold">{cardError}</p>}
                 </>
               )}
               {it.preview && <ConfirmCard preview={it.preview} state={cardState} onYes={() => send('Yes')} onChange={() => send('No')} onRefresh={() => send('Review my order')} />}
               {answers.length > 0 && <div className="flex flex-wrap gap-2">{answers.map((a) => <Chip key={a} tone="outline" onClick={() => send(a)}>{a}</Chip>)}</div>}
-              {it.error && <p role="alert" className="self-start bg-chilli/10 text-chilli rounded-inner px-4 py-2.5 text-[13px] font-semibold">{friendlyError(it.error)}</p>}
+              {it.error && <p role="alert" className="self-start bg-chilli/10 text-chilli-ink rounded-inner px-4 py-2.5 text-[13px] font-semibold">{friendlyError(it.error)}</p>}
             </div>
           );
         })}
@@ -361,23 +390,23 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
       {/* Message box. On phones it docks to the bottom of the screen with the mini-cart above it. */}
       <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:bg-cream max-lg:px-4 max-lg:pb-3 max-lg:pt-2 lg:pt-4 lg:border-t lg:border-line">
         {cart && cart.items.length > 0 && !preview && (
-          <div className="lg:hidden h-14 rounded-full bg-ink text-white flex items-center justify-between pl-5 pr-2 mb-2">
+          <div className="lg:hidden h-14 rounded-full bg-ink text-on-ink dark:bg-tile-2 dark:text-ink dark:border dark:border-line flex items-center justify-between pl-5 pr-2 mb-2">
             <span className="text-[14px] font-semibold">{cart.item_count} {cart.item_count === 1 ? 'item' : 'items'} · <b>{rupees(cart.total)}</b></span>
-            <button type="button" disabled={busy} onClick={() => send('Review my order')} className="h-10 px-5 rounded-full bg-saffron text-ink font-bold text-[14px]">Review →</button>
+            <button type="button" disabled={busy} onClick={() => send('Review my order')} className="btn-primary h-10 px-5 text-[14px]">Review →</button>
           </div>
         )}
         {quick.length > 0 && !busy && <div className="flex gap-2 mb-2 overflow-x-auto">{quick.map((q) => <Chip key={q} tone="outline" onClick={() => send(q)}>{q}</Chip>)}</div>}
-        <form className="flex items-center gap-2 bg-white lg:bg-cream rounded-full pl-5 pr-1.5 py-1.5 max-lg:border max-lg:border-line" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+        <form className="input flex items-center gap-2 !rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-saffron" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" enterKeyHint="send" autoComplete="off" disabled={offline}
             placeholder={listening ? 'Listening…' : preview ? 'Or type yes' : activeOrder && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
             className="flex-1 min-w-0 bg-transparent text-[14px] h-9 placeholder:text-mute focus:outline-none" />
           {SR && !input.trim() ? (
-            <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak to Genie'} aria-pressed={listening} className={cx('w-9 h-9 rounded-full grid place-items-center shrink-0', listening ? 'bg-chilli' : 'bg-ink')}>
-              <svg width="16" height="16" fill="none" stroke="#fff" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+            <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak to Genie'} aria-pressed={listening} className={cx('w-9 h-9 rounded-full grid place-items-center shrink-0', listening ? 'bg-chilli text-on-ink' : 'btn-ink')}>
+              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
             </button>
           ) : (
-            <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="w-9 h-9 rounded-full bg-ink grid place-items-center shrink-0">
-              <svg width="16" height="16" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+            <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="btn-ink w-9 h-9 grid place-items-center shrink-0">
+              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
             </button>
           )}
         </form>

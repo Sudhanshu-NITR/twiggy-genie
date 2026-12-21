@@ -1,0 +1,186 @@
+{
+ "aloo-paratha": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1788538397295-41114c76044d"
+ },
+ "bhel-puri": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1788618817416-77683bd32819"
+ },
+ "butter-chicken": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1772730064970-a7b2735c93b9"
+ },
+ "chettinad-chicken": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1565557623262-b51c2513a641"
+ },
+ "chicken-kathi-roll": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1626700051175-6818013e1d4f"
+ },
+ "chilli-paneer": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1690401767645-595de0e0e5f8"
+ },
+ "chocolate-brownie": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1636743715220-d8f8dd900b87"
+ },
+ "chole-bhature": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1788602564560-9bcbf0f9acb6"
+ },
+ "crab-masala": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1710508852956-f1eba75d7580"
+ },
+ "dal-makhani": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1517244906-fa053b624b06"
+ },
+ "egg-biryani": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1642972420043-4736c570a716"
+ },
+ "egg-fried-rice": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1603133872878-684f208fb84b"
+ },
+ "fish-fry": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1765265432611-17d3f2da2d5d"
+ },
+ "grilled-chicken-bowl": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1716392976013-66d90cac4411"
+ },
+ "gulab-jamun": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1593701461250-d7b22dfd3a77"
+ },
+ "hyderabadi-chicken-biryani": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1589302168068-964664d93dc0"
+ },
+ "idli-sambar": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1680359871322-aabe6b33eff5"
+ },
+ "jeera-rice": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1789991184293-224a84e41900"
+ },
+ "kadai-paneer": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1652545296893-ff9227b3512e"
+ },
+ "kung-pao-chicken": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1605704931020-ba62cdb2ba9b"
+ },
+ "lemon-rice": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1733414717545-1d7031befbcf"
+ },
+ "masala-dosa": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976"
+ },
+ "medu-vada": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1730191843435-073792ba22bc"
+ },
+ "millet-khichdi": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1589899476489-2b5e3e2b323f"
+ },
+ "mutton-biryani": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1716550781939-beb7d7247aae"
+ },
+ "mysore-masala-dosa": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1743517894265-c86ab035adef"
+ },
+ "paneer-biryani": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1691171047462-66025ecd5efc"
+ },
+ "paneer-butter-masala": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1772730064951-89b427965dbc"
+ },
+ "paneer-tikka-salad": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1666001120694-3ebe8fd207be"
+ },
+ "pani-puri": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1586357507341-3fbe59f2a5d9"
+ },
+ "pav-bhaji": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1753357303396-704b5abe8945"
+ },
+ "peanut-chikki": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1772986207800-b968cb840293"
+ },
+ "prawn-curry": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1632660345494-9cc2607f89c2"
+ },
+ "quinoa-salad": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf"
+ },
+ "rasmalai": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1694402594431-23c594be1745"
+ },
+ "rogan-josh": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1710091691771-96b2e6d17dac"
+ },
+ "schezwan-fried-rice": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1789990653700-231660c2fb62"
+ },
+ "sprouts-chaat": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1622732777601-e744c3401d44"
+ },
+ "vada-pav": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1769030905851-c0e0a4fe5c51"
+ },
+ "veg-dum-biryani": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1708782345014-db93ddd5608f"
+ },
+ "veg-hakka-noodles": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1617622141675-d3005b9067c5"
+ },
+ "veg-manchurian": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1682622110433-65513a55d7da"
+ },
+ "veg-thali": {
+  "source": "Unsplash",
+  "image": "https://images.unsplash.com/photo-1742281257687-092746ad6021"
+ },
+ "rava-upma": {
+  "source": "AI-generated for this project"
+ },
+ "dabeli": {
+  "source": "AI-generated for this project"
+ },
+ "fruit-custard": {
+  "source": "AI-generated for this project"
+ },
+ "hero-spread": {
+  "source": "AI-generated for this project"
+ }
+}

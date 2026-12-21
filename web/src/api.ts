@@ -21,8 +21,12 @@ export interface DishCard {
   id: string; name: string; restaurant_id: string; restaurant_name: string; price: number;
   eta_minutes: number; prep_minutes: number; spice_level: number; veg_type: string; jain_friendly: boolean; rating: number; allergens: string[];
 }
+export interface RestaurantCard {
+  id: string; name: string; cuisine: string; rating: number; price_min: number; price_max: number;
+  eta_minutes: number | null; dish_count: number; photo_dish: string | null;
+}
 export interface ToolUi {
-  restaurants_checked?: number; matches?: number; dishes?: DishCard[];
+  restaurants_checked?: number; matches?: number; dishes?: DishCard[]; restaurants?: RestaurantCard[];
   skipped?: { count: number; allergens: string[]; diet: boolean };
   suspicious_notes?: number; restaurant_name?: string; added?: { name: string; quantity: number }; removed?: string[];
 }

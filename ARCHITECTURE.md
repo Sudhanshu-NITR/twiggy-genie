@@ -42,7 +42,7 @@ The important property: **there is exactly one path to the data, and every rule 
 | MCP | `src/mcp/*` | Zod input and output schemas, tool descriptions, one `McpServer` per authenticated request. |
 | HTTP | `src/http/app.ts` | REST routes, cookie sessions, SSE, `/mcp` mount, rate limits, static web app. |
 | Genie | `src/genie/*` | Turn loop, code-level gates, NLU guards, prompt and state block, LLM client. |
-| Web | `web/src/*` | Bento UI built from `design/`: chat hero tile, mode-dependent side tiles, profile, group pages, and the `/dev` console. Customer copy lives in `copy.ts`; raw traces are shown only in `/dev`. |
+| Web | `web/src/*` | Bento UI built from `design/` (light and dark themes via `tokens-v2.css`, dish photos in `web/public/dishes/` keyed by dish name, restaurant results as tappable rows): chat hero tile, mode-dependent side tiles, profile, group pages, and the `/dev` console. Customer copy lives in `copy.ts`; raw traces are shown only in `/dev`. |
 | Roles | `users.role`, `src/services/auth.ts`, `requireDeveloper` | `customer` or `developer`. Developer accounts (and 3-day guest developers) reach `/dev` and `/api/dev/*`; customers are refused before a session is created. The eval token endpoint stays public. |
 | Customer view | `src/genie/ui.ts` | Turns each tool result into dish cards, counts and "skipped" reasons, so the customer UI never needs tool names or JSON. |
 

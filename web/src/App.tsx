@@ -6,7 +6,7 @@ import { DevConsole } from './Dev';
 import { GroupPage, GuestPage } from './Group';
 import { Onboarding, ProfilePage } from './Profile';
 import { AgainTile, ArrivesTile, BigOrderTile, BudgetStat, CartTile, EtaStat, GroupTeaser, HeldStat, LookingOut, PicksTile, ProgressTile, RouteTile, UsualTile } from './tiles';
-import { Avatar, Logo, PillButton, Tile, cx } from './ui';
+import { Avatar, Logo, PillButton, ThemeToggle, Tile, cx } from './ui';
 
 const NO_META: Meta = { cities: [], cuisines: [], high_value_threshold: 2000, confirmation_ttl_seconds: 600 };
 const ACTIVE = (o: Order) => !['DELIVERED', 'CANCELLED'].includes(o.status);
@@ -120,11 +120,12 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
           <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24" aria-hidden><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></svg>{user.city}
         </span>
         <div className="ml-auto flex items-center gap-2 lg:gap-3 min-w-0">
-          <button type="button" onClick={() => go('/profile')} aria-label="Your food profile" className="tile px-3 py-1.5 text-[12px] font-semibold truncate hover:bg-cream max-w-[40vw] sm:max-w-none">
-            <span className={user.diet === 'nonveg' ? 'text-chilli' : 'text-leaf'}>● {DIET[user.diet]?.name ?? user.diet}</span>
+          <button type="button" onClick={() => go('/profile')} aria-label="Your food profile" className="btn-secondary px-3 py-1.5 text-[12px] font-semibold truncate max-w-[40vw] sm:max-w-none">
+            <span className={user.diet === 'nonveg' ? 'text-chilli-ink' : 'text-leaf-ink'}>● {DIET[user.diet]?.name ?? user.diet}</span>
             {user.allergens.length > 0 && <> · No {user.allergens.slice(0, 2).map(allergen).join(', ')}{user.allergens.length > 2 ? ` +${user.allergens.length - 2}` : ''}</>}
             {user.budget ? <> · {rupees(user.budget)}</> : null}
           </button>
+          <ThemeToggle />
           <button type="button" onClick={() => go('/profile')} aria-label={`${user.name}, open profile`} className="rounded-full"><Avatar name={user.name} /></button>
         </div>
       </header>
@@ -173,7 +174,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
           <>
             <LookingOut cart={cart} user={user} suspicious={suspicious} />
             {active ? <ArrivesTile order={active} /> : <UsualTile usuals={usuals} onAsk={ask} busy={busy} />}
-            <PicksTile suggest={suggest} onAsk={ask} busy={busy} />
+            <PicksTile suggest={suggest} onAsk={ask} busy={busy} usual={usuals?.usual_dishes[0]?.name} />
             {group && <GroupTeaser group={group} />}
           </>
         )}

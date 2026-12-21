@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f1e6" />
+    <!-- Set the theme before first paint so dark mode never flashes light. Choice: localStorage twiggy-theme = light | dark | system. -->
+    <script>
+      (function () {
+        var d = false;
+        try { var p = localStorage.getItem('twiggy-theme'); d = p === 'dark' || (p !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) {}
+        document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
+        document.querySelector('meta[name=theme-color]').setAttribute('content', d ? '#15110d' : '#f7f1e6');
+      })();
+    </script>
     <title>Twiggy Genie</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='%23f2a024'/><text x='32' y='44' font-family='sans-serif' font-size='36' font-weight='800' text-anchor='middle' fill='white'>G</text></svg>" />
   </head>

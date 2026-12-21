@@ -125,7 +125,11 @@ What has been verified without a model: the harness itself runs end to end, and 
 
 ## The web app
 
-The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md): cream page, white tiles, one saffron primary action per view. `design/tailwind-theme.css` is the only source of colours, radii, fonts and the tile shadow (Tailwind's stock palette is switched off in `web/src/theme-reset.css`).
+The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) and its upgrade brief [`design/CLAUDE-UPGRADE.md`](design/CLAUDE-UPGRADE.md): cream page, tiles, one saffron primary action per view, raised buttons that press in, sunken inputs.
+
+- **Light and dark themes.** Every colour is a variable in `design/tokens-v2.css`; `design/tailwind-theme.css` maps Tailwind names onto them (Tailwind's stock palette is switched off in `web/src/theme-reset.css`). The theme follows the device until you use the sun/moon switch in the header; the choice is saved in `localStorage` (`twiggy-theme`) and applied by an inline script before first paint, so there is no flash.
+- **Food photos.** The 3,000 dishes are size and pack variants of 46 dishes, so `web/public/dishes/` holds one 800×800 photo per dish name (`"Schezwan Fried Rice (Large)"` → `schezwan-fried-rice.webp`). A test checks every dataset dish has one; if a file is missing, the card falls back to a line drawing. Food photos from [Unsplash](https://unsplash.com) (sources in `design/photo-credits.json`); the rava upma, dabeli and fruit custard photos and the sign-in hero are generated.
+- **Contrast.** Leaf and chilli text in the light theme is mixed with ink so it stays at 4.5:1 or more on white and on its own tint.
 
 | Route | What it is |
 |---|---|

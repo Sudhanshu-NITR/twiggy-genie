@@ -1,6 +1,8 @@
 /** Shared Warm Bento pieces: Tile, StatTile, Chip, PillButton, HelpTip, DishCard and small marks. */
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { rupees, type DishCard as Dish } from './api';
+import { dishPhotoUrl } from './photos';
+import { useTheme } from './theme';
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
 export { cx };
@@ -15,27 +17,30 @@ export function StatTile({ label, value, unit, note, help, span = 'col-span-1', 
     <section className={cx('tile p-4 lg:p-5 flex flex-col justify-between min-h-[132px] min-w-0', span)}>
       <p className="text-[12px] font-semibold text-mute flex items-center gap-1.5">{label}{help && <HelpTip text={help} />}</p>
       <div>
-        <p className={cx('text-[40px] font-extrabold leading-none tracking-tight', tone === 'leaf' && 'text-leaf', tone === 'chilli' && 'text-chilli')}>{value}{unit && <span className="text-[15px] font-bold text-mute ml-1">{unit}</span>}</p>
+        <p className={cx('text-[40px] font-extrabold leading-none tracking-tight', tone === 'leaf' && 'text-leaf-ink', tone === 'chilli' && 'text-chilli-ink')}>{value}{unit && <span className="text-[15px] font-bold text-mute ml-1">{unit}</span>}</p>
         {note && <p className="text-[11px] text-mute mt-2 font-medium">{note}</p>}
       </div>
     </section>
   );
 }
 
+/** Pressable chips are raised (.chip) and sink when selected (aria-pressed). Chips without onClick are flat labels. */
 export function Chip({ children, tone, onClick, className, ...rest }: { children: ReactNode; tone?: 'leaf' | 'chilli' | 'outline' | 'ink'; onClick?: () => void; className?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>) {
-  const cls = cx('inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors duration-150',
-    tone === 'leaf' ? 'bg-leaf/10 text-leaf' : tone === 'chilli' ? 'bg-chilli/10 text-chilli' : tone === 'ink' ? 'bg-ink text-white' : tone === 'outline' ? 'border border-line bg-white text-ink' : 'bg-cream text-ink',
-    onClick && (tone === 'outline' ? 'hover:bg-cream' : 'hover:bg-line'), className);
-  return onClick ? <button type="button" className={cls} onClick={onClick} {...rest}>{children}</button> : <span className={cls}>{children}</span>;
+  const base = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap';
+  if (onClick) {
+    const cls = cx(base, 'chip', tone === 'leaf' && 'text-leaf-ink', tone === 'chilli' && 'danger text-chilli-ink', className);
+    return <button type="button" className={cls} onClick={onClick} {...rest}>{children}</button>;
+  }
+  const cls = cx(base, tone === 'leaf' ? 'bg-leaf-bg text-leaf-ink' : tone === 'chilli' ? 'bg-chilli/10 text-chilli-ink' : tone === 'ink' ? 'bg-ink text-on-ink' : tone === 'outline' ? 'border border-line bg-tile text-ink' : 'bg-tile-2 text-ink', className);
+  return <span className={cls}>{children}</span>;
 }
 
 /** primary = saffron, one per view. dark = ink. plain = outlined. danger = chilli text. */
 export function PillButton({ kind = 'plain', size = 'md', className, children, ...rest }: { kind?: 'primary' | 'dark' | 'plain' | 'danger'; size?: 'sm' | 'md' | 'lg' } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" {...rest} className={cx('rounded-full font-bold transition duration-150 inline-flex items-center justify-center gap-2',
+    <button type="button" {...rest} className={cx('font-bold inline-flex items-center justify-center gap-2 disabled:!transform-none',
       size === 'sm' ? 'h-9 px-4 text-[13px]' : size === 'lg' ? 'h-12 px-6 text-[14px]' : 'h-11 px-5 text-[14px]',
-      kind === 'primary' ? 'bg-saffron text-ink hover:brightness-95' : kind === 'dark' ? 'bg-ink text-white hover:opacity-90'
-        : kind === 'danger' ? 'border border-line bg-white text-chilli hover:bg-chilli/10' : 'border border-line bg-white text-ink hover:bg-cream', className)}>
+      kind === 'primary' ? 'btn-primary' : kind === 'dark' ? 'btn-ink' : kind === 'danger' ? 'btn-secondary !text-chilli-ink' : 'btn-secondary', className)}>
       {children}
     </button>
   );
@@ -55,14 +60,14 @@ export function HelpTip({ text, side = 'top' }: { text: string; side?: 'top' | '
   return (
     <span ref={ref} className="relative inline-flex normal-case tracking-normal" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <button type="button" aria-label="What does this mean?" aria-expanded={open} aria-describedby={open ? id : undefined} onClick={() => setOpen((o) => !o)}
-        className="w-4 h-4 rounded-full border border-mute text-mute text-[10px] font-bold grid place-items-center leading-none hover:border-ink hover:text-ink">?</button>
-      {open && <span id={id} role="tooltip" className={cx('absolute left-1/2 -translate-x-1/2 w-56 bg-ink text-white text-[12px] font-normal text-left leading-snug rounded-inner p-3 z-30', side === 'top' ? 'bottom-6' : 'top-6')}>{text}</span>}
+        className="w-4 h-4 rounded-full border border-mute text-mute text-[10px] font-bold grid place-items-center leading-none hover:border-ink hover:text-ink shrink-0">?</button>
+      {open && <span id={id} role="tooltip" className={cx('absolute left-1/2 -translate-x-1/2 w-56 shadow-tile bg-ink text-on-ink text-[12px] font-normal text-left leading-snug rounded-inner p-3 z-30', side === 'top' ? 'bottom-6' : 'top-6')}>{text}</span>}
     </span>
   );
 }
 
 export function Logo({ size = 32 }: { size?: number }) {
-  return <span aria-hidden className="rounded-full bg-saffron grid place-items-center text-white font-extrabold shrink-0" style={{ width: size, height: size, fontSize: size * 0.47 }}>G</span>;
+  return <span aria-hidden className="rounded-full bg-saffron grid place-items-center text-on-ink font-extrabold shrink-0" style={{ width: size, height: size, fontSize: size * 0.47 }}>G</span>;
 }
 export function Avatar({ name, size = 36, dim }: { name: string; size?: number; dim?: boolean }) {
   return <span aria-hidden className={cx('rounded-full bg-cream text-ink grid place-items-center font-extrabold shrink-0 border border-line', dim && 'opacity-60')} style={{ width: size, height: size, fontSize: size * 0.4 }}>{(name.trim()[0] ?? '?').toUpperCase()}</span>;
@@ -76,17 +81,19 @@ export function VegMark({ type }: { type: string }) {
 }
 
 const CHILLI = 'M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z';
+/** Spice as filled chillies out of five; the rest are faded, so a mild dish looks mild. */
 export function Spice({ level, size = 13 }: { level: number; size?: number }) {
-  if (level <= 0) return <span className="text-mute">Not spicy</span>;
+  const n = Math.max(0, Math.min(5, Math.round(level)));
+  if (n === 0) return <span className="text-mute">Not spicy</span>;
   return (
-    <span role="img" aria-label={`Spice ${level} of 5`} className="inline-flex items-center text-chilli">
-      {Array.from({ length: Math.min(level, 5) }, (_, i) => <svg key={i} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d={CHILLI} /></svg>)}
+    <span role="img" aria-label={`Spice level ${n} of 5`} title={`Spice level ${n} of 5`} className="inline-flex items-center text-chilli-ink">
+      {Array.from({ length: 5 }, (_, i) => <svg key={i} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={i < n ? '' : 'opacity-20'} aria-hidden><path d={CHILLI} /></svg>)}
     </span>
   );
 }
 export const Tick = ({ size = 20 }: { size?: number }) => (
-  <span aria-hidden className="rounded-full bg-leaf grid place-items-center shrink-0" style={{ width: size, height: size }}>
-    <svg width={size * 0.55} height={size * 0.55} fill="none" stroke="#fff" strokeWidth="3" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
+  <span aria-hidden className="rounded-full bg-leaf text-on-ink grid place-items-center shrink-0" style={{ width: size, height: size }}>
+    <svg width={size * 0.55} height={size * 0.55} fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg>
   </span>
 );
 
@@ -106,7 +113,7 @@ export function Ring({ fraction, size = 80, stroke = 7, children }: { fraction: 
 }
 
 // ---------- dish art ----------
-// The dataset has no photos, so each dish gets a neutral line drawing picked from its name, on the cream surface.
+// Fallback when a dish photo is missing: a neutral line drawing picked from the dish name.
 const ART: Array<[RegExp, string]> = [
   [/biryani|pulao|rice|khichdi|bowl|thali|curd/i, 'M8 26h32M10 26a14 14 0 0 0 28 0M16 18c2-3 4-3 6 0s4 3 6 0 4-3 6 0M22 12v-3M28 13v-4'],
   [/dosa|uttapam|roll|wrap|frankie|kathi|paratha|naan|roti|kulcha|chapati|thepla/i, 'M8 30c8-14 24-14 32 0M8 30h32M14 30c4-7 16-7 20 0M24 16v-4'],
@@ -121,11 +128,33 @@ const DEFAULT_ART = 'M8 26h32M10 26a14 14 0 0 0 28 0M20 18c0-2 2-2 2-4M26 18c0-2
 export function DishArt({ name, className }: { name: string; className?: string }) {
   const d = ART.find(([re]) => re.test(name))?.[1] ?? DEFAULT_ART;
   return (
-    <div aria-hidden className={cx('bg-cream grid place-items-center overflow-hidden', className)}>
-      <span className="rounded-full bg-white grid place-items-center w-[62%] max-w-[84px] aspect-square">
+    <div aria-hidden className={cx('bg-tile-2 grid place-items-center overflow-hidden', className)}>
+      <span className="rounded-full bg-tile grid place-items-center w-[62%] max-w-[84px] aspect-square">
         <svg viewBox="0 0 48 44" className="w-[64%] text-ink" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
       </span>
     </div>
+  );
+}
+
+/** A food photo with the line drawing as fallback; a missing file never breaks the layout. */
+export function DishPhoto({ name, className, width, height, rounded }: { name: string; className?: string; width: number; height: number; rounded?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <DishArt name={name} className={cx(rounded, className)} />;
+  return <img src={dishPhotoUrl(name)} alt={name} loading="lazy" decoding="async" width={width} height={height} onError={() => setFailed(true)} className={cx('food-photo block', rounded, className)} />;
+}
+
+/** Overlapping thumbnails of the dishes in an order. */
+export function PhotoStack({ names, size = 36, max = 4 }: { names: string[]; size?: number; max?: number }) {
+  const unique = [...new Set(names)];
+  return (
+    <span className="inline-flex items-center" aria-hidden>
+      {unique.slice(0, max).map((n, i) => (
+        <span key={n} className="rounded-inner ring-2 ring-tile overflow-hidden shrink-0" style={{ width: size, height: size, marginLeft: i ? -size * 0.3 : 0, zIndex: max - i }}>
+          <DishPhoto name={n} width={size} height={size} className="w-full h-full" />
+        </span>
+      ))}
+      {unique.length > max && <span className="ml-1.5 text-[12px] font-bold text-mute">+{unique.length - max}</span>}
+    </span>
   );
 }
 
@@ -133,29 +162,30 @@ export interface WhyLine { ok: boolean; text: string }
 export function DishCardView({ dish, inCart, disabled, onAdd, onRemove, why, className }: { dish: Dish; inCart: number; disabled?: boolean; onAdd: () => void; onRemove?: () => void; why: WhyLine[]; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <article className={cx('rounded-card border border-line overflow-hidden bg-white flex flex-col min-w-0', className)}>
-      <DishArt name={dish.name} className="h-28 w-full" />
+    <article className={cx('dish-card flex flex-col min-w-0', className)}>
+      <div className="overflow-hidden aspect-[4/3]"><DishPhoto name={dish.name} width={400} height={300} className="w-full h-full" /></div>
       <div className="p-3 flex flex-col flex-1">
         <div className="flex items-start gap-1.5"><span className="mt-[3px]"><VegMark type={dish.veg_type} /></span><b className="text-[14px] leading-snug">{dish.name}</b></div>
         <p className="text-[12px] text-mute truncate">{dish.restaurant_name}</p>
-        <p className="text-[12px] mt-1 flex items-center gap-1.5 flex-wrap">Arrives in ~{dish.eta_minutes} min <span className="text-mute">·</span> <Spice level={dish.spice_level} /></p>
+        <p className="text-[12px] mt-1">Arrives in ~{dish.eta_minutes} min</p>
+        <p className="text-[12px] mt-0.5 flex items-center gap-1.5"><span className="text-mute">Spice</span><Spice level={dish.spice_level} /><HelpTip text="Spice level: filled chillies out of five. One is mild, five is very hot." /></p>
         <div className="mt-2 flex items-center justify-between gap-2">
           <b className="text-[15px]">{rupees(dish.price)}</b>
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-[11px] font-bold text-leaf bg-leaf/10 rounded-full px-2 py-0.5 hover:bg-leaf/20">Safe for you {open ? '▴' : '▾'}</button>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-[11px] font-bold text-leaf-ink bg-leaf-bg rounded-full px-2 py-0.5 hover:brightness-95">Safe for you {open ? '▴' : '▾'}</button>
         </div>
         {open && (
-          <ul className="mt-2 text-[12px] space-y-1 bg-cream rounded-inner p-2.5">
-            {why.map((w) => <li key={w.text} className="flex gap-1.5"><span className={w.ok ? 'text-leaf font-bold' : 'text-chilli font-bold'}>{w.ok ? '✓' : '!'}</span>{w.text}</li>)}
+          <ul className="mt-2 text-[12px] space-y-1 bg-tile-2 rounded-inner p-2.5">
+            {why.map((w) => <li key={w.text} className="flex gap-1.5"><span className={w.ok ? 'text-leaf-ink font-bold' : 'text-chilli-ink font-bold'}>{w.ok ? '✓' : '!'}</span>{w.text}</li>)}
           </ul>
         )}
         <div className="mt-auto pt-2 flex gap-1.5">
           <button type="button" disabled={disabled} onClick={onAdd} title={inCart ? 'Add one more' : undefined}
-            className={cx('flex-1 rounded-full font-bold text-[13px] py-1.5 transition-colors duration-150', inCart ? 'bg-leaf/10 text-leaf hover:bg-leaf/20' : 'border border-line hover:bg-cream')}>
-            {inCart ? `Added ✓${inCart > 1 ? ` · ${inCart}` : ''}` : 'Add'}
+            className={cx('flex-1 text-[13px] py-1.5 inline-flex items-center justify-center gap-1', inCart ? 'btn-added' : 'btn-secondary')}>
+            {inCart ? <>Added <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" strokeDasharray="24" className="animate-draw" /></svg>{inCart > 1 && <span>· {inCart}</span>}</> : 'Add'}
           </button>
           {inCart > 0 && onRemove && (
             <button type="button" disabled={disabled} onClick={onRemove} aria-label={`Remove ${dish.name} from cart`} title="Remove from cart"
-              className="shrink-0 w-[34px] rounded-[10px] bg-chilli/10 text-chilli hover:bg-chilli hover:text-white grid place-items-center transition-colors duration-150">
+              className="btn-danger-sq shrink-0 w-[34px] grid place-items-center">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
             </button>
           )}
@@ -202,4 +232,24 @@ export function Rich({ text }: { text: string }) {
   }
   flush();
   return <div className="space-y-2">{blocks}</div>;
+}
+
+/**
+ * Sun / moon switch. A click flips between light and dark; following the system setting is the default
+ * until the first click, and "Match my device" (shown while a choice is saved) goes back to it.
+ */
+export function ThemeToggle() {
+  const { theme, pref, setPref } = useTheme();
+  const dark = theme === 'dark';
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {pref !== 'system' && <button type="button" onClick={() => setPref('system')} className="text-[11px] font-semibold text-mute hover:text-ink max-md:hidden">Match my device</button>}
+      <button type="button" onClick={() => setPref(dark ? 'light' : 'dark')} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'}
+        className="btn-secondary w-9 h-9 grid place-items-center shrink-0">
+        {dark
+          ? <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+          : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>}
+      </button>
+    </span>
+  );
 }

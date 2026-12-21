@@ -5,7 +5,7 @@ You (Claude Code) built the backend and know what it can do. This file sets the 
 
 This is a single bundle file. **First step: split it into real files** in a `design/` folder:
 - `design/DESIGN.md`: this brief (sections 1–3)
-- `design/tokens.css` and `design/tailwind-theme.css`: from section 4. These are the only colours, fonts, radii and shadows allowed.
+- `design/tokens-v2.css` (light and dark themes, tactile controls; replaced the original `tokens.css`) and `design/tailwind-theme.css`. These are the only colours, fonts, radii and shadows allowed.
 - `design/screens/*.html`: from section 5, one file per screen, using the filename in each heading. They are real HTML + Tailwind: open them in a browser to see them, and copy spacing, sizes and class patterns from the code. They are examples of the style, not pixel specs.
 
 ---
@@ -13,7 +13,7 @@ This is a single bundle file. **First step: split it into real files** in a `des
 ## 1. Locked: follow exactly
 
 ### 1.1 Visual system ("Warm Bento")
-- **Background** cream `#f7f1e6`. **Content lives in white tiles** (radius 20px, the one tile shadow in `tokens.css`). Nothing else gets a shadow.
+- **Background** cream `#f7f1e6`. **Content lives in white tiles** (radius 20px, the one tile shadow in `tokens-v2.css`). Pressable controls get the raised and pressed look from `CLAUDE-UPGRADE.md`; nothing else gets a shadow.
 - **Desktop = bento grid**: 12 columns, 16px gaps, tiles of different sizes. One big "hero" tile (usually chat, 8 cols, spans 2 rows), a tall side tile (cart/progress, 4 cols) and small square stat tiles (2 cols) with **one big confident number** (40–52px, weight 800) and a short label.
 - **Mobile = the same tiles stacked in one column**, a sticky mini-cart bar above the message box.
 - **Font**: Plus Jakarta Sans everywhere (400–800). Headings and numbers are bold (700–800); labels are 12–13px in `--mute`. Monospace **only** in the developer console.
@@ -29,7 +29,7 @@ This is a single bundle file. **First step: split it into real files** in a `des
 ### 1.2 Avoid (this is what makes UI look "AI-generated")
 - No purple/blue gradients, glassmorphism, neon glows, glowing orbs, sparkle ✨ icons for "AI".
 - No default shadcn grey look; no `rounded-lg` + `shadow-md` on everything.
-- No new colours outside `tokens.css`. No more than one saffron button per view.
+- No new colours outside `tokens-v2.css`. No more than one saffron button per view.
 - No generic hero text like "Your AI-powered food companion". Write like a friendly waiter.
 - No even 3-column grids of identical cards for the whole page. Vary tile sizes.
 
@@ -93,7 +93,7 @@ You decide: component structure, routing, empty/loading/error states (keep them 
 
 ## 3. How to work
 1. First, list the features and endpoints the backend actually has, and map them to tiles/screens. Tell me where you're departing from the suggestions.
-2. Set up `tokens.css` / the Tailwind theme and a small set of shared components (Tile, StatTile, Chip, PillButton, DishCard, HelpTip, ChatBubble).
+2. Set up `tokens-v2.css` / the Tailwind theme and a small set of shared components (Tile, StatTile, Chip, PillButton, DishCard, HelpTip, ChatBubble).
 3. **Build the customer chat screen first** and compare it with `design/screens/Customer chat plain language (bento-customer-home) screen.html` (open it in a browser). Fix the look before building the rest.
 4. Then build the remaining screens, reusing the same components.
 5. Replace placeholder photos with dishes from the dataset or neutral food images.

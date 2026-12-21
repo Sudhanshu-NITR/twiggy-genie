@@ -1,0 +1,173 @@
+/* Twiggy Genie — tokens v2 (Warm Bento + tactile controls + dark mode)
+ * Replaces tokens.css. Same light palette; adds dark theme and the tactile layer.
+ * Theme switch: <html data-theme="light|dark">. Default follows prefers-color-scheme.
+ */
+/* Fonts: the app self-hosts Plus Jakarta Sans and JetBrains Mono (@fontsource), so there is no Google Fonts import. */
+
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --cream:   #f7f1e6;   /* page */
+  --tile:    #ffffff;   /* bento tile */
+  --tile-2:  #fbf7f0;   /* inner panels, wells */
+  --ink:     #2a2622;
+  --mute:    #8a8178;
+  --line:    #ece4d6;
+  --saffron: #f2a024;
+  --saffron-hi: #f8bb4f; /* top of primary gradient */
+  --saffron-lo: #e38d14; /* bottom of primary gradient */
+  --on-saffron: #2a2622;
+  --chilli:  #d8432f;
+  --leaf:    #3f8f4a;
+  --leaf-bg: #e9f3e6;
+  --amber-bg:#fbefd6;
+  --amber-fg:#8a5a10;
+
+  /* Tactile light model: light comes from above */
+  --hi:      rgba(255,255,255,.65);  /* top inner highlight */
+  --edge:    rgba(42,38,34,.10);     /* bottom inner edge */
+  --drop:    42 38 34;               /* rgb of drop shadows */
+  --shadow-tile: 0 1px 2px rgb(var(--drop)/.06), 0 8px 24px -12px rgb(var(--drop)/.16);
+  --shadow-tile-hover: 0 2px 4px rgb(var(--drop)/.06), 0 16px 32px -14px rgb(var(--drop)/.22);
+  --photo-filter: none;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --cream:   #15110d;   /* warm near-black, never pure #000 */
+  --tile:    #211b16;
+  --tile-2:  #2a231d;
+  --ink:     #f4ede2;
+  --mute:    #a3988a;
+  --line:    #3a3129;
+  --saffron: #f5a93a;
+  --saffron-hi: #fbc061;
+  --saffron-lo: #e2901c;
+  --on-saffron: #1d1712;
+  --chilli:  #ec6a55;
+  --leaf:    #66b871;
+  --leaf-bg: #1f3022;
+  --amber-bg:#3a2c14;
+  --amber-fg:#f2c77a;
+
+  --hi:      rgba(255,255,255,.08);
+  --edge:    rgba(0,0,0,.45);
+  --drop:    0 0 0;
+  --shadow-tile: 0 0 0 1px rgba(255,255,255,.04), 0 1px 2px rgb(0 0 0/.4), 0 10px 28px -12px rgb(0 0 0/.6);
+  --shadow-tile-hover: 0 0 0 1px rgba(255,255,255,.06), 0 2px 4px rgb(0 0 0/.4), 0 18px 36px -14px rgb(0 0 0/.7);
+  --photo-filter: brightness(.9) saturate(1.05); /* cream plaster photos don't glare */
+}
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-xs: 11px; --text-sm: 12px; --text-base: 14px; --text-md: 15px;
+  --text-lg: 17px; --text-xl: 28px; --text-stat: 40px; --text-hero: 52px;
+  --r-tile: 20px; --r-card: 16px; --r-inner: 12px; --r-pill: 999px;
+  --gap: 16px; --page-pad-x: 28px; --tile-pad: 24px;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --t-press: 90ms; --t-hover: 160ms;
+}
+
+body { background: var(--cream); color: var(--ink); font-family: var(--font-sans);
+       transition: background-color .25s var(--ease), color .25s var(--ease); }
+.tile { background: var(--tile); border-radius: var(--r-tile); box-shadow: var(--shadow-tile); }
+
+/* ───────── TACTILE CONTROLS ─────────
+ * Rule: things you can press are RAISED (highlight on top, darker edge at the bottom, drop shadow).
+ * Things you type into are SUNKEN (inner shadow). Pressing pushes a control DOWN 1px and flattens its shadow.
+ */
+
+/* Primary — saffron, one per view */
+.btn-primary {
+  background: linear-gradient(180deg, var(--saffron-hi) 0%, var(--saffron) 55%, var(--saffron-lo) 100%);
+  color: var(--on-saffron); font-weight: 700; border: 0; border-radius: var(--r-pill);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -2px 0 rgba(0,0,0,.12),
+    0 1px 1px rgb(var(--drop)/.14),
+    0 6px 14px -4px rgba(226,141,20,.55);
+  transition: transform var(--t-hover) var(--ease), box-shadow var(--t-hover) var(--ease), filter var(--t-hover);
+}
+.btn-primary:hover  { transform: translateY(-1px); filter: brightness(1.04);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -2px 0 rgba(0,0,0,.12),
+              0 2px 2px rgb(var(--drop)/.14), 0 10px 20px -6px rgba(226,141,20,.6); }
+.btn-primary:active { transform: translateY(1px); transition-duration: var(--t-press);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.18), 0 1px 1px rgb(var(--drop)/.10); }
+
+/* Secondary — tile coloured, raised */
+.btn-secondary {
+  background: linear-gradient(180deg, var(--tile) 0%, var(--tile-2) 100%);
+  color: var(--ink); font-weight: 600; border: 1px solid var(--line); border-radius: var(--r-pill);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--edge), 0 1px 2px rgb(var(--drop)/.08), 0 3px 8px -4px rgb(var(--drop)/.16);
+  transition: transform var(--t-hover) var(--ease), box-shadow var(--t-hover) var(--ease);
+}
+.btn-secondary:hover  { transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--edge), 0 2px 3px rgb(var(--drop)/.08), 0 6px 14px -6px rgb(var(--drop)/.22); }
+.btn-secondary:active { transform: translateY(1px); box-shadow: inset 0 2px 3px rgb(var(--drop)/.12); transition-duration: var(--t-press); }
+
+/* Text on ink surfaces (user bubble, ink buttons, tooltips): white in light mode, dark brown in dark mode,
+ * matching .btn-ink below. */
+:root, [data-theme="light"] { --on-ink: #ffffff; }
+[data-theme="dark"] { --on-ink: #1d1712; }
+
+/* Dark ink button (mic, segmented "selected", user actions) */
+.btn-ink {
+  background: radial-gradient(120% 120% at 30% 20%, #4a433c 0%, var(--ink) 60%);
+  color: #fff; border: 0; border-radius: var(--r-pill);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.35), 0 4px 10px -3px rgb(var(--drop)/.45);
+}
+[data-theme="dark"] .btn-ink { background: radial-gradient(120% 120% at 30% 20%, #fff 0%, #e9e1d4 70%); color: #1d1712; }
+.btn-ink:active { transform: translateY(1px) scale(.98); box-shadow: inset 0 2px 4px rgba(0,0,0,.4); }
+
+/* Chips (quick replies, allergens) — small raised pills; selected = pressed in */
+.chip {
+  background: linear-gradient(180deg, var(--tile) 0%, var(--tile-2) 100%);
+  border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--ink); font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--hi), 0 1px 2px rgb(var(--drop)/.08);
+  transition: transform var(--t-hover) var(--ease), box-shadow var(--t-hover) var(--ease), background var(--t-hover);
+}
+.chip:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 var(--hi), 0 3px 8px -3px rgb(var(--drop)/.2); }
+.chip[aria-pressed="true"] { background: var(--tile-2); transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgb(var(--drop)/.14); border-color: transparent; }
+.chip.danger[aria-pressed="true"] { color: var(--chilli); background: color-mix(in srgb, var(--chilli) 10%, var(--tile)); }
+
+/* Segmented control — sunken track, raised thumb that slides */
+.segmented { background: var(--tile-2); border-radius: var(--r-pill); padding: 4px;
+  box-shadow: inset 0 1px 3px rgb(var(--drop)/.12), inset 0 -1px 0 var(--hi); }
+.segmented [aria-selected="true"] { background: var(--tile); color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--hi), 0 1px 2px rgb(var(--drop)/.12), 0 3px 8px -4px rgb(var(--drop)/.2); }
+
+/* Choice cards (Vegetarian / Jain …) — raised; selected sinks and gets a leaf ring */
+.choice { background: var(--tile); border: 1px solid var(--line); border-radius: var(--r-card);
+  box-shadow: inset 0 1px 0 var(--hi), 0 2px 6px -3px rgb(var(--drop)/.14);
+  transition: transform var(--t-hover) var(--ease), box-shadow var(--t-hover) var(--ease); }
+.choice:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 var(--hi), 0 10px 20px -10px rgb(var(--drop)/.25); }
+.choice[aria-checked="true"] { transform: none; border-color: var(--leaf);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--leaf) 18%, transparent), inset 0 2px 4px rgb(var(--drop)/.06); }
+
+/* Inputs — sunken wells */
+.input { background: var(--tile-2); border: 1px solid var(--line); border-radius: var(--r-inner); color: var(--ink);
+  box-shadow: inset 0 2px 3px rgb(var(--drop)/.07); transition: box-shadow var(--t-hover), border-color var(--t-hover); }
+.input:focus { outline: none; border-color: var(--saffron);
+  box-shadow: inset 0 2px 3px rgb(var(--drop)/.05), 0 0 0 4px color-mix(in srgb, var(--saffron) 22%, transparent); }
+
+/* Stepper (− 1 +) — two tiny raised buttons in a sunken pill */
+.stepper { background: var(--tile-2); border-radius: var(--r-pill); padding: 3px; box-shadow: inset 0 1px 3px rgb(var(--drop)/.12); }
+.stepper button { width: 28px; height: 28px; border-radius: 50%; background: var(--tile);
+  box-shadow: inset 0 1px 0 var(--hi), 0 1px 2px rgb(var(--drop)/.18); }
+.stepper button:active { transform: scale(.92); box-shadow: inset 0 1px 2px rgb(var(--drop)/.2); }
+
+/* Dish cards — lift on hover, photo zooms slightly */
+.dish-card { background: var(--tile); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden;
+  box-shadow: 0 1px 2px rgb(var(--drop)/.05); transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.dish-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-tile-hover); }
+.dish-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; filter: var(--photo-filter); transition: transform .4s var(--ease); }
+.dish-card:hover img { transform: scale(1.04); }
+
+/* Focus is always visible for keyboard users */
+:where(button, a, [role="button"], .chip, .choice):focus-visible {
+  outline: 2px solid var(--saffron); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  .btn-primary:hover, .btn-secondary:hover, .chip:hover, .choice:hover, .dish-card:hover { transform: none; }
+}

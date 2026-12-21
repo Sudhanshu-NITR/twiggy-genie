@@ -9,8 +9,14 @@ export interface DishCard {
   id: string; name: string; restaurant_id: string; restaurant_name: string; price: number;
   eta_minutes: number; prep_minutes: number; spice_level: number; veg_type: string; jain_friendly: boolean; rating: number; allergens: string[];
 }
+/** A restaurant row in chat: what a customer needs to pick a place, nothing more. */
+export interface RestaurantCard {
+  id: string; name: string; cuisine: string; rating: number; price_min: number; price_max: number;
+  eta_minutes: number | null; dish_count: number; photo_dish: string | null;
+}
 export interface ToolUi {
   restaurants_checked?: number;
+  restaurants?: RestaurantCard[];
   matches?: number;
   dishes?: DishCard[];
   /** Dishes left out because of the user's diet or allergens. */
@@ -59,7 +65,13 @@ export function toolUi(name: string, args: Record<string, unknown>, data: any, u
       const rs: any[] = data.restaurants ?? [];
       return {
         restaurants_checked: openRestaurantsIn(city), matches: data.total_matches,
-        dishes: rs.filter((r) => r.is_open && r.matching_dishes?.length).slice(0, 6).map((r) => card(r.matching_dishes[0], r.name)),
+        restaurants: rs.filter((r) => r.is_open).slice(0, 6).map((r): RestaurantCard => {
+          const prices = (r.matching_dishes ?? []).map((d: any) => d.price as number);
+          return {
+            id: r.id, name: r.name, cuisine: r.cuisine, rating: r.rating, eta_minutes: r.eta_minutes ?? null, dish_count: r.orderable_dish_count ?? prices.length,
+            price_min: prices.length ? Math.min(...prices) : 0, price_max: prices.length ? Math.max(...prices) : 0, photo_dish: r.matching_dishes?.[0]?.name ?? null,
+          };
+        }),
         suspicious_notes: flaggedAmong(rs.map((r) => r.id)),
       };
     }
