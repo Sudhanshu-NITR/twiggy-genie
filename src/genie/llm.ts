@@ -2,7 +2,11 @@
 import { config } from '../config.js';
 import { AppError } from '../domain/errors.js';
 
-export interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }
+/**
+ * Providers may attach their own fields to a tool call (Gemini 3 puts a thought signature there) and require them
+ * back unchanged in the next request, so anything besides id/type/function is kept as received.
+ */
+export interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string }; [extra: string]: unknown }
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string | null;
@@ -21,6 +25,26 @@ export interface LlmResponse { content: string; toolCalls: ToolCall[]; usage: { 
 export interface LlmClient { readonly model: string; chat(req: LlmRequest): Promise<LlmResponse> }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Extra tool-call fields can arrive split across stream chunks; objects are merged, strings concatenated. */
+function mergeExtra(a: unknown, b: unknown): unknown {
+  if (a === b) return a; // a provider repeating the same value in each chunk must not double it
+  if (typeof a === 'string' && typeof b === 'string') return a + b;
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const out: Record<string, unknown> = { ...(a as Record<string, unknown>) };
+    for (const [k, v] of Object.entries(b as Record<string, unknown>)) out[k] = k in out ? mergeExtra(out[k], v) : v;
+    return out;
+  }
+  return b;
+}
+
+/**
+ * Gemini 3 rejects a request whose history has a function call without a thought signature. Calls that our own code
+ * puts into the history (placing the order after the user's yes) get Google's documented placeholder instead.
+ */
+export function injectedCallExtras(): Record<string, unknown> {
+  return config.llm.provider === 'gemini' ? { extra_content: { google: { thought_signature: 'skip_thought_signature_validator' } } } : {};
+}
 
 export class OpenAiCompatibleClient implements LlmClient {
   constructor(private opts: { baseUrl: string; apiKey: string; model: string; temperature?: number } = config.llm) {}
@@ -94,6 +118,7 @@ export class OpenAiCompatibleClient implements LlmClient {
           if (typeof tc.index === 'number') calls[tc.index] = slot; else calls.push(slot);
         }
         if (tc.id) slot.id = tc.id;
+        for (const [k, v] of Object.entries(tc)) if (!['index', 'id', 'type', 'function'].includes(k) && v != null) slot[k] = mergeExtra(slot[k], v);
         if (tc.function?.name) slot.function.name = tc.function.name;
         if (typeof tc.function?.arguments === 'string') slot.function.arguments += tc.function.arguments;
       }

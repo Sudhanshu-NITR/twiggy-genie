@@ -167,3 +167,25 @@ describe('cart edits made with the app buttons', () => {
     expect(systemOf(3)).toContain('it is empty');
   });
 });
+
+describe('provider fields on tool calls', () => {
+  it('keeps extra fields such as a Gemini thought signature, even when split across stream chunks', async () => {
+    const { OpenAiCompatibleClient } = await import('../src/genie/llm.js');
+    const chunks = [
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', type: 'function', function: { name: 'search_dishes', arguments: '' }, extra_content: { google: { thought_signature: 'abc' } } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '{"query":"dosa"}' }, extra_content: { google: { thought_signature: 'def' } } }] } }] },
+    ];
+    const sse = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n';
+    const realFetch = globalThis.fetch;
+    let sentBody = '';
+    globalThis.fetch = (async (_url: string, init: RequestInit) => { sentBody = String(init.body); return new Response(sse, { status: 200 }); }) as typeof fetch;
+    try {
+      const client = new OpenAiCompatibleClient({ baseUrl: 'http://x', apiKey: 'k', model: 'm' });
+      const res = await client.chat({ messages: [{ role: 'user', content: 'dosa' }] });
+      expect(res.toolCalls[0]).toMatchObject({ id: 'c1', function: { name: 'search_dishes', arguments: '{"query":"dosa"}' }, extra_content: { google: { thought_signature: 'abcdef' } } });
+      // The next request sends the call back exactly as received.
+      await client.chat({ messages: [{ role: 'assistant', content: null, tool_calls: res.toolCalls }, { role: 'tool', tool_call_id: 'c1', content: '{}' }] });
+      expect(JSON.parse(sentBody).messages[0].tool_calls[0].extra_content.google.thought_signature).toBe('abcdef');
+    } finally { globalThis.fetch = realFetch; }
+  });
+});
