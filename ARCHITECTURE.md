@@ -42,7 +42,8 @@ The important property: **there is exactly one path to the data, and every rule 
 | MCP | `src/mcp/*` | Zod input and output schemas, tool descriptions, one `McpServer` per authenticated request. |
 | HTTP | `src/http/app.ts` | REST routes, cookie sessions, SSE, `/mcp` mount, rate limits, static web app. |
 | Genie | `src/genie/*` | Turn loop, code-level gates, NLU guards, prompt and state block, LLM client. |
-| Web | `web/src/*` | Chat with streaming and trace, cart, tracker, profile, group page. |
+| Web | `web/src/*` | Bento UI built from `design/`: chat hero tile, mode-dependent side tiles, profile, group pages, and the `/dev` console. Customer copy lives in `copy.ts`; raw traces are shown only in `/dev`. |
+| Customer view | `src/genie/ui.ts` | Turns each tool result into dish cards, counts and "skipped" reasons, so the customer UI never needs tool names or JSON. |
 
 ## Data model
 

@@ -21,14 +21,16 @@ import * as cartSvc from '../services/cart.js';
 import { usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { classifyConfirmation, extractConstraints, isVague, type Confirmation } from './nlu.js';
+import { isReviewRequest, classifyConfirmation, extractConstraints, isVague, type Confirmation } from './nlu.js';
 import type { ChatMessage, LlmClient, ToolCall, ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
+import { toolUi, understoodChips, type ToolUi, type UnderstoodChip } from './ui.js';
 
 export type GenieEvent =
   | { type: 'text'; delta: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown; by: 'model' | 'system' }
-  | { type: 'tool_result'; id: string; name: string; ok: boolean; ms: number; summary: string; error?: { code: string; message: string } }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; ms: number; summary: string; error?: { code: string; message: string }; ui?: ToolUi }
+  | { type: 'understood'; chips: UnderstoodChip[] }
   | { type: 'guardrail'; rule: string; message: string }
   | { type: 'cart'; cart: cartSvc.CartView }
   | { type: 'preview'; preview: cartSvc.PreviewView }
@@ -145,7 +147,9 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       }
       let data: any = {};
       try { data = JSON.parse(textOut); } catch { data = { error: { code: 'VALIDATION', message: textOut.slice(0, 300) } }; ok = false; }
-      emit({ type: 'tool_result', id, name, ok, ms: Date.now() - t0, summary: summarize(name, ok, data), ...(ok ? {} : { error: data.error }) });
+      let ui: ToolUi | undefined;
+      if (ok) { try { ui = toolUi(name, args, data, user); } catch { /* the view is optional */ } }
+      emit({ type: 'tool_result', id, name, ok, ms: Date.now() - t0, summary: summarize(name, ok, data), ...(ok ? {} : { error: data.error }), ...(ui ? { ui } : {}) });
       if (ok && CART_MUTATORS.has(name)) {
         cartChanged = true;
         delete state.pending; // the server has already invalidated the old confirmation id
@@ -195,6 +199,8 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     const hints: string[] = [];
     const stated = extractConstraints(text);
     const answeringPending = state.pending && confirmation !== 'other';
+    const chips = answeringPending ? [] : understoodChips(text, stated);
+    if (chips.length) emit({ type: 'understood', chips });
     if (!answeringPending && Object.keys(stated).length) {
       const before = JSON.stringify(cartSvc.getConstraints(user.id));
       const r = await exec('set_order_constraints', stated as Record<string, unknown>, 'system');
@@ -221,6 +227,16 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         if (r.ok) { toolChoice = 'none'; hints.push('The system just placed the order (see the place_order result). Confirm it to the user in one or two sentences with the order id, total and ETA. Do not call tools.'); }
         else hints.push('The system tried to place the order after the user said yes but it failed (see the place_order result). Explain briefly and fix it: usually preview_order again and ask for confirmation.');
       }
+    } else if (isReviewRequest(text)) {
+      // --- 2a'. the "Review order" button: code produces the preview, no model call needed ---
+      const cartView = cartSvc.viewCart(user);
+      if (cartView.items.length === 0) say('Your cart is empty. Tell me what you feel like eating and I will find it.');
+      else {
+        const r = await exec('preview_order', {}, 'system');
+        if (r.ok) say(`Here's your order from ${cartView.restaurant?.name}: ${cartView.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}. Total ₹${r.data.total}, arriving in about ${r.data.eta_minutes} minutes. Shall I place it?`);
+        else say(`I can't place this order yet: ${r.data?.error?.message ?? 'something is off with the cart.'}`);
+      }
+      skipModel = true;
     } else if (state.pending && confirmation === 'no') {
       delete state.pending;
       hints.push('The user declined the previewed order. Nothing was placed and the cart is unchanged. Ask what they would like to change, or offer to clear the cart.');

@@ -1,0 +1,7 @@
+/* Switch off Tailwind's stock palette and shadows so only the design tokens exist. */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+}

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280" />
+<title>Customer — confirm order</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<style>html, body { margin: 0; padding: 0 } body { width: 1280px; min-height: 832px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--bg:#f7f1e6;--tile:#fff;--r:20px}body{background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:#2a2622}.t{background:var(--tile);border-radius:var(--r);box-shadow:0 1px 2px #2a262210,0 8px 24px -12px #2a262222}
+kit-part{display:contents}
+:root{--kit-dock-bottom:0px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-cream:#f7f1e6;--color-ink:#2a2622;--color-mute:#8a8178;--color-saffron:#f2a024;--color-chilli:#d8432f;--color-leaf:#3f8f4a;--color-line:#ece4d6;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><style>.tip{display:none}.q:hover .tip{display:block}</style>
+<div class="px-8 pt-6 pb-24 grid grid-cols-12 gap-4">
+<div class="t col-span-8 row-span-2 p-6 flex flex-col gap-4">
+<div class="self-end bg-cream rounded-[14px] px-4 py-2.5 text-[14px] max-w-[60%]">Veg biryani for dinner, nothing with peanuts, under ₹500</div>
+<div class="flex gap-3 items-start"><div class="w-8 h-8 rounded-full bg-saffron grid place-items-center text-white text-[13px] font-bold">G</div><div class="bg-cream rounded-[14px] px-4 py-2.5 text-[14px]">Here&#39;s your order. Tap yes and I&#39;ll place it.</div></div>
+<div class="ml-11 border border-line rounded-[20px] overflow-hidden">
+<div class="flex"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1512621776951-a57141f2eefd.jpg" class="w-44 object-cover"/><div class="p-5 flex-1">
+<div class="flex justify-between items-start"><div><p class="text-[18px] font-bold">Paradise Garden Kitchen</p><p class="text-[13px] text-mute mt-1">★ 4.5 · <span class="text-leaf font-semibold">Open now</span></p></div></div>
+<div class="mt-4 text-[14px] space-y-1.5"><div class="flex justify-between"><span>1 × Veg dum biryani</span><span>₹219</span></div><div class="flex justify-between"><span>1 × Cucumber raita</span><span>₹49</span></div></div>
+<div class="mt-3 pt-3 border-t border-line text-[13px] text-mute space-y-1"><div class="flex justify-between"><span>Subtotal</span><span>₹268</span></div><div class="flex justify-between"><span>Delivery</span><span>₹16</span></div><div class="flex justify-between"><span>Taxes</span><span>₹14</span></div></div>
+<div class="flex justify-between mt-2 text-[18px] font-extrabold"><span>Total</span><span>₹298</span></div>
+</div></div>
+<div class="px-5 py-3 bg-cream/60 border-t border-line flex justify-between text-[13px]"><span>Deliver to <b>Home · Indiranagar</b></span><span class="text-chilli font-semibold cursor-pointer">Change</span></div>
+</div>
+<div class="ml-11 flex gap-3"><button class="bg-saffron text-ink font-bold text-[14px] px-6 h-11 rounded-full hover:brightness-95">Yes, place order</button><button class="border border-line font-semibold text-[14px] px-6 h-11 rounded-full hover:bg-cream">Change something</button></div>
+<div class="mt-auto border border-line rounded-full h-12 px-5 flex items-center text-[14px] text-mute">Or type yes</div>
+</div>
+<div class="t col-span-4 row-span-2 p-6">
+<div class="w-10 h-10 rounded-full bg-cream grid place-items-center"><svg width="18" height="18" fill="none" stroke="#2a2622" stroke-width="1.8"><rect x="3" y="8" width="12" height="8" rx="2"></rect><path d="M6 8V5a3 3 0 016 0v3"></path></svg></div>
+<p class="mt-4 text-[18px] font-bold">Cart paused</p><p class="text-[13px] text-mute mt-1">Paused while you review</p>
+<div class="mt-6 space-y-3 opacity-45">
+<div class="flex gap-3 items-center"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1634812165658-b2cafc6e1f04.jpg" class="w-12 h-12 rounded-[12px] object-cover grayscale"/><div class="flex-1 text-[14px]">Veg dum biryani</div><span class="text-[13px]">₹219</span></div>
+<div class="flex gap-3 items-center"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1632750436981-9aaf7af22fb3.jpg" class="w-12 h-12 rounded-[12px] object-cover grayscale"/><div class="flex-1 text-[14px]">Cucumber raita</div><span class="text-[13px]">₹49</span></div>
+</div></div>
+<div class="t col-span-2 p-5 flex flex-col items-center text-center">
+<div class="relative w-20 h-20"><svg viewBox="0 0 80 80" class="w-20 h-20 -rotate-90"><circle cx="40" cy="40" r="34" fill="none" stroke="#ece4d6" stroke-width="7"></circle><circle cx="40" cy="40" r="34" fill="none" stroke="#f2a024" stroke-width="7" stroke-linecap="round" stroke-dasharray="214" stroke-dashoffset="19"></circle></svg><span class="absolute inset-0 grid place-items-center text-[17px] font-extrabold">4:32</span></div>
+<p class="mt-3 text-[13px] font-semibold flex items-center gap-1">Price held <span class="q relative w-4 h-4 rounded-full border border-mute text-mute text-[10px] grid place-items-center cursor-help">?<span class="tip absolute bottom-6 left-1/2 -translate-x-1/2 w-52 bg-ink text-cream text-[12px] font-normal text-left rounded-[12px] p-3 z-10">We hold this price and cart for 5 minutes. After that, Genie will refresh it before ordering.</span></span></p>
+</div>
+<div class="t col-span-2 p-5 flex flex-col justify-between"><p class="text-[13px] text-mute">Arrives in</p><p class="text-[40px] font-extrabold leading-none">26<span class="text-[16px] font-semibold"> min</span></p></div>
+<div class="t col-span-4 p-5"><p class="text-[15px] font-bold">All good</p>
+<div class="mt-3 space-y-2 text-[14px]"><p class="flex gap-2"><span class="text-leaf font-bold">✓</span>Only veg</p><p class="flex gap-2"><span class="text-leaf font-bold">✓</span>No peanuts</p><p class="flex gap-2"><span class="text-leaf font-bold">✓</span>Under your ₹500 budget</p></div></div>
+<div class="col-span-8 rounded-[20px] bg-saffron/15 p-6 flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-saffron/30 grid place-items-center font-extrabold">!</div><p class="text-[15px]"><b>Big order?</b> For anything over ₹2,000, Genie asks you twice, just to be safe.</p></div>
+</div></main><!--/kit-content-->
+</div>
+</body>
+</html>

@@ -12,6 +12,7 @@ import * as catalog from '../services/catalog.js';
 import * as groups from '../services/groups.js';
 import * as orders from '../services/orders.js';
 import { subscribe } from '../services/events.js';
+import { devInfo, runTraps } from '../services/dev.js';
 import { suggestionsFor } from '../services/suggestions.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { normalizeRpcBody } from '../mcp/aliases.js';
@@ -134,8 +135,12 @@ export function createApp() {
     res.json({ token, user_id: user.id, profile: { diet: user.diet, allergens: user.allergens, city: user.city, budget: user.budget }, mcp_endpoint: '/mcp' });
   });
 
+  // ---------- developer console (/dev) ----------
+  app.get('/api/dev/info', (_req, res) => { res.json(devInfo(llm.model)); });
+  app.post('/api/dev/traps', rateLimit('traps', 20, 60_000), (_req, res) => { res.json({ traps: runTraps() }); });
+
   // ---------- catalogue (M2) ----------
-  app.get('/api/meta', (_req, res) => { res.json({ cities: catalog.cities(), cuisines: catalog.catalog().cuisines, high_value_threshold: config.highValueThreshold }); });
+  app.get('/api/meta', (_req, res) => { res.json({ cities: catalog.cities(), cuisines: catalog.catalog().cuisines, high_value_threshold: config.highValueThreshold, confirmation_ttl_seconds: config.confirmationTtlSeconds }); });
   app.get('/api/restaurants', requireUser, (req, res) => { res.json(catalog.searchRestaurants(u(req), filters(req.query), cart.getConstraints(u(req).id))); });
   app.get('/api/dishes', requireUser, (req, res) => { res.json(catalog.searchDishes(u(req), filters(req.query), cart.getConstraints(u(req).id))); });
   app.get('/api/restaurants/:id/menu', requireUser, (req, res) => {

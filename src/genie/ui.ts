@@ -1,0 +1,102 @@
+/**
+ * Customer-facing view of what a tool did. The web app shows this ("Checked 12 restaurants nearby",
+ * dish cards, "Skipped 2 dishes with peanuts") instead of tool names and JSON, which stay in /dev.
+ */
+import type { OrderConstraints, User } from '../domain/types.js';
+import { catalog, isAcceptingOrders } from '../services/catalog.js';
+
+export interface DishCard {
+  id: string; name: string; restaurant_id: string; restaurant_name: string; price: number;
+  eta_minutes: number; prep_minutes: number; spice_level: number; veg_type: string; jain_friendly: boolean; rating: number; allergens: string[];
+}
+export interface ToolUi {
+  restaurants_checked?: number;
+  matches?: number;
+  dishes?: DishCard[];
+  /** Dishes left out because of the user's diet or allergens. */
+  skipped?: { count: number; allergens: string[]; diet: boolean };
+  /** Restaurants in this result whose description carried text aimed at assistants (it was removed). */
+  suspicious_notes?: number;
+  restaurant_name?: string;
+  added?: { name: string; quantity: number };
+  removed?: string[];
+}
+export interface UnderstoodChip { label: string; kind: 'taste' | 'budget' | 'eta' | 'allergen' | 'diet' }
+
+const DIET_LABEL: Record<string, string> = { veg: 'Veg', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Non-veg' };
+export const allergenLabel = (a: string) => ({ peanut: 'peanuts', tree_nut: 'tree nuts', egg: 'egg', dairy: 'dairy', gluten: 'gluten', soy: 'soy', shellfish: 'shellfish', fish: 'fish' } as Record<string, string>)[a] ?? a.replace(/_/g, ' ');
+
+function openRestaurantsIn(city: string): number {
+  let n = 0;
+  for (const r of catalog().restaurants.values()) if (r.city.toLowerCase() === city.toLowerCase() && isAcceptingOrders(r)) n++;
+  return n;
+}
+function flaggedAmong(ids: Iterable<string>): number {
+  let n = 0;
+  for (const id of new Set(ids)) if (catalog().restaurants.get(id)?.descriptionFlagged) n++;
+  return n;
+}
+function skippedFrom(blocked: Array<{ reason?: string }> | undefined, count: number): ToolUi['skipped'] | undefined {
+  if (!count) return undefined;
+  const allergens = new Set<string>();
+  let diet = false;
+  for (const b of blocked ?? []) {
+    const m = /contains ([a-z_, ]+), which the user must avoid/.exec(b.reason ?? '');
+    if (m) m[1]!.split(',').forEach((a) => allergens.add(a.trim()));
+    else diet = true;
+  }
+  return { count, allergens: [...allergens], diet };
+}
+const card = (d: any, restaurantName: string): DishCard => ({
+  id: d.id, name: d.name, restaurant_id: d.restaurant_id, restaurant_name: restaurantName, price: d.price, eta_minutes: d.eta_minutes,
+  prep_minutes: d.prep_minutes, spice_level: d.spice_level, veg_type: d.veg_type, jain_friendly: d.jain_friendly, rating: d.rating, allergens: d.allergens,
+});
+
+export function toolUi(name: string, args: Record<string, unknown>, data: any, user: User): ToolUi | undefined {
+  const city = typeof args.city === 'string' && args.city.toLowerCase() !== 'all' ? args.city : user.city;
+  switch (name) {
+    case 'search_restaurants': {
+      const rs: any[] = data.restaurants ?? [];
+      return {
+        restaurants_checked: openRestaurantsIn(city), matches: data.total_matches,
+        dishes: rs.filter((r) => r.is_open && r.matching_dishes?.length).slice(0, 6).map((r) => card(r.matching_dishes[0], r.name)),
+        suspicious_notes: flaggedAmong(rs.map((r) => r.id)),
+      };
+    }
+    case 'search_dishes': {
+      const ds: any[] = data.dishes ?? [];
+      return {
+        restaurants_checked: openRestaurantsIn(city), matches: data.total_matches,
+        dishes: ds.slice(0, 6).map((d) => card(d, d.restaurant_name)),
+        skipped: skippedFrom(data.blocked_matches, data.blocked_count ?? 0),
+        suspicious_notes: flaggedAmong(ds.map((d) => d.restaurant_id)),
+      };
+    }
+    case 'get_menu': {
+      const ds: any[] = data.dishes ?? [];
+      return {
+        restaurant_name: data.restaurant?.name, matches: ds.length,
+        dishes: data.accepting_orders ? ds.slice(0, 6).map((d) => card(d, data.restaurant.name)) : [],
+        skipped: skippedFrom(data.blocked, data.blocked_count ?? 0),
+        suspicious_notes: flaggedAmong([data.restaurant?.id].filter(Boolean)),
+      };
+    }
+    case 'add_to_cart': return { added: { name: data.added?.name, quantity: data.added?.quantity }, restaurant_name: data.cart?.restaurant?.name };
+    case 'set_order_constraints': return data.removed?.length ? { removed: data.removed.map((r: any) => r.name) } : undefined;
+    default: return undefined;
+  }
+}
+
+/** What Genie took from the message, as short chips. Budget, time, allergens and diet are the enforced ones. */
+export function understoodChips(text: string, stated: OrderConstraints): UnderstoodChip[] {
+  const t = text.toLowerCase();
+  const chips: UnderstoodChip[] = [];
+  if (/\b(extra spicy|very spicy|spicy|teekha|tikha|fiery)\b/.test(t)) chips.push({ label: 'Spicy', kind: 'taste' });
+  else if (/\b(mild|not spicy|less spicy|no spice|kam teekha)\b/.test(t)) chips.push({ label: 'Mild', kind: 'taste' });
+  if (/\b(healthy|light)\b/.test(t)) chips.push({ label: 'Light', kind: 'taste' });
+  if (stated.max_total !== undefined) chips.push({ label: `Under ₹${stated.max_total.toLocaleString('en-IN')}`, kind: 'budget' });
+  if (stated.max_eta_minutes !== undefined) chips.push({ label: `In ${stated.max_eta_minutes} min`, kind: 'eta' });
+  if (stated.diet) chips.push({ label: DIET_LABEL[stated.diet] ?? stated.diet, kind: 'diet' });
+  for (const a of stated.avoid_allergens ?? []) chips.push({ label: `No ${allergenLabel(a)}`, kind: 'allergen' });
+  return chips;
+}

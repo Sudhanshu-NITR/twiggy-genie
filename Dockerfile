@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev && mkdir -p evals/results
 
 FROM node:24-slim
 WORKDIR /app
@@ -12,6 +12,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/web/dist ./web/dist
 COPY --from=build /app/data ./data
+COPY --from=build /app/evals/results ./evals/results
 COPY package.json ./
 RUN mkdir -p /data && chown -R node:node /data
 USER node

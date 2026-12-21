@@ -1,0 +1,171 @@
+/** Group order: the host's shared-cart page and the public page friends open from the link. */
+import { useEffect, useState } from 'react';
+import { api, go, rupees, type Cart, type Group, type User } from './api';
+import { allergen, friendlyError, plural } from './copy';
+import { Avatar, HelpTip, Logo, PillButton, Spice, StatTile, Tick, Tile, VegMark, cx } from './ui';
+
+interface Person { name: string; you: boolean; lines: Array<{ label: string; amount: number }>; amount: number }
+
+function people(group: Group, cart: Cart | null): Person[] {
+  const mine = cart?.restaurant?.id === group.restaurant.id ? cart.items : [];
+  const out: Person[] = [{ name: 'You', you: true, lines: mine.map((i) => ({ label: `${i.name} ×${i.quantity}`, amount: i.line_total })), amount: mine.reduce((s, i) => s + i.line_total, 0) }];
+  for (const i of group.items) {
+    let p = out.find((x) => !x.you && x.name === i.guest_name);
+    if (!p) out.push((p = { name: i.guest_name, you: false, lines: [], amount: 0 }));
+    p.lines.push({ label: `${i.name} ×${i.quantity}`, amount: i.line_total }); p.amount += i.line_total;
+  }
+  return out;
+}
+
+export function GroupPage({ group, cart, onImported }: { group: Group | null; user: User; cart: Cart | null; onImported: (c: Cart, skipped: string[]) => void }) {
+  const [split, setSplit] = useState<'items' | 'equal'>('items');
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  if (!group) return <Tile span=""><h1 className="text-[22px] font-extrabold">This group order is finished</h1><p className="text-mute mt-2">Everything has moved to your cart.</p><PillButton className="mt-4" onClick={() => go('/')}>Back to Genie</PillButton></Tile>;
+  const link = `${location.origin}/g/${group.code}`;
+  const ps = people(group, cart);
+  const total = ps.reduce((s, p) => s + p.amount, 0);
+  const eaters = ps.filter((p) => p.amount > 0).length || 1;
+  const bring = async () => {
+    setError('');
+    try {
+      const r = await api<{ cart: Cart; skipped: Array<{ name: string; for: string }> }>(`/api/groups/${group.code}/import`, { method: 'POST', body: {} });
+      onImported(r.cart, r.skipped.map((s) => `${s.name} (for ${s.for})`));
+    } catch (e) { setError(friendlyError((e as Error).message)); }
+  };
+  return (
+    <div className="pb-8">
+      <div className="flex items-center justify-between mb-5 gap-3">
+        <div><button type="button" className="text-[13px] font-semibold text-mute hover:text-ink" onClick={() => go('/')}>← Back to Genie</button>
+          <p className="mt-1 inline-flex ml-3 px-3 py-1.5 rounded-full bg-white text-[12px] font-semibold">Group order · {group.restaurant.name}</p></div>
+        <div className="flex -space-x-2">{ps.slice(0, 5).map((p) => <span key={p.name} className="ring-2 ring-cream rounded-full"><Avatar name={p.name} size={32} /></span>)}</div>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+        <Tile span="col-span-2 lg:col-span-8 lg:row-span-2" className="flex flex-col">
+          <div className="flex items-baseline justify-between mb-2"><h1 className="text-[22px] font-extrabold">Shared cart</h1><span className="text-[13px] text-mute font-semibold">{plural(ps.length, 'person', 'people')} · {plural(ps.reduce((s, p) => s + p.lines.length, 0), 'item')}</span></div>
+          <ul aria-live="polite">
+            {ps.map((p) => (
+              <li key={p.name} className="flex items-center gap-4 py-4 border-b border-line last:border-0">
+                <Avatar name={p.name} size={44} dim={!p.amount} />
+                <div className="flex-1 min-w-0"><div className="font-bold text-[15px]">{p.name}</div>
+                  <div className="text-[13.5px] text-mute">{p.lines.length ? p.lines.map((l) => l.label).join(', ') : p.you ? 'Nothing in your cart from here yet' : 'still choosing…'}</div></div>
+                <span className={cx('text-[15px] font-bold', !p.amount && 'text-mute')}>{rupees(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          {ps.length === 1 && <p className="text-[13px] text-mute mt-2">Share the link and your friends' picks show up here as they add them.</p>}
+        </Tile>
+
+        <Tile className="flex flex-col gap-3">
+          <div className="label flex items-center gap-1.5">Invite <HelpTip text="Anyone with this link can add food to the cart. They don't need an account." /></div>
+          <div className="flex items-center h-12 pl-5 pr-1.5 rounded-full border border-line bg-white text-[13px]"><span className="flex-1 font-semibold truncate">{link.replace(/^https?:\/\//, '')}</span>
+            <button type="button" className="h-9 px-4 rounded-full bg-ink text-white text-[12px] font-bold" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied ✓' : 'Copy'}</button></div>
+          <a className="h-11 px-5 rounded-full border border-line font-bold text-[14px] inline-flex items-center justify-center hover:bg-cream self-start" target="_blank" rel="noreferrer"
+            href={`https://wa.me/?text=${encodeURIComponent(`Add your food to our ${group.restaurant.name} order: ${link}`)}`}>Share on WhatsApp</a>
+        </Tile>
+
+        <Tile className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="label flex items-center gap-1.5">Split the bill <HelpTip text="Choose how the total is shared. You pay the restaurant; this shows who owes you what." /></div>
+            <div className="flex p-1 rounded-full bg-cream text-[12px] font-bold" role="tablist">
+              {(['equal', 'items'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={split === m} onClick={() => setSplit(m)} className={cx('px-3 py-1 rounded-full', split === m ? 'bg-ink text-white' : 'text-mute')}>{m === 'equal' ? 'Equal' : 'By items'}</button>)}
+            </div>
+          </div>
+          <div>{ps.map((p) => <div key={p.name} className="flex items-center justify-between py-2.5 border-b border-line last:border-0 text-[13.5px]"><span>{p.name}</span><span className="font-semibold">{p.amount ? rupees(split === 'equal' ? total / eaters : p.amount) : '—'}</span></div>)}</div>
+        </Tile>
+
+        <StatTile label="Total" value={rupees(total)} span="col-span-1 lg:col-span-2" />
+        <StatTile label="People" value={ps.length} span="col-span-1 lg:col-span-2" note={ps.length === 1 ? 'just you so far' : 'adding food'} />
+        <Tile className="flex flex-col gap-2">
+          <div className="label">Genie</div>
+          <p className="text-[14px] font-bold flex items-center gap-2"><Tick /> Your food rules still apply</p>
+          <p className="text-[13px] text-mute">When you review, anything that breaks your diet or allergies is left out and Genie tells you which.</p>
+        </Tile>
+        <div className="col-span-2 lg:col-span-4 flex justify-end items-end"><PillButton kind="primary" size="lg" disabled={!group.items.length} onClick={bring}>Review group order</PillButton></div>
+      </div>
+      {error && <p role="alert" className="mt-4 text-chilli font-semibold">{error}</p>}
+    </div>
+  );
+}
+
+/** Public page behind a shared link: friends add dishes under their name, no account needed. */
+export function GuestPage({ code }: { code: string }) {
+  const [group, setGroup] = useState<Group | null>(null);
+  const [name, setName] = useState(() => localStorage.getItem('twiggy_guest') ?? '');
+  const [error, setError] = useState('');
+  const [filter, setFilter] = useState('');
+
+  useEffect(() => {
+    const load = () => api<{ group: Group }>(`/api/groups/${code}`).then((r) => setGroup(r.group)).catch((e) => setError(friendlyError((e as Error).message)));
+    void load();
+    const t = setInterval(load, 4000);
+    return () => clearInterval(t);
+  }, [code]);
+
+  if (!group) return <div className="min-h-screen grid place-items-center text-mute font-semibold px-6 text-center">{error || 'Finding your group…'}</div>;
+  const add = async (dishId: string) => {
+    setError('');
+    if (!name.trim()) { setError('Tell us your name first, so your friend knows whose dish it is.'); document.getElementById('guest-name')?.focus(); return; }
+    localStorage.setItem('twiggy_guest', name.trim());
+    try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/items`, { body: { guest_name: name, dish_id: dishId, quantity: 1 } })).group, menu: group.menu }); }
+    catch (e) { setError(friendlyError((e as Error).message)); }
+  };
+  const remove = async (id: number) => { try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/items/${id}`, { method: 'DELETE' })).group, menu: group.menu }); } catch (e) { setError(friendlyError((e as Error).message)); } };
+  const closed = group.status !== 'OPEN';
+  const menu = (group.menu ?? []).filter((d) => d.name.toLowerCase().includes(filter.toLowerCase()));
+  const mine = group.items.filter((i) => i.guest_name === name.trim());
+
+  return (
+    <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-10 max-w-[1280px] mx-auto">
+      <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-white text-[12px] font-semibold">Group order</span></header>
+      <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+        <Tile span="col-span-2 lg:col-span-8">
+          <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{group.host_name} is ordering from {group.restaurant.name}</h1>
+          <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}. Add what you'd like. {group.host_name} checks the order and places it.</p>
+          {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">This group order is closed. {group.host_name} has taken it from here.</p> : (
+            <div className="grid sm:grid-cols-2 gap-3 mt-4">
+              <label className="text-[12px] font-semibold text-mute">Your name<input id="guest-name" className="field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
+              <label className="text-[12px] font-semibold text-mute">Find a dish<input className="field mt-1 text-ink" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="paneer, dosa…" /></label>
+            </div>
+          )}
+          {error && <p role="alert" className="mt-3 text-chilli font-semibold text-[13px]">{error}</p>}
+        </Tile>
+        <StatTile label="Group total" value={rupees(group.total)} span="col-span-1 lg:col-span-2" />
+        <StatTile label="Your share" value={rupees(mine.reduce((s, i) => s + i.line_total, 0))} span="col-span-1 lg:col-span-2" note={mine.length ? plural(mine.length, 'dish', 'dishes') : 'nothing yet'} />
+
+        {!closed && (
+          <Tile span="col-span-2 lg:col-span-8">
+            <h2 className="font-extrabold text-[17px] mb-2">Menu</h2>
+            <ul>
+              {menu.map((d) => (
+                <li key={d.id} className="flex items-center gap-3 py-3 border-b border-line last:border-0">
+                  <VegMark type={d.veg_type} />
+                  <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{d.name}</div>
+                    <div className="text-[12px] text-mute flex items-center gap-1.5 flex-wrap"><Spice level={d.spice_level} size={11} />{d.jain_friendly && <span>· Jain-friendly</span>}{d.allergens.length > 0 && <span className="text-chilli font-semibold">· has {d.allergens.map(allergen).join(', ')}</span>}</div></div>
+                  <b className="text-[14px]">{rupees(d.price)}</b>
+                  <PillButton size="sm" onClick={() => add(d.id)}>Add</PillButton>
+                </li>
+              ))}
+              {menu.length === 0 && <li className="text-mute py-3">Nothing on the menu matches that.</li>}
+            </ul>
+          </Tile>
+        )}
+        <Tile span={cx('col-span-2', closed ? 'lg:col-span-12' : 'lg:col-span-4')} className="self-start">
+          <h2 className="font-extrabold text-[17px] mb-2">Everyone's picks</h2>
+          {group.items.length ? (
+            <ul aria-live="polite">
+              {group.items.map((i) => (
+                <li key={i.id} className="flex items-center gap-3 py-3 border-b border-line last:border-0 text-[14px]">
+                  <Avatar name={i.guest_name} size={32} />
+                  <div className="flex-1 min-w-0"><div className="font-semibold">{i.name} ×{i.quantity}</div><div className="text-[12px] text-mute">{i.guest_name}</div></div>
+                  <span className="font-semibold">{rupees(i.line_total)}</span>
+                  {!closed && i.guest_name === name.trim() && <button type="button" className="text-[12px] font-bold text-chilli" onClick={() => remove(i.id)}>Remove</button>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-mute">Nothing yet. Be the first.</p>}
+        </Tile>
+      </div>
+    </div>
+  );
+}

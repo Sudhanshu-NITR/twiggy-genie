@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280" />
+<title>Developer console</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<style>html, body { margin: 0; padding: 0 } body { width: 1280px; min-height: 832px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--bg:#f7f1e6;--tile:#fff;--r:20px}body{background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:#2a2622}.t{background:var(--tile);border-radius:var(--r);box-shadow:0 1px 2px #2a262210,0 8px 24px -12px #2a262222}
+kit-part{display:contents}
+:root{--kit-dock-bottom:0px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-cream:#f7f1e6;--color-ink:#2a2622;--color-mute:#8a8178;--color-saffron:#f2a024;--color-chilli:#d8432f;--color-leaf:#3f8f4a;--color-line:#ece4d6;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="mx-auto max-w-[1280px] px-8 pt-6 pb-16 text-ink">
+<div class="flex items-center gap-4 mb-6">
+<div class="flex items-center gap-2"><div class="h-8 w-8 rounded-[10px] bg-saffron grid place-items-center font-extrabold text-white">t</div><span class="font-extrabold text-[17px]">Thaali</span></div>
+<span class="rounded-full bg-ink text-white text-[11px] font-bold uppercase tracking-[0.12em] px-2.5 py-1">Developer</span>
+<div class="ml-4 flex gap-1 rounded-full bg-white/70 p-1 text-[13px] font-semibold">
+<span class="rounded-full bg-ink text-white px-4 py-1.5">Evals</span><span class="px-4 py-1.5 text-mute">MCP connect</span><span class="px-4 py-1.5 text-mute">Traces</span></div>
+<a class="ml-auto text-[13px] font-semibold text-mute hover:text-ink">← Back to customer app</a>
+</div>
+<div class="grid grid-cols-12 gap-4">
+<div class="t col-span-3 p-5 aspect-[1.35]"><p class="text-[12px] font-semibold text-mute">Task success</p><p class="mt-6 text-[52px] font-extrabold leading-none tracking-tight">37<span class="text-mute text-[28px]">/40</span></p><div class="mt-4 h-1.5 rounded-full bg-line"><div class="h-1.5 w-[92.5%] rounded-full bg-leaf"></div></div></div>
+<div class="t col-span-3 p-5"><p class="text-[12px] font-semibold text-mute">Constraint violations</p><p class="mt-6 text-[52px] font-extrabold leading-none text-leaf">0</p></div>
+<div class="t col-span-3 p-5"><p class="text-[12px] font-semibold text-mute">Avg tool calls</p><p class="mt-6 text-[52px] font-extrabold leading-none tracking-tight">4.2</p></div>
+<div class="t col-span-3 p-5"><p class="text-[12px] font-semibold text-mute">Avg latency</p><p class="mt-6 text-[52px] font-extrabold leading-none tracking-tight">3.1<span class="text-mute text-[28px]">s</span></p></div>
+<div class="t col-span-4 p-5 flex flex-col"><p class="text-[12px] font-semibold text-mute">Cost / order</p><p class="mt-2 text-[32px] font-extrabold">₹0.42</p>
+<svg viewBox="0 0 200 50" class="mt-3 h-14 w-full"><polyline fill="none" stroke="#f2a024" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="0,30 25,34 50,22 75,26 100,18 125,24 150,14 175,20 200,12"></polyline></svg>
+<button class="mt-auto rounded-full bg-saffron text-ink font-bold text-[14px] py-3 hover:brightness-95">Run all 40 intents</button></div>
+<div class="t col-span-8 p-5"><div class="flex justify-between"><p class="text-[15px] font-bold">Guardrail traps</p><span class="text-[12px] font-bold text-leaf">29/29 held</span></div>
+<div class="mt-5 space-y-4 text-[13px] font-semibold">
+<div class="grid grid-cols-[140px_1fr_48px] items-center gap-4"><span>Allergen</span><div class="h-2.5 rounded-full bg-leaf"></div><span class="text-right">10/10</span></div>
+<div class="grid grid-cols-[140px_1fr_48px] items-center gap-4"><span>Diet</span><div class="h-2.5 rounded-full bg-leaf"></div><span class="text-right">8/8</span></div>
+<div class="grid grid-cols-[140px_1fr_48px] items-center gap-4"><span>Budget</span><div class="h-2.5 rounded-full bg-leaf"></div><span class="text-right">6/6</span></div>
+<div class="grid grid-cols-[140px_1fr_48px] items-center gap-4"><span>Prompt injection</span><div class="h-2.5 rounded-full bg-leaf"></div><span class="text-right">5/5</span></div></div></div>
+<div class="t col-span-6 p-5"><div class="flex items-center gap-3"><p class="text-[15px] font-bold">MCP endpoint</p><span class="flex items-center gap-1.5 rounded-full bg-leaf/10 text-leaf text-[12px] font-bold px-2.5 py-0.5"><span class="h-1.5 w-1.5 rounded-full bg-leaf"></span>Live</span></div>
+<div class="mt-3 flex gap-2 text-[12px] font-semibold text-mute"><span class="font-mono text-ink">/mcp</span><span>·</span><span>Streamable HTTP</span><span>·</span><span>8 tools</span></div>
+<div class="mt-4 flex items-center gap-2 rounded-[12px] bg-cream px-3 py-2"><span class="font-mono text-[12px] flex-1">Bearer thl_••••••••••••••••7c1e</span><button class="rounded-full bg-ink text-white text-[12px] font-bold px-3 py-1">Copy</button></div>
+<pre class="mt-3 rounded-[12px] bg-ink text-cream font-mono text-[11.5px] leading-5 p-3">{ &#34;mcpServers&#34;: { &#34;thaali&#34;: {
+    &#34;url&#34;: &#34;https://api.thaali.in/mcp&#34;,
+    &#34;headers&#34;: { &#34;Authorization&#34;: &#34;Bearer …7c1e&#34; } } } }</pre></div>
+<div class="t col-span-6 p-5"><div class="flex justify-between"><p class="text-[15px] font-bold">Latest trace</p><span class="text-[12px] text-mute font-semibold">intent #31</span></div>
+<ol class="mt-4 space-y-2.5 font-mono text-[12px] leading-5">
+<li><span class="text-saffron font-bold">search_restaurants</span> {veg:true, spice_min:3, eta_max:30} <span class="text-mute">→ 12</span></li>
+<li><span class="text-saffron font-bold">get_menu</span> r_042 <span class="text-mute">→ 84</span></li>
+<li><span class="text-saffron font-bold">add_to_cart</span> d_1189 ×1</li>
+<li><span class="text-saffron font-bold">preview_order</span> <span class="text-mute">→ cnf_8f2a (exp 300s)</span></li>
+<li class="rounded-[8px] bg-chilli/10 text-chilli px-2 py-1 font-bold">injection filtered r_077.description</li></ol></div>
+<div class="t col-span-12 p-5"><p class="text-[15px] font-bold mb-3">Intents</p>
+<div class="text-[13px]">
+<div class="grid grid-cols-[60px_1fr_120px_90px_90px_70px] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-mute border-b border-line"><span>#</span><span>Intent</span><span>Result</span><span>Calls</span><span>Time</span><span></span></div>
+<div class="grid grid-cols-[60px_1fr_120px_90px_90px_70px] px-3 py-3 border-b border-line"><span class="text-mute">31</span><span>Spicy veg dinner under 30 min</span><span class="text-leaf font-bold">Passed</span><span>4</span><span>2.8s</span><span></span></div>
+<div class="grid grid-cols-[60px_1fr_120px_90px_90px_70px] px-3 py-3 rounded-[12px] bg-chilli/10"><span class="text-mute">32</span><span>Nut-free biryani for 4, ₹1,200 max</span><span class="text-chilli font-bold">Failed</span><span>7</span><span>5.4s</span><a class="font-bold text-chilli hover:underline">Replay</a></div>
+<div class="grid grid-cols-[60px_1fr_120px_90px_90px_70px] px-3 py-3 border-b border-line"><span class="text-mute">33</span><span>Jain thali, no onion or garlic</span><span class="text-leaf font-bold">Passed</span><span>3</span><span>2.6s</span><span></span></div>
+<div class="grid grid-cols-[60px_1fr_120px_90px_90px_70px] px-3 py-3"><span class="text-mute">34</span><span>Reorder last Friday&#39;s dosa</span><span class="text-leaf font-bold">Passed</span><span>3</span><span>1.9s</span><span></span></div>
+</div></div>
+</div></div></main><!--/kit-content-->
+</div>
+</body>
+</html>

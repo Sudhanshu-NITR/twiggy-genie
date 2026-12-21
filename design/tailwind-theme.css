@@ -1,0 +1,18 @@
+/* Same tokens for Tailwind v4 (@theme). Tailwind v3: copy into theme.extend. */
+@theme {
+  --color-cream: #f7f1e6;
+  --color-ink: #2a2622;
+  --color-mute: #8a8178;
+  --color-line: #ece4d6;
+  --color-saffron: #f2a024;
+  --color-chilli: #d8432f;
+  --color-leaf: #3f8f4a;
+  --color-amber-bg: #fbefd6;
+  --color-amber-fg: #8a5a10;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --radius-tile: 20px;
+  --radius-card: 16px;
+  --radius-inner: 12px;
+  --shadow-tile: 0 1px 2px #2a262210, 0 8px 24px -12px #2a262222;
+}

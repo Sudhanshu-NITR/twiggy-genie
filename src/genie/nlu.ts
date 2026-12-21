@@ -108,3 +108,8 @@ export function isVague(text: string): boolean {
   }
   return true;
 }
+
+/** The exact phrases the web app's "Review order" button sends; handled in code without a model call. */
+export function isReviewRequest(text: string): boolean {
+  return /^\s*(?:please\s+)?(?:review|preview)\s+(?:my|the|group)\s+order\s*[.!]?\s*$/i.test(text);
+}

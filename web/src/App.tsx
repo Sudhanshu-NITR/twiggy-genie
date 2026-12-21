@@ -1,127 +1,170 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ALLERGENS, api, pretty, type Cart, type Group, type Order, type User } from './api';
-import { Chat, type ChatHandle } from './Chat';
-import { ProfileModal } from './Profile';
-import { Side } from './Side';
+import { api, go, rupees, type Cart, type Group, type Meta, type Order, type Preview, type Usuals, type User } from './api';
+import { Chat, type ChatHandle, type Suggest } from './Chat';
+import { DIET, allergen } from './copy';
+import { DevConsole } from './Dev';
+import { GroupPage, GuestPage } from './Group';
+import { Onboarding, ProfilePage } from './Profile';
+import { AgainTile, ArrivesTile, BigOrderTile, BudgetStat, CartTile, EtaStat, GroupTeaser, HeldStat, LookingOut, PicksTile, ProgressTile, RouteTile, UsualTile } from './tiles';
+import { Avatar, Logo, Tile, cx } from './ui';
 
-interface Meta { cities: string[]; cuisines: string[] }
+const NO_META: Meta = { cities: [], cuisines: [], high_value_threshold: 2000, confirmation_ttl_seconds: 600 };
+const ACTIVE = (o: Order) => !['DELIVERED', 'CANCELLED'].includes(o.status);
+
+function usePath(): string {
+  const [path, setPath] = useState(location.pathname);
+  useEffect(() => { const on = () => setPath(location.pathname); addEventListener('popstate', on); return () => removeEventListener('popstate', on); }, []);
+  return path;
+}
 
 export function App() {
+  const path = usePath();
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [meta, setMeta] = useState<Meta>({ cities: [], cuisines: [] });
-  const [cart, setCart] = useState<Cart | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [showProfile, setShowProfile] = useState(false);
-  const [showSide, setShowSide] = useState(false);
-  const chat = useRef<ChatHandle>(null);
-
+  const [meta, setMeta] = useState<Meta>(NO_META);
   useEffect(() => {
-    api('/api/meta').then(setMeta).catch(() => {});
+    api<Meta>('/api/meta').then(setMeta).catch(() => {});
     api<{ user: User }>('/api/me').then((r) => setUser(r.user)).catch(() => setUser(null));
   }, []);
 
-  const upsertOrder = useCallback((o: Order) => {
-    setOrders((prev) => [o, ...prev.filter((x) => x.order_id !== o.order_id)].sort((a, b) => b.placed_at.localeCompare(a.placed_at)).slice(0, 5));
-  }, []);
-
-  // Initial data plus live pushes (cart, order status, group items) over one SSE connection.
-  useEffect(() => {
-    if (!user) return;
-    api<{ cart: Cart }>('/api/cart').then((r) => setCart(r.cart)).catch(() => {});
-    api<{ orders: Order[] }>('/api/orders?limit=5').then((r) => setOrders(r.orders)).catch(() => {});
-    api<{ groups: Group[] }>('/api/groups').then((r) => setGroups(r.groups)).catch(() => {});
-    const es = new EventSource('/api/events');
-    es.addEventListener('cart', (e) => setCart(JSON.parse((e as MessageEvent).data)));
-    es.addEventListener('order', (e) => { const o = JSON.parse((e as MessageEvent).data) as Order; upsertOrder(o); chat.current?.orderUpdate(o); });
-    es.addEventListener('group', (e) => { const g = JSON.parse((e as MessageEvent).data) as Group; setGroups((prev) => prev.map((x) => (x.code === g.code ? g : x))); });
-    return () => es.close();
-  }, [user?.id, upsertOrder]);
-
-  if (user === undefined) return <div className="splash">Loading…</div>;
-  if (user === null) return <AuthScreen meta={meta} onAuthed={setUser} />;
-
-  const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); setUser(null); setCart(null); setOrders([]); };
-
-  return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand"><span className="logo" aria-hidden>🌿</span> Twiggy <em>Genie</em></div>
-        <div className="who">
-          <span className="chip">{user.city}</span>
-          <span className="chip">{pretty(user.diet)}</span>
-          {user.allergens.map((a) => <span key={a} className="chip warn">no {pretty(a)}</span>)}
-          <button className="ghost" onClick={() => setShowProfile(true)}>{user.name.split(' ')[0]} ▾</button>
-          <button className="ghost cart-toggle" onClick={() => setShowSide((s) => !s)}>Cart{cart?.item_count ? ` (${cart.item_count})` : ''}</button>
-        </div>
-      </header>
-      <main className={`layout${showSide ? ' side-open' : ''}`}>
-        <Chat ref={chat} user={user} onCart={setCart} onOrder={upsertOrder} />
-        <Side cart={cart} orders={orders} groups={groups} setCart={setCart} setGroups={setGroups} upsertOrder={upsertOrder}
-          ask={(text) => { setShowSide(false); chat.current?.send(text); }} />
-      </main>
-      {showProfile && <ProfileModal user={user} meta={meta} onClose={() => setShowProfile(false)} onSaved={setUser} onLogout={logout} />}
-    </div>
-  );
+  const guest = /^\/g\/([A-Za-z0-9]+)/.exec(path);
+  if (guest) return <GuestPage code={guest[1]!} />;
+  if (path.startsWith('/dev')) return <DevConsole user={user ?? null} meta={meta} />;
+  if (user === undefined) return <div className="min-h-screen grid place-items-center text-mute font-semibold">Setting the table…</div>;
+  if (user === null) return <Onboarding meta={meta} onAuthed={(u) => { setUser(u); go('/'); }} />;
+  return <Signed path={path} user={user} setUser={setUser} meta={meta} />;
 }
 
-function AuthScreen({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) => void }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('signup');
-  const [f, setF] = useState({ email: '', password: '', name: '', diet: 'veg', budget: '500', city: 'Bengaluru', address: '' });
-  const [allergens, setAllergens] = useState<string[]>([]);
-  const [error, setError] = useState('');
+function Signed({ path, user, setUser, meta }: { path: string; user: User; setUser: (u: User | null) => void; meta: Meta }) {
+  const [cart, setCart] = useState<Cart | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [usuals, setUsuals] = useState<Usuals | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [suggest, setSuggest] = useState<Suggest | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [orderFeed, setOrderFeed] = useState<Order | null>(null);
+  const [trackedId, setTrackedId] = useState<string | null>(null);
+  const [suspicious, setSuspicious] = useState(false);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const [notice, setNotice] = useState('');
+  const chat = useRef<ChatHandle>(null);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true); setError('');
-    try {
-      const body = mode === 'login' ? { email: f.email, password: f.password } : { ...f, budget: f.budget || null, allergens };
-      onAuthed((await api<{ user: User }>(`/api/auth/${mode}`, { body })).user);
-    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  const upsertOrder = useCallback((o: Order) => {
+    setOrders((prev) => [o, ...prev.filter((x) => x.order_id !== o.order_id)].sort((a, b) => b.placed_at.localeCompare(a.placed_at)).slice(0, 5));
+    setOrderFeed(o);
+    if (ACTIVE(o)) setTrackedId(o.order_id);
+  }, []);
+  const loadOrders = useCallback(() => {
+    api<{ orders: Order[] } & Usuals>('/api/orders?limit=5').then((r) => { setOrders(r.orders); setUsuals({ usual_dishes: r.usual_dishes }); }).catch(() => {});
+  }, []);
+  const refresh = useCallback(() => { setBusy(false); loadOrders(); api<Suggest>('/api/genie/suggestions').then(setSuggest).catch(() => {}); }, [loadOrders]);
+
+  // First load, then live pushes (cart, order status, group items) over one connection.
+  useEffect(() => {
+    api<{ cart: Cart }>('/api/cart').then((r) => setCart(r.cart)).catch(() => {});
+    api<{ groups: Group[] }>('/api/groups').then((r) => setGroups(r.groups)).catch(() => {});
+    refresh();
+    const es = new EventSource('/api/events');
+    es.addEventListener('cart', (e) => setCart(JSON.parse((e as MessageEvent).data)));
+    es.addEventListener('order', (e) => { const o = JSON.parse((e as MessageEvent).data) as Order; upsertOrder(o); if (o.status === 'DELIVERED') loadOrders(); });
+    es.addEventListener('group', (e) => { const g = JSON.parse((e as MessageEvent).data) as Group; setGroups((prev) => prev.map((x) => (x.code === g.code ? g : x))); });
+    return () => es.close();
+  }, [user.id, upsertOrder, refresh, loadOrders]);
+
+  const ask = useCallback((text: string) => { go('/'); setBusy(true); setTimeout(() => chat.current?.send(text), 0); }, []);
+  const logout = async () => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); setUser(null); go('/'); };
+  const startGroup = async () => {
+    if (!cart?.restaurant) return;
+    try { const { group } = await api<{ group: Group }>('/api/groups', { body: { restaurant_id: cart.restaurant.id } }); setGroups((g) => [group, ...g]); go(`/group/${group.code}`); } catch { /* the cart tile shows cart errors */ }
   };
+  const cancel = async (o: Order) => { try { upsertOrder((await api<{ order: Order }>(`/api/orders/${o.order_id}/cancel`, { method: 'POST', body: {} })).order); } catch { loadOrders(); } };
+
+  const hasCart = !!cart?.items.length;
+  const active = orders.find(ACTIVE) ?? null;
+  const focus = orders.find((o) => o.order_id === trackedId) ?? active;
+  const mode: 'confirm' | 'browse' | 'tracking' = preview ? 'confirm' : hasCart ? 'browse' : focus ? 'tracking' : 'browse';
+  const group = groups[0];
+
+  const groupRoute = /^\/group\/([A-Za-z0-9]+)/.exec(path);
+  const page = path === '/profile' ? <ProfilePage user={user} meta={meta} onSaved={setUser} onLogout={logout} />
+    : groupRoute ? <GroupPage group={groups.find((g) => g.code === groupRoute[1]!.toUpperCase()) ?? null} user={user} cart={cart}
+      onImported={(c, skipped) => {
+        setCart(c); setGroups((g) => g.filter((x) => x.code !== groupRoute[1]!.toUpperCase()));
+        setNotice(skipped.length ? `Left out because of your food rules: ${skipped.join(', ')}.` : '');
+        if (c.items.length) ask('Review group order'); else go('/');
+      }} />
+    : null;
 
   return (
-    <div className="auth">
-      <form className="card auth-card" onSubmit={submit}>
-        <div className="brand big"><span className="logo" aria-hidden>🌿</span> Twiggy <em>Genie</em></div>
-        <p className="muted">Tell Genie what you feel like eating. It finds it, respects your diet and allergies, and never orders without your yes.</p>
-        <div className="tabs">
-          <button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>Create account</button>
-          <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Log in</button>
+    <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-6 max-w-[1440px] mx-auto">
+      <header className="flex items-center gap-3 lg:gap-4 mb-4 lg:mb-5 h-10">
+        <button type="button" onClick={() => go('/')} className="flex items-center gap-2 rounded-full"><Logo /><span className="font-extrabold text-[17px] whitespace-nowrap">Twiggy Genie</span></button>
+        <span className="text-[13px] text-mute font-medium flex items-center gap-1 max-sm:hidden">
+          <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24" aria-hidden><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></svg>{user.city}
+        </span>
+        <div className="ml-auto flex items-center gap-2 lg:gap-3 min-w-0">
+          <button type="button" onClick={() => go('/profile')} aria-label="Your food profile" className="tile px-3 py-1.5 text-[12px] font-semibold truncate hover:bg-cream max-w-[40vw] sm:max-w-none">
+            <span className={user.diet === 'nonveg' ? 'text-chilli' : 'text-leaf'}>● {DIET[user.diet]?.name ?? user.diet}</span>
+            {user.allergens.length > 0 && <> · No {user.allergens.slice(0, 2).map(allergen).join(', ')}{user.allergens.length > 2 ? ` +${user.allergens.length - 2}` : ''}</>}
+            {user.budget ? <> · {rupees(user.budget)}</> : null}
+          </button>
+          <button type="button" onClick={() => go('/profile')} aria-label={`${user.name}, open profile`} className="rounded-full"><Avatar name={user.name} /></button>
         </div>
-        <label>Email<input type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></label>
-        <label>Password<input type="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
-        {mode === 'signup' && (
-          <>
-            <label>Name<input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
-            <div className="row">
-              <label>Diet
-                <select value={f.diet} onChange={set('diet')}>
-                  <option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option>
-                </select>
-              </label>
-              <label>Budget per order (₹)<input type="number" min={50} value={f.budget} onChange={set('budget')} placeholder="optional" /></label>
-            </div>
-            <fieldset>
-              <legend>Allergies</legend>
-              <div className="chips">
-                {ALLERGENS.map((a) => (
-                  <button type="button" key={a} className={`chip pick${allergens.includes(a) ? ' on' : ''}`} aria-pressed={allergens.includes(a)}
-                    onClick={() => setAllergens((p) => (p.includes(a) ? p.filter((x) => x !== a) : [...p, a]))}>{pretty(a)}</button>
-                ))}
+      </header>
+
+      {page}
+      {notice && !page && (
+        <p role="status" className="mb-4 bg-amber-bg text-amber-fg rounded-tile px-5 py-3 text-[13px] font-semibold flex items-center justify-between gap-3">
+          <span>{notice}</span><button type="button" className="underline font-bold shrink-0" onClick={() => setNotice('')}>Got it</button>
+        </p>
+      )}
+      {/* The chat stays mounted on other pages so a streaming reply is never lost. */}
+      <main className={cx('grid grid-cols-2 lg:grid-cols-12 gap-4 max-lg:pb-44', page && 'hidden')}>
+        <Chat ref={chat} user={user} cart={cart} meta={meta} suggest={suggest} activeOrder={mode === 'tracking' ? focus : active} orderFeed={orderFeed}
+          preview={preview} setPreview={setPreview} onCart={setCart} onOrder={upsertOrder} onSuspicious={() => setSuspicious(true)} onTurnEnd={refresh} />
+
+        <div className="max-lg:contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4 lg:h-[calc(100vh-104px)] lg:min-h-[600px]">
+          {mode === 'tracking' && focus ? <ProgressTile order={focus} onCancel={() => cancel(focus)} /> : (
+            <>
+              <CartTile cart={cart} user={user} meta={meta} paused={mode === 'confirm'} busy={busy} hasGroup={!!group} setCart={setCart} onReview={() => ask('Review my order')} onGroup={startGroup} />
+              <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4 max-lg:[&>*]:order-5">
+                {preview ? <HeldStat preview={preview} meta={meta} /> : <BudgetStat cart={cart} user={user} />}
+                <EtaStat cart={cart} />
               </div>
-            </fieldset>
-            <div className="row">
-              <label>City<select value={f.city} onChange={set('city')}>{(meta.cities.length ? meta.cities : ['Bengaluru']).map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label>Delivery address<input required value={f.address} onChange={set('address')} placeholder="Flat, street, area" autoComplete="street-address" /></label>
-            </div>
+            </>
+          )}
+        </div>
+
+        {mode === 'tracking' && focus ? (
+          <>
+            <ArrivesTile order={focus} />
+            <RouteTile order={focus} />
+            <AgainTile order={focus} onAsk={ask} busy={busy} />
+          </>
+        ) : mode === 'confirm' && preview ? (
+          <>
+            <LookingOut cart={cart} user={user} suspicious={suspicious} confirming />
+            {preview.requires_reconfirmation ? <BigOrderTile preview={preview} user={user} meta={meta} /> : (
+              <Tile label="Delivery address" className="max-lg:order-6">
+                <div className="label">Delivering to</div>
+                <p className="mt-3 font-bold text-[15px] leading-snug">{user.address}</p>
+                <p className="text-[13px] text-mute">{user.city}</p>
+              </Tile>
+            )}
+          </>
+        ) : (
+          <>
+            <LookingOut cart={cart} user={user} suspicious={suspicious} />
+            {active ? <ArrivesTile order={active} /> : <UsualTile usuals={usuals} onAsk={ask} busy={busy} />}
+            <PicksTile suggest={suggest} onAsk={ask} busy={busy} />
+            {group && <GroupTeaser group={group} />}
           </>
         )}
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'}</button>
-      </form>
+      </main>
+
+      <footer className={cx('mt-6 flex items-center justify-between text-[12px] text-mute font-medium', !page && 'max-lg:hidden')}>
+        <span>Genie never orders until you say yes.</span>
+        <a href="/dev" onClick={(e) => { e.preventDefault(); go('/dev'); }} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] hover:text-ink hover:border-ink">Developer</a>
+      </footer>
     </div>
   );
 }

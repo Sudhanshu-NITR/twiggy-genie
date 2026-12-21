@@ -4,4 +4,3 @@ web/dist
 *.db*
 .env
 .git
-evals/results

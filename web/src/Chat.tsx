@@ -1,127 +1,156 @@
+/** The hero tile: the conversation with Genie, in plain language. Raw tool traces are kept for /dev only. */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { api, rupees, streamChat, type Cart, type GenieEvent, type Order, type Preview, type User } from './api';
+import { ApiError, api, go, rupees, streamChat, type Cart, type DishCard, type GenieEvent, type Meta, type Order, type Preview, type UnderstoodChip, type User } from './api';
+import { DIET, STATUS, allergen, cap, clock, friendlyError, headline, plainSteps, quickAnswers, runningLabel, type RawStep } from './copy';
+import { Chip, DishArt, DishCardView, Dots, HelpTip, Logo, PillButton, Rich, Tick, cx, type WhyLine } from './ui';
 
-type Step =
-  | { kind: 'tool'; id: string; name: string; args: unknown; by: 'model' | 'system'; status: 'running' | 'ok' | 'fail'; summary?: string; ms?: number }
-  | { kind: 'guard'; rule: string; message: string };
 type Item =
-  | { kind: 'user'; key: string; text: string }
-  | { kind: 'assistant'; key: string; text: string; steps: Step[]; preview?: Preview; streaming: boolean; error?: string; stats?: { tool_calls: number; latency_ms: number } }
-  | { kind: 'order'; key: string; order: Order };
+  | { kind: 'user'; key: string; text: string; chips?: UnderstoodChip[] }
+  | { kind: 'assistant'; key: string; text: string; steps: RawStep[]; preview?: Preview; streaming: boolean; error?: string; asked?: boolean }
+  | { kind: 'order'; key: string; order: Order; at: number };
 
-export interface ChatHandle { send: (text: string) => void; orderUpdate: (o: Order) => void }
-
-const TOOL_LABEL: Record<string, string> = {
-  search_restaurants: 'Searching restaurants', search_dishes: 'Searching dishes', get_menu: 'Reading the menu', add_to_cart: 'Adding to cart',
-  update_cart_item: 'Updating the cart', clear_cart: 'Clearing the cart', view_cart: 'Checking the cart', set_order_constraints: 'Recording your constraints',
-  preview_order: 'Preparing the order preview', place_order: 'Placing the order', track_order: 'Tracking the order', cancel_order: 'Cancelling the order',
-  get_profile: 'Reading your profile', get_order_history: 'Looking at past orders',
-};
-const STATUS_TEXT: Record<string, string> = {
-  PLACED: 'Order placed', ACCEPTED: 'The restaurant accepted your order', PREPARING: 'Your food is being prepared',
-  OUT_FOR_DELIVERY: 'Your order is out for delivery', DELIVERED: 'Delivered. Enjoy your meal!', CANCELLED: 'Order cancelled',
-};
-const STATUS_ICON: Record<string, string> = { PLACED: '🧾', ACCEPTED: '👍', PREPARING: '🍳', OUT_FOR_DELIVERY: '🛵', DELIVERED: '✅', CANCELLED: '✖️' };
+export interface ChatHandle { send: (text: string) => void }
+export interface Suggest { suggestions: string[]; meal: string; weather: string | null }
+interface Props {
+  user: User; cart: Cart | null; meta: Meta; suggest: Suggest | null; activeOrder: Order | null; orderFeed: Order | null;
+  preview: Preview | null; setPreview: (p: Preview | null) => void;
+  onCart: (c: Cart) => void; onOrder: (o: Order) => void; onSuspicious: () => void; onTurnEnd: () => void;
+}
 
 let seq = 0;
 const key = () => `k${++seq}`;
+const cartSig = (c: Cart | null) => (c ? c.items.map((i) => `${i.dish_id}x${i.quantity}`).join(',') : '');
 
-/** Minimal, safe formatting: paragraphs, bullet lists and **bold**. Everything is rendered as text nodes. */
-function Rich({ text }: { text: string }) {
-  const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') && p.endsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong> : p));
-  const blocks: React.ReactNode[] = [];
-  let list: string[] = [];
-  const flush = () => { if (list.length) { blocks.push(<ul key={blocks.length}>{list.map((l, i) => <li key={i}>{bold(l)}</li>)}</ul>); list = []; } };
-  for (const line of text.split('\n')) {
-    const m = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
-    if (m) list.push(m[1]!);
-    else { flush(); if (line.trim()) blocks.push(<p key={blocks.length}>{bold(line)}</p>); }
-  }
-  flush();
-  return <>{blocks}</>;
+/** Keep the last few raw turns for the developer console. Customers never see these. */
+function saveTrace(text: string, steps: RawStep[], stats: unknown) {
+  try {
+    const all = JSON.parse(localStorage.getItem('twiggy_traces') ?? '[]');
+    all.unshift({ at: Date.now(), text, steps, stats });
+    localStorage.setItem('twiggy_traces', JSON.stringify(all.slice(0, 12)));
+  } catch { /* storage full or disabled */ }
 }
 
-function Trace({ steps, live }: { steps: Step[]; live: boolean }) {
+function whyFor(d: DishCard, user: User, cart: Cart | null): WhyLine[] {
+  const c = cart?.constraints ?? {};
+  const diet = c.diet ?? user.diet;
+  const avoid = [...new Set([...user.allergens, ...(c.avoid_allergens ?? [])])];
+  const limit = c.max_total ?? user.budget;
+  const out: WhyLine[] = [];
+  if (diet !== 'nonveg') out.push({ ok: true, text: DIET[diet]?.rule ?? cap(diet) });
+  if (avoid.length) out.push({ ok: true, text: `No ${avoid.map(allergen).join(', no ')}` });
+  if (limit) out.push(d.price <= limit ? { ok: true, text: `${rupees(d.price)} fits your ${rupees(limit)} limit` } : { ok: false, text: `${rupees(d.price)} is over your ${rupees(limit)} limit` });
+  out.push({ ok: !c.max_eta_minutes || d.eta_minutes <= c.max_eta_minutes, text: `Arrives in ${d.eta_minutes} min (cooking ${d.prep_minutes} + ride ${d.eta_minutes - d.prep_minutes})` });
+  return out;
+}
+
+function HowDecided({ steps }: { steps: RawStep[] }) {
   const [open, setOpen] = useState(false);
-  if (!steps.length) return null;
-  const tools = steps.filter((s) => s.kind === 'tool');
-  const running = tools.find((s) => s.kind === 'tool' && s.status === 'running');
-  const head = live && running && running.kind === 'tool' ? `${TOOL_LABEL[running.name] ?? running.name}…`
-    : [tools.length ? `${tools.length} step${tools.length === 1 ? '' : 's'}` : '', steps.some((s) => s.kind === 'guard') ? 'guardrail applied' : ''].filter(Boolean).join(' · ');
+  const plain = plainSteps(steps);
+  const head = headline(steps);
+  if (!plain.length) return null;
   return (
-    <div className="trace">
-      <button className="trace-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className={live && running ? 'spinner' : 'dot'} aria-hidden /> {head} <span className="caret">{open ? '▴' : '▾'}</span>
-      </button>
-      {(open || live) && (
-        <ol className="trace-steps">
-          {steps.map((s, i) => s.kind === 'guard' ? (
-            <li key={i} className="guard"><span aria-hidden>🛡️</span><div><b>Guardrail</b> <span className="muted">{s.rule}</span><div className="muted small">{s.message}</div></div></li>
-          ) : (
-            <li key={i} className={s.status}>
-              <span aria-hidden>{s.status === 'running' ? '⏳' : s.status === 'ok' ? '✓' : '✕'}</span>
-              <div>
-                <code>{s.name}</code>{s.by === 'system' && <span className="badge">by system</span>} {s.ms !== undefined && <span className="muted small">{s.ms} ms</span>}
-                {open && <div className="muted small args">{JSON.stringify(s.args)}</div>}
-                {s.summary && <div className="small">{s.summary}</div>}
-              </div>
-            </li>
-          ))}
+    <div className="text-[14px]">
+      <div className="flex items-start gap-2">
+        <Tick />
+        <p><span className="font-semibold">{head ?? plain[plain.length - 1]!.text}</span>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="ml-2 text-[12px] text-mute font-semibold hover:text-ink whitespace-nowrap">How Genie decided {open ? '▴' : '▾'}</button></p>
+      </div>
+      {open && (
+        <ol className="mt-3 ml-2.5 border-l border-line pl-4 space-y-2 text-[13px]">
+          {plain.map((p, i) => <li key={i} className="relative"><span className={cx('absolute -left-[21px] top-1.5 w-2 h-2 rounded-full', p.tone === 'care' ? 'bg-chilli' : 'bg-leaf')} />{p.text}</li>)}
         </ol>
       )}
     </div>
   );
 }
 
-function PreviewCard({ preview, active, onAnswer }: { preview: Preview; active: boolean; onAnswer: (t: string) => void }) {
+function Countdown({ until, total }: { until: string; total: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.round((new Date(until).getTime() - Date.now()) / 1000));
+  return <>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}<span className="sr-only"> of {Math.round(total / 60)} minutes left</span></>;
+}
+export { Countdown };
+
+function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: Preview; state: 'active' | 'busy' | 'expired' | 'old'; onYes: () => void; onChange: () => void; onRefresh: () => void }) {
   const c = preview.cart;
   return (
-    <div className={`preview${active ? '' : ' stale'}`}>
-      <div className="preview-head"><b>Order preview</b><span className="muted">{c.restaurant?.name}</span></div>
-      <ul>
-        {c.items.map((i) => <li key={i.dish_id}><span>{i.quantity} × {i.name}</span><span>{rupees(i.line_total)}</span></li>)}
-      </ul>
-      <div className="preview-total"><span>Total</span><b>{rupees(preview.total)}</b></div>
-      <div className="muted small">Arrives in about {preview.eta_minutes} min · {c.delivery_address}</div>
-      {preview.requires_reconfirmation && <div className="notice">{preview.reconfirmation_reasons.join(' ')} Genie will ask you twice.</div>}
-      {active ? (
-        <div className="preview-actions">
-          <button className="primary" onClick={() => onAnswer('yes')}>Yes, place it</button>
-          <button onClick={() => onAnswer('no')}>Not now</button>
+    <div className={cx('space-y-3', state === 'old' && 'opacity-60')}>
+      <div className="border border-line rounded-tile overflow-hidden">
+        <div className="flex">
+          <DishArt name={c.items[0]?.name ?? ''} className="w-28 sm:w-40 shrink-0" />
+          <div className="p-4 sm:p-5 flex-1 min-w-0">
+            <p className="text-[17px] font-bold leading-tight">{c.restaurant?.name}</p>
+            <p className="text-[13px] text-mute mt-1"><span className="text-leaf font-semibold">Open now</span> · arrives in about {preview.eta_minutes} min</p>
+            <ul className="mt-3 text-[14px] space-y-1.5">
+              {c.items.map((i) => <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.quantity} × {i.name}</span><span>{rupees(i.line_total)}</span></li>)}
+            </ul>
+            <div className="flex justify-between mt-3 pt-3 border-t border-line text-[18px] font-extrabold"><span>Total</span><span>{rupees(preview.total)}</span></div>
+          </div>
         </div>
-      ) : <div className="muted small">This preview is no longer current.</div>}
+        <div className="px-4 sm:px-5 py-3 bg-cream/60 border-t border-line flex justify-between gap-3 text-[13px]">
+          <span className="truncate">Deliver to <b>{c.delivery_address}</b></span>
+          {state === 'active' && <button type="button" className="text-chilli font-semibold shrink-0" onClick={() => go('/profile')}>Change</button>}
+        </div>
+      </div>
+      {state === 'active' || state === 'busy' ? (
+        <div className="flex gap-3 flex-wrap">
+          <PillButton kind="primary" disabled={state === 'busy'} onClick={onYes}>Yes, place order</PillButton>
+          <PillButton disabled={state === 'busy'} onClick={onChange}>Change something</PillButton>
+        </div>
+      ) : state === 'expired' ? (
+        <div className="flex items-center gap-3 flex-wrap text-[13px]"><span className="text-mute">The held price ran out, so nothing was ordered.</span><PillButton size="sm" onClick={onRefresh}>Refresh the total</PillButton></div>
+      ) : null}
     </div>
   );
 }
 
 type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void; stop: () => void };
 
-export const Chat = forwardRef<ChatHandle, { user: User; onCart: (c: Cart) => void; onOrder: (o: Order) => void }>(function Chat({ user, onCart, onOrder }, ref) {
+export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, meta, suggest, activeOrder, orderFeed, preview, setPreview, onCart, onOrder, onSuspicious, onTurnEnd }, ref) {
   const [items, setItems] = useState<Item[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [activePreview, setActivePreview] = useState<string | null>(null);
-  const [suggest, setSuggest] = useState<{ suggestions: string[]; meal: string; weather: string | null } | null>(null);
-  const [llm, setLlm] = useState<{ provider: string; model: string } | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakOn, setSpeakOn] = useState(false);
   const [lang, setLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
+  const [swap, setSwap] = useState<DishCard | null>(null);
+  const [cardError, setCardError] = useState('');
   const bottom = useRef<HTMLDivElement>(null);
   const rec = useRef<SpeechRec | null>(null);
   const busyRef = useRef(false);
   const speakRef = useRef({ on: false, lang: 'en-IN' });
   speakRef.current = { on: speakOn, lang };
   const SR: (new () => SpeechRec) | undefined = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  const first = user.name.split(' ')[0];
 
   useEffect(() => {
     api('/api/genie/session').then((s) => {
       setItems(s.messages.map((m: { role: string; content: string }) => (m.role === 'user' ? { kind: 'user', key: key(), text: m.content } : { kind: 'assistant', key: key(), text: m.content, steps: [], streaming: false })));
-      setLlm(s.llm);
+      setOffline(s.llm?.provider === 'none');
     }).catch(() => {});
-    api('/api/genie/suggestions').then(setSuggest).catch(() => {});
   }, [user.id]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [items]);
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [items, preview]);
+
+  // A held price is only good for the cart it was made for, and only until it runs out.
+  useEffect(() => { if (preview && cartSig(cart) !== cartSig(preview.cart)) setPreview(null); }, [cart, preview, setPreview]);
+  useEffect(() => {
+    setExpired(false);
+    if (!preview) return;
+    const t = setTimeout(() => { setExpired(true); setPreview(null); }, Math.max(0, new Date(preview.expires_at).getTime() - Date.now()));
+    return () => clearTimeout(t);
+  }, [preview, setPreview]);
+
+  // Live order updates arrive as Genie's own messages.
+  useEffect(() => {
+    if (!orderFeed || orderFeed.status === 'PLACED') return; // Genie's own reply already says it is placed
+    setItems((p) => (p.some((it) => it.kind === 'order' && it.order.order_id === orderFeed.order_id && it.order.status === orderFeed.status) ? p : [...p, { kind: 'order', key: key(), order: orderFeed, at: Date.now() }]));
+  }, [orderFeed]);
 
   const speak = (text: string) => {
     if (!speakRef.current.on || !('speechSynthesis' in window)) return;
@@ -134,38 +163,41 @@ export const Chat = forwardRef<ChatHandle, { user: User; onCart: (c: Cart) => vo
   const send = useCallback(async (raw: string) => {
     const text = raw.trim();
     if (!text || busyRef.current) return;
-    busyRef.current = true; setBusy(true); setInput(''); setActivePreview(null);
-    const id = key();
-    setItems((p) => [...p, { kind: 'user', key: key(), text }, { kind: 'assistant', key: id, text: '', steps: [], streaming: true }]);
-    const patch = (fn: (a: Extract<Item, { kind: 'assistant' }>) => Extract<Item, { kind: 'assistant' }>) =>
-      setItems((p) => p.map((it) => (it.key === id && it.kind === 'assistant' ? fn(it) : it)));
-    let full = '';
+    busyRef.current = true; setBusy(true); setInput(''); setEditing(false); setSwap(null); setCardError('');
+    const id = key(); const uid = key();
+    setItems((p) => [...p, { kind: 'user', key: uid, text }, { kind: 'assistant', key: id, text: '', steps: [], streaming: true }]);
+    type A = Extract<Item, { kind: 'assistant' }>;
+    const patch = (fn: (a: A) => A) => setItems((p) => p.map((it) => (it.key === id && it.kind === 'assistant' ? fn(it) : it)));
+    let full = ''; let steps: RawStep[] = []; let stats: unknown = null;
+    const setSteps = (fn: (s: RawStep[]) => RawStep[]) => { steps = fn(steps); const snap = steps; patch((a) => ({ ...a, steps: snap })); };
     const onEvent = (e: GenieEvent) => {
       switch (e.type) {
         case 'text': full += e.delta; patch((a) => ({ ...a, text: a.text + e.delta })); break;
-        case 'tool_call': patch((a) => ({ ...a, steps: [...a.steps, { kind: 'tool', id: e.id, name: e.name, args: e.args, by: e.by, status: 'running' }] })); break;
-        case 'tool_result': patch((a) => ({ ...a, steps: a.steps.map((s) => (s.kind === 'tool' && s.id === e.id ? { ...s, status: e.ok ? 'ok' : 'fail', summary: e.summary, ms: e.ms } : s)) })); break;
-        case 'guardrail': patch((a) => ({ ...a, steps: [...a.steps, { kind: 'guard', rule: e.rule, message: e.message }] })); break;
+        case 'understood': setItems((p) => p.map((it) => (it.key === uid && it.kind === 'user' ? { ...it, chips: e.chips } : it))); break;
+        case 'tool_call': setSteps((s) => [...s, { kind: 'tool', id: e.id, name: e.name, args: e.args, by: e.by, status: 'running' }]); break;
+        case 'tool_result':
+          setSteps((s) => s.map((x) => (x.kind === 'tool' && x.id === e.id ? { ...x, status: e.ok ? 'ok' : 'fail', summary: e.summary, ms: e.ms, error: e.error, ui: e.ui } : x)));
+          if (e.ui?.suspicious_notes) onSuspicious();
+          break;
+        case 'guardrail': setSteps((s) => [...s, { kind: 'guard', rule: e.rule, message: e.message }]); if (e.rule === 'ask-first') patch((a) => ({ ...a, asked: true })); break;
         case 'cart': onCart(e.cart); break;
-        case 'preview': patch((a) => ({ ...a, preview: e.preview })); setActivePreview(e.preview.confirmation_id); break;
-        case 'order': onOrder(e.order); break;
-        case 'done': patch((a) => ({ ...a, stats: e.stats })); break;
-        case 'error': patch((a) => ({ ...a, error: e.message })); break;
+        case 'preview': patch((a) => ({ ...a, preview: e.preview })); setPreview(e.preview); break;
+        case 'order': setPreview(null); onOrder(e.order); break;
+        case 'done': stats = e.stats; break;
+        case 'error': patch((a) => ({ ...a, error: e.message })); steps = [...steps, { kind: 'guard', rule: 'error', message: e.message }]; break;
       }
     };
+    if (!/^\s*(yes|haan|ok)\b/i.test(text)) setPreview(null);
     try { await streamChat(text, onEvent); }
     catch (err) { patch((a) => ({ ...a, error: (err as Error).message })); }
-    patch((a) => ({ ...a, streaming: false, steps: a.steps.map((s) => (s.kind === 'tool' && s.status === 'running' ? { ...s, status: 'fail' } : s)) }));
+    patch((a) => ({ ...a, streaming: false, steps: a.steps.map((s) => (s.kind === 'tool' && s.status === 'running' ? { ...s, status: 'fail' as const } : s)) }));
+    saveTrace(text, steps, stats);
     busyRef.current = false; setBusy(false);
     speak(full);
-    api('/api/genie/suggestions').then(setSuggest).catch(() => {});
-  }, [onCart, onOrder]);
+    onTurnEnd();
+  }, [onCart, onOrder, onSuspicious, onTurnEnd, setPreview]);
 
-  useImperativeHandle(ref, () => ({
-    send,
-    // Live order status, pushed by the server over SSE, lands in the conversation as its own row.
-    orderUpdate: (o) => setItems((p) => (p.some((it) => it.kind === 'order' && it.order.order_id === o.order_id && it.order.status === o.status) ? p : [...p, { kind: 'order', key: key(), order: o }])),
-  }), [send]);
+  useImperativeHandle(ref, () => ({ send }), [send]);
 
   const toggleMic = () => {
     if (!SR) return;
@@ -173,74 +205,179 @@ export const Chat = forwardRef<ChatHandle, { user: User; onCart: (c: Cart) => vo
     const r = new SR();
     r.lang = lang; r.interimResults = true;
     let finalText = '';
-    r.onresult = (e: any) => {
-      let text = '';
-      for (const res of e.results) { text += res[0].transcript; if (res.isFinal) finalText = text; }
-      setInput(text);
-    };
+    r.onresult = (e: any) => { let t = ''; for (const res of e.results) { t += res[0].transcript; if (res.isFinal) finalText = t; } setInput(t); };
     r.onend = () => { setListening(false); if (finalText.trim()) void send(finalText); };
     r.onerror = () => setListening(false);
     rec.current = r; setListening(true); r.start();
   };
 
-  const reset = async () => { await api('/api/genie/reset', { method: 'POST' }).catch(() => {}); setItems([]); setActivePreview(null); };
+  const reset = async () => { await api('/api/genie/reset', { method: 'POST' }).catch(() => {}); setItems([]); setPreview(null); setMenu(false); api<{ cart: Cart }>('/api/cart').then((r) => onCart(r.cart)).catch(() => {}); };
+
+  const addDish = async (d: DishCard, replace = false) => {
+    setCardError(''); setSwap(null);
+    try { onCart((await api<{ cart: Cart }>('/api/cart/items', { body: { dish_id: d.id, quantity: 1, replace_cart: replace } })).cart); }
+    catch (e) {
+      if (e instanceof ApiError && e.code === 'CART_RESTAURANT_CONFLICT') setSwap(d);
+      else setCardError(friendlyError((e as Error).message));
+    }
+  };
+
+  const dropRule = async (k: 'max_total' | 'max_eta_minutes' | 'diet' | 'allergen', value?: string) => {
+    const c = { ...(cart?.constraints ?? {}) };
+    if (k === 'allergen') c.avoid_allergens = (c.avoid_allergens ?? []).filter((a) => a !== value); else delete c[k];
+    try { onCart((await api<{ cart: Cart }>('/api/cart/constraints', { method: 'PUT', body: { reset: true, ...c } })).cart); } catch { /* keep the old rules */ }
+  };
+
   const empty = items.length === 0;
+  const lastUser = [...items].reverse().find((i) => i.kind === 'user')?.key;
+  const lastAssistant = [...items].reverse().find((i) => i.kind !== 'order');
+  const lastOrderKey = [...items].reverse().find((i) => i.kind === 'order')?.key;
+  const c = cart?.constraints ?? {};
+  const quick = preview ? [] : activeOrder && !cart?.items.length ? ['Where is my order?', ...(activeOrder.can_cancel ? ['Cancel my order'] : [])]
+    : cart?.items.length ? ['Make it two', 'Less spicy', 'Cheaper'] : [];
+  const subtitle = activeOrder ? `Order from ${activeOrder.restaurant.name}` : suggest ? `${cap(suggest.meal)} time in ${user.city}${suggest.weather ? ` · ${suggest.weather}` : ''}` : user.city;
 
   return (
-    <section className="chat" aria-label="Chat with Genie">
-      <div className="messages" aria-live="polite">
+    <section aria-label="Chat with Genie" className="tile min-w-0 flex flex-col col-span-2 lg:col-span-8 lg:h-[calc(100vh-104px)] lg:min-h-[600px] max-lg:order-2 p-4 lg:p-6">
+      <header className="flex items-center justify-between pb-4 border-b border-line">
+        <div className="flex items-center gap-3 min-w-0">
+          <Logo size={36} />
+          <div className="min-w-0"><div className="font-bold text-[15px]">Genie</div><div className="text-[12px] text-mute font-semibold truncate">{subtitle}</div></div>
+        </div>
+        <div className="flex items-center gap-2 relative">
+          {activeOrder && <Chip tone="leaf">Live</Chip>}
+          <button type="button" aria-label="Chat options" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className="w-9 h-9 rounded-full border border-line grid place-items-center hover:bg-cream">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+          </button>
+          {menu && (
+            <div className="absolute right-0 top-11 z-20 w-64 bg-white border border-line rounded-card p-3 space-y-3 text-[13px]">
+              {'speechSynthesis' in window && <label className="flex items-center justify-between gap-2 font-semibold">Read replies aloud<input type="checkbox" checked={speakOn} onChange={(e) => { setSpeakOn(e.target.checked); if (!e.target.checked) speechSynthesis.cancel(); }} /></label>}
+              <label className="flex items-center justify-between gap-2 font-semibold">I speak
+                <select className="border border-line rounded-full px-2 py-1 bg-white" value={lang} onChange={(e) => setLang(e.target.value as 'en-IN' | 'hi-IN')}><option value="en-IN">English</option><option value="hi-IN">Hindi / Hinglish</option></select>
+              </label>
+              <button type="button" className="font-bold text-chilli" onClick={reset}>Start a fresh chat</button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="flex-1 lg:min-h-0 lg:overflow-y-auto scroll-thin py-5 flex flex-col gap-4 lg:pr-1" aria-live="polite">
         {empty && (
-          <div className="welcome">
-            <h1>Hi {user.name.split(' ')[0]}, what are you craving?</h1>
-            <p className="muted">It is {suggest?.meal ?? 'meal'} time in {user.city}{suggest?.weather ? ` (${suggest.weather})` : ''}. Try “something spicy under ₹300 that arrives in 30 minutes”.</p>
-            {llm?.provider === 'none' && <p className="error">Genie has no LLM key configured on this server, so chat replies will fail. The cart, orders and MCP tools still work.</p>}
+          <div className="my-auto py-6 max-w-[520px]">
+            <h1 className="text-[28px] font-extrabold tracking-tight leading-tight">Hi {first}, what are you hungry for?</h1>
+            <p className="text-mute mt-2 text-[14px]">Tell me like you'd tell a waiter. Something like “spicy, under ₹300, here in 30 minutes”. I'll find it, and I never order until you say yes.</p>
+            {offline ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">Genie can't chat right now. You can still reorder your usual, and we're working on it.</p>
+              : suggest && <div className="mt-5 flex flex-wrap gap-2">{suggest.suggestions.map((s) => <Chip key={s} tone="outline" onClick={() => send(s)}>{s}</Chip>)}</div>}
           </div>
         )}
-        {items.map((it) => it.kind === 'user' ? (
-          <div key={it.key} className="msg user"><div className="bubble">{it.text}</div></div>
-        ) : it.kind === 'order' ? (
-          <div key={it.key} className={`order-event ${it.order.status.toLowerCase()}`}>
-            <span aria-hidden>{STATUS_ICON[it.order.status]}</span>
-            <div><b>{STATUS_TEXT[it.order.status] ?? it.order.status}</b>
-              <div className="muted small">{it.order.restaurant.name} · {rupees(it.order.total)} · {it.order.order_id}{it.order.status === 'PLACED' ? ` · about ${it.order.eta_minutes} min` : ''}</div></div>
-          </div>
-        ) : (
-          <div key={it.key} className="msg assistant">
-            <div className="avatar" aria-hidden>🧞</div>
-            <div className="body">
-              <Trace steps={it.steps} live={it.streaming} />
-              {it.text ? <div className="bubble"><Rich text={it.text} />{it.streaming && <span className="cursor" aria-hidden />}</div>
-                : it.streaming && !it.steps.length ? <div className="bubble typing"><span /><span /><span /></div> : null}
-              {it.preview && <PreviewCard preview={it.preview} active={activePreview === it.preview.confirmation_id && !busy} onAnswer={send} />}
-              {it.error && <div className="error" role="alert">{it.error}</div>}
-              {it.stats && <div className="muted tiny">{(it.stats.latency_ms / 1000).toFixed(1)} s · {it.stats.tool_calls} tool call{it.stats.tool_calls === 1 ? '' : 's'}</div>}
+
+        {items.map((it) => {
+          if (it.kind === 'user') {
+            const rules: Array<{ label: string; drop: () => void }> = [
+              ...(c.max_total !== undefined ? [{ label: `Under ${rupees(c.max_total)}`, drop: () => dropRule('max_total') }] : []),
+              ...(c.max_eta_minutes !== undefined ? [{ label: `In ${c.max_eta_minutes} min`, drop: () => dropRule('max_eta_minutes') }] : []),
+              ...(c.diet ? [{ label: DIET[c.diet]?.name ?? c.diet, drop: () => dropRule('diet') }] : []),
+              ...(c.avoid_allergens ?? []).map((a) => ({ label: `No ${allergen(a)}`, drop: () => dropRule('allergen', a) })),
+            ];
+            return (
+              <div key={it.key} className="flex flex-col gap-3 animate-rise">
+                <div className="self-end max-w-[85%] lg:max-w-[70%] bg-ink text-white rounded-tile rounded-br-md px-4 py-3 text-[14px] whitespace-pre-wrap break-words">{it.text}</div>
+                {it.chips && it.chips.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                    <span className="text-mute font-semibold">Genie understood:</span>
+                    {editing && it.key === lastUser ? (
+                      <>
+                        {rules.length === 0 && <span className="text-mute">No rules on this order.</span>}
+                        {rules.map((r) => <Chip key={r.label} onClick={r.drop} aria-label={`Remove ${r.label}`}>{r.label} <span aria-hidden className="text-chilli font-bold">×</span></Chip>)}
+                        <button type="button" className="text-ink font-bold underline ml-1" onClick={() => setEditing(false)}>Done</button>
+                      </>
+                    ) : (
+                      <>
+                        {it.chips.map((ch) => <Chip key={ch.label} className={ch.kind === 'diet' ? 'text-leaf' : undefined}>{ch.label}</Chip>)}
+                        {it.key === lastUser && !busy && <button type="button" className="text-chilli font-bold underline ml-1" onClick={() => setEditing(true)}>Edit</button>}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          if (it.kind === 'order') {
+            const live = it.key === lastOrderKey && !['DELIVERED', 'CANCELLED'].includes(it.order.status);
+            return (
+              <div key={it.key} className="flex items-end gap-2 animate-rise">
+                <div className="self-start max-w-[85%] lg:max-w-[75%] flex flex-col gap-1">
+                  <p className="bg-cream rounded-tile rounded-bl-md px-4 py-3 text-[14px]">{STATUS[it.order.status]?.say(it.order.restaurant.name) ?? it.order.status}</p>
+                  <span className="text-[11.5px] text-mute font-semibold pl-1">{clock(it.at)}{live ? ' · Just now' : ''}</span>
+                </div>
+                {live && <span className="relative flex w-2.5 h-2.5 mb-8" aria-hidden><span className="absolute inset-0 rounded-full bg-saffron animate-ping opacity-60" /><span className="relative w-2.5 h-2.5 rounded-full bg-saffron" /></span>}
+              </div>
+            );
+          }
+          const running = it.streaming ? it.steps.find((s) => s.kind === 'tool' && s.status === 'running') : undefined;
+          const cards = [...it.steps].reverse().find((s): s is Extract<RawStep, { kind: 'tool' }> => s.kind === 'tool' && s.status === 'ok' && !!s.ui?.dishes?.length)?.ui?.dishes ?? [];
+          const isLast = it === lastAssistant;
+          const answers = isLast && !it.streaming && !it.preview && !busy && it.text.includes('?') ? (quickAnswers(it.text).length ? quickAnswers(it.text) : it.asked ? (suggest?.suggestions.slice(0, 3) ?? []) : []) : [];
+          const cardState = !it.preview ? 'old' : preview?.confirmation_id === it.preview.confirmation_id ? (busy ? 'busy' : 'active') : isLast && expired ? 'expired' : 'old';
+          return (
+            <div key={it.key} className="flex flex-col gap-3 animate-rise">
+              {!it.streaming && <HowDecided steps={it.steps} />}
+              {running && running.kind === 'tool' && <p className="text-[13px] text-mute font-semibold flex items-center gap-2"><Dots /> {runningLabel(running.name)}</p>}
+              {it.text ? <div className="self-start max-w-[92%] lg:max-w-[80%] bg-cream rounded-tile rounded-bl-md px-4 py-3 text-[14px] leading-relaxed break-words"><Rich text={it.text} /></div>
+                : it.streaming && !running ? <div className="self-start bg-cream rounded-tile rounded-bl-md px-4 py-3.5"><Dots /></div> : null}
+              {cards.length > 0 && !it.preview && !it.streaming && (
+                <>
+                  <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
+                    {cards.map((d, i) => (
+                      <DishCardView key={d.id} dish={d} className={cx('w-[210px] shrink-0 lg:w-auto', i > 2 && 'lg:hidden')} why={whyFor(d, user, cart)} disabled={busy || !!preview}
+                        inCart={cart?.items.find((x) => x.dish_id === d.id)?.quantity ?? 0} onAdd={() => addDish(d)} />
+                    ))}
+                  </div>
+                  {isLast && swap && (
+                    <div className="bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] flex items-center gap-3 flex-wrap">
+                      <span className="font-semibold">Your cart has food from {cart?.restaurant?.name}. One order comes from one restaurant.</span>
+                      <PillButton size="sm" kind="dark" onClick={() => addDish(swap, true)}>Start a new cart</PillButton>
+                      <button type="button" className="font-bold underline" onClick={() => setSwap(null)}>Keep it</button>
+                    </div>
+                  )}
+                  {isLast && cardError && <p role="alert" className="text-chilli text-[13px] font-semibold">{cardError}</p>}
+                </>
+              )}
+              {it.preview && <ConfirmCard preview={it.preview} state={cardState} onYes={() => send('Yes')} onChange={() => send('No')} onRefresh={() => send('Review my order')} />}
+              {answers.length > 0 && <div className="flex flex-wrap gap-2">{answers.map((a) => <Chip key={a} tone="outline" onClick={() => send(a)}>{a}</Chip>)}</div>}
+              {it.error && <p role="alert" className="self-start bg-chilli/10 text-chilli rounded-inner px-4 py-2.5 text-[13px] font-semibold">{friendlyError(it.error)}</p>}
             </div>
-          </div>
-        ))}
-        <div ref={bottom} />
+          );
+        })}
+        <div ref={bottom} className="scroll-mb-56 lg:scroll-mb-0" />
       </div>
 
-      {suggest && !busy && (empty || !activePreview) && (
-        <div className="suggestions">
-          {suggest.suggestions.map((s) => <button key={s} className="chip pick" onClick={() => send(s)}>{s}</button>)}
-        </div>
-      )}
-
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
-        {SR && (
-          <button type="button" className={`icon${listening ? ' rec' : ''}`} onClick={toggleMic} title={listening ? 'Stop listening' : 'Speak your order'} aria-label="Voice input">{listening ? '■' : '🎙'}</button>
+      {/* Message box. On phones it docks to the bottom of the screen with the mini-cart above it. */}
+      <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:bg-cream max-lg:px-4 max-lg:pb-3 max-lg:pt-2 lg:pt-4 lg:border-t lg:border-line">
+        {cart && cart.items.length > 0 && !preview && (
+          <div className="lg:hidden h-14 rounded-full bg-ink text-white flex items-center justify-between pl-5 pr-2 mb-2">
+            <span className="text-[14px] font-semibold">{cart.item_count} {cart.item_count === 1 ? 'item' : 'items'} · <b>{rupees(cart.total)}</b></span>
+            <button type="button" disabled={busy} onClick={() => send('Review my order')} className="h-10 px-5 rounded-full bg-saffron text-ink font-bold text-[14px]">Review →</button>
+          </div>
         )}
-        <textarea value={input} rows={1} placeholder={listening ? 'Listening…' : 'Ask Genie… (English or Hinglish)'} onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(input); } }} aria-label="Message" />
-        <button className="primary" disabled={busy || !input.trim()}>{busy ? '…' : 'Send'}</button>
-      </form>
-      <div className="composer-opts">
-        <label className="toggle"><input type="checkbox" checked={speakOn} onChange={(e) => { setSpeakOn(e.target.checked); if (!e.target.checked) speechSynthesis?.cancel(); }} /> Read replies aloud</label>
-        <label className="toggle">Voice language
-          <select value={lang} onChange={(e) => setLang(e.target.value as 'en-IN' | 'hi-IN')}><option value="en-IN">English (India)</option><option value="hi-IN">Hindi / Hinglish</option></select>
-        </label>
-        <button type="button" className="link" onClick={reset}>New chat</button>
+        {quick.length > 0 && !busy && <div className="flex gap-2 mb-2 overflow-x-auto">{quick.map((q) => <Chip key={q} tone="outline" onClick={() => send(q)}>{q}</Chip>)}</div>}
+        <form className="flex items-center gap-2 bg-white lg:bg-cream rounded-full pl-5 pr-1.5 py-1.5 max-lg:border max-lg:border-line" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+          <input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" enterKeyHint="send" autoComplete="off" disabled={offline}
+            placeholder={listening ? 'Listening…' : preview ? 'Or type yes' : activeOrder && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
+            className="flex-1 min-w-0 bg-transparent text-[14px] h-9 placeholder:text-mute focus:outline-none" />
+          {SR && !input.trim() ? (
+            <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak to Genie'} aria-pressed={listening} className={cx('w-9 h-9 rounded-full grid place-items-center shrink-0', listening ? 'bg-chilli' : 'bg-ink')}>
+              <svg width="16" height="16" fill="none" stroke="#fff" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+            </button>
+          ) : (
+            <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="w-9 h-9 rounded-full bg-ink grid place-items-center shrink-0">
+              <svg width="16" height="16" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+            </button>
+          )}
+        </form>
       </div>
     </section>
   );
 });
+
+export { HelpTip };

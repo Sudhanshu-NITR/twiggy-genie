@@ -1,83 +1,193 @@
-import { useEffect, useState } from 'react';
-import { ALLERGENS, api, pretty, type User } from './api';
+/** Sign up, log in and the food profile. The same bento tiles are used for onboarding and for editing later. */
+import { useState } from 'react';
+import { ALLERGENS, api, go, rupees, type Meta, type User } from './api';
+import { DIET, allergen, cap, friendlyError } from './copy';
+import { HelpTip, Logo, PillButton, Tile, cx } from './ui';
 
-interface Props { user: User; meta: { cities: string[] }; onClose: () => void; onSaved: (u: User) => void; onLogout: () => void }
-interface TokenRow { id: string; label: string | null; created_at: number; last_used_at: number | null }
+export interface Food { diet: string; allergens: string[]; budget: number | null; city: string; address: string; coords: { lat: number; lng: number } | null }
 
-export function ProfileModal({ user, meta, onClose, onSaved, onLogout }: Props) {
-  const [f, setF] = useState({ name: user.name, diet: user.diet, budget: user.budget ? String(user.budget) : '', city: user.city, address: user.address });
-  const [allergens, setAllergens] = useState<string[]>(user.allergens);
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+const DIET_ICON: Record<string, string> = {
+  veg: 'M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7', jain: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 7v10M7 12h10',
+  eggetarian: 'M12 5c-3.3 0-6 3.6-6 8s2.7 8 6 8 6-3.6 6-8-2.7-8-6-8z', nonveg: 'M4 12c3-5 13-5 16 0-3 5-13 5-16 0zM15 12h.01',
+};
+
+export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Food>) => void; cities: string[] }) {
+  const [other, setOther] = useState('');
+  const [locMsg, setLocMsg] = useState('');
+  const toggle = (a: string) => set({ allergens: f.allergens.includes(a) ? f.allergens.filter((x) => x !== a) : [...f.allergens, a] });
+  const all = [...new Set([...ALLERGENS, ...f.allergens])];
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+      <Tile span="col-span-2 lg:col-span-6" label="How do you eat?">
+        <div className="label mb-4" id="diet-label">How do you eat?</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-labelledby="diet-label">
+          {Object.entries(DIET).map(([k, d]) => {
+            const on = f.diet === k;
+            return (
+              <div key={k} role="radio" aria-checked={on} tabIndex={0} onClick={() => set({ diet: k })} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set({ diet: k }); } }}
+                className={cx('rounded-card border-2 p-4 flex items-center gap-3 cursor-pointer transition-colors duration-150', on ? 'border-ink bg-cream' : 'border-line hover:border-mute')}>
+                <span className={cx('w-10 h-10 rounded-full grid place-items-center shrink-0', on ? 'bg-ink text-white' : 'bg-cream')}>
+                  <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><path d={DIET_ICON[k]} /></svg>
+                </span>
+                <span className="font-bold text-[15px]">{d.name}</span>
+                {d.help && <HelpTip text={d.help} />}
+                {on && <span className="ml-auto w-5 h-5 rounded-full bg-leaf text-white grid place-items-center text-[11px]" aria-hidden>✓</span>}
+              </div>
+            );
+          })}
+        </div>
+      </Tile>
+
+      <Tile span="col-span-2 lg:col-span-6" label="Anything you can't eat?">
+        <div className="label mb-4">Anything you can't eat?</div>
+        <div className="flex flex-wrap gap-2.5">
+          {all.map((a) => {
+            const on = f.allergens.includes(a);
+            return <button type="button" key={a} aria-pressed={on} onClick={() => toggle(a)} className={cx('px-4 py-2.5 rounded-full text-[13px] transition-colors duration-150', on ? 'bg-chilli text-white font-bold' : 'bg-cream font-semibold hover:bg-line')}>{on ? '✕ ' : ''}{cap(allergen(a))}</button>;
+          })}
+          <form className="inline-flex" onSubmit={(e) => { e.preventDefault(); const v = other.trim().toLowerCase(); if (v && !f.allergens.includes(v)) set({ allergens: [...f.allergens, v] }); setOther(''); }}>
+            <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={24} placeholder="+ Add other" aria-label="Add another food to avoid" className="px-4 py-2.5 w-36 rounded-full border border-dashed border-mute text-[13px] font-semibold placeholder:text-mute bg-white" />
+          </form>
+        </div>
+        <p className="text-[12px] text-mute mt-4">Genie leaves these out of every search and every cart.</p>
+      </Tile>
+
+      <Tile span="col-span-2 lg:col-span-4" label="Usual budget per order">
+        <div className="label">Usual budget per order</div>
+        <div className="text-[44px] font-extrabold tracking-tight mt-2 leading-none">{f.budget ? rupees(f.budget) : 'No limit'}</div>
+        <input type="range" min={100} max={2000} step={50} value={f.budget ?? 2000} disabled={!f.budget} onChange={(e) => set({ budget: Number(e.target.value) })} aria-label="Budget per order in rupees" className="w-full mt-5" />
+        <div className="flex justify-between text-[12px] text-mute font-semibold mt-2"><span>₹100</span><span>₹2,000</span></div>
+        <label className="flex items-center gap-2 mt-3 text-[13px] font-semibold"><input type="checkbox" checked={!f.budget} onChange={(e) => set({ budget: e.target.checked ? null : 500 })} /> I don't want a budget</label>
+      </Tile>
+
+      <Tile span="col-span-2 lg:col-span-8" label="Deliver to">
+        <div className="label mb-4">Deliver to</div>
+        <div className="grid sm:grid-cols-[180px_1fr] gap-3">
+          <label className="text-[12px] font-semibold text-mute">City
+            <select className="field mt-1 text-ink font-semibold" value={f.city} onChange={(e) => set({ city: e.target.value, coords: null })}>{(cities.length ? cities : [f.city]).map((c) => <option key={c}>{c}</option>)}</select>
+          </label>
+          <label className="text-[12px] font-semibold text-mute">Address
+            <input className="field mt-1 text-ink" required value={f.address} onChange={(e) => set({ address: e.target.value })} placeholder="Flat, street, area" autoComplete="street-address" />
+          </label>
+        </div>
+        <div className="mt-3 flex items-center gap-3 flex-wrap text-[13px]">
+          {'geolocation' in navigator && <button type="button" className="font-bold underline underline-offset-2" onClick={() => navigator.geolocation.getCurrentPosition(
+            (p) => { set({ coords: { lat: p.coords.latitude, lng: p.coords.longitude } }); setLocMsg('Got it. Arrival times will be measured from where you are.'); },
+            () => setLocMsg("Couldn't read your location, so we'll use the middle of your city."))}>Use where I am now</button>}
+          <span className="text-mute">{locMsg || 'Arrival times are measured from here.'}</span>
+        </div>
+      </Tile>
+    </div>
+  );
+}
+
+const startFood = (u?: User): Food => ({ diet: u?.diet ?? 'veg', allergens: u?.allergens ?? [], budget: u ? u.budget : 500, city: u?.city ?? 'Bengaluru', address: u?.address ?? '', coords: null });
+
+export function Onboarding({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) => void }) {
+  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [step, setStep] = useState(1);
+  const [acct, setAcct] = useState({ name: '', email: '', password: '' });
+  const [food, setFood] = useState<Food>(startFood());
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const a = (k: keyof typeof acct) => (e: React.ChangeEvent<HTMLInputElement>) => setAcct({ ...acct, [k]: e.target.value });
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setError('');
+    if (mode === 'signup' && step === 1) { setStep(2); return; }
+    setBusy(true);
+    try {
+      const body = mode === 'login' ? { email: acct.email, password: acct.password } : { ...acct, diet: food.diet, allergens: food.allergens, budget: food.budget, city: food.city, address: food.address, ...(food.coords ?? {}) };
+      onAuthed((await api<{ user: User }>(`/api/auth/${mode}`, { body })).user);
+    } catch (err) { setError(friendlyError((err as Error).message)); if (mode === 'signup' && /email|password|name/i.test((err as Error).message)) setStep(1); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <form onSubmit={submit} className="min-h-screen px-4 lg:px-10 pt-5 pb-10 max-w-[1280px] mx-auto">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px] tracking-tight">Twiggy Genie</span></div>
+        {mode === 'signup' ? (
+          <div className="flex items-center gap-3"><div className="flex gap-1.5" aria-hidden><span className="w-6 h-1.5 rounded-full bg-ink" /><span className={cx('w-6 h-1.5 rounded-full', step === 2 ? 'bg-ink' : 'bg-line')} /></div><span className="text-[12px] font-semibold text-mute">{step} of 2</span></div>
+        ) : null}
+      </div>
+
+      {mode === 'signup' && step === 2 ? (
+        <>
+          <div className="mt-7 mb-6">
+            <h1 className="text-[28px] font-extrabold tracking-tight">Tell Genie how you eat</h1>
+            <p className="text-[14px] text-mute mt-1">Genie will never suggest anything that breaks these.</p>
+          </div>
+          <FoodTiles f={food} set={(p) => setFood({ ...food, ...p })} cities={meta.cities} />
+          {error && <p role="alert" className="mt-4 text-chilli font-semibold">{error}</p>}
+          <div className="mt-6 flex items-center justify-between">
+            <PillButton onClick={() => setStep(1)}>Back</PillButton>
+            <PillButton kind="primary" size="lg" type="submit" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</PillButton>
+          </div>
+        </>
+      ) : (
+        <div className="grid lg:grid-cols-12 gap-4 mt-8 lg:mt-14 items-stretch">
+          <Tile span="lg:col-span-7" className="flex flex-col justify-between min-h-[260px] lg:min-h-[420px]">
+            <div className="label">Food, the easy way</div>
+            <div>
+              <h1 className="text-[34px] lg:text-[52px] font-extrabold tracking-tight leading-[1.05]">Say what you're hungry for.</h1>
+              <p className="text-[15px] text-mute mt-4 max-w-[460px]">“Something spicy under ₹300, here in half an hour, no peanuts.” Genie finds it, keeps to how you eat, and never orders until you say yes.</p>
+            </div>
+          </Tile>
+          <Tile span="lg:col-span-5" className="flex flex-col gap-3">
+            <div className="flex p-1 rounded-full bg-cream text-[13px] font-bold self-start" role="tablist">
+              {(['signup', 'login'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(''); }} className={cx('px-4 py-1.5 rounded-full', mode === m ? 'bg-ink text-white' : 'text-mute')}>{m === 'signup' ? 'New here' : 'I have an account'}</button>)}
+            </div>
+            {mode === 'signup' && <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink" required value={acct.name} onChange={a('name')} autoComplete="name" /></label>}
+            <label className="text-[12px] font-semibold text-mute">Email<input className="field mt-1 text-ink" type="email" required value={acct.email} onChange={a('email')} autoComplete="email" /></label>
+            <label className="text-[12px] font-semibold text-mute">Password<input className="field mt-1 text-ink" type="password" required minLength={8} value={acct.password} onChange={a('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+            {mode === 'signup' && <p className="text-[12px] text-mute">At least 8 characters.</p>}
+            {error && <p role="alert" className="text-chilli font-semibold text-[13px]">{error}</p>}
+            <PillButton kind="primary" size="lg" type="submit" disabled={busy} className="mt-auto">{busy ? 'One moment…' : mode === 'signup' ? 'Continue' : 'Log in'}</PillButton>
+          </Tile>
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function ProfilePage({ user, meta, onSaved, onLogout }: { user: User; meta: Meta; onSaved: (u: User) => void; onLogout: () => void }) {
+  const [food, setFood] = useState<Food>(startFood(user));
+  const [name, setName] = useState(user.name);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
-  const [tokens, setTokens] = useState<TokenRow[]>([]);
-  const [fresh, setFresh] = useState('');
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const loadTokens = () => api<{ tokens: TokenRow[] }>('/api/me/tokens').then((r) => setTokens(r.tokens)).catch(() => {});
-  useEffect(() => { void loadTokens(); }, []);
-  useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; addEventListener('keydown', esc); return () => removeEventListener('keydown', esc); }, [onClose]);
-
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setError(''); setMsg('');
     try {
-      const { user: u } = await api<{ user: User }>('/api/me', { method: 'PATCH', body: { ...f, budget: f.budget || null, allergens, ...(coords ?? {}) } });
-      onSaved(u); setMsg('Saved. Genie and every MCP client now use these settings.');
-    } catch (err) { setError((err as Error).message); }
+      const { user: u } = await api<{ user: User }>('/api/me', { method: 'PATCH', body: { name, diet: food.diet, allergens: food.allergens, budget: food.budget, city: food.city, address: food.address, ...(food.coords ?? {}) } });
+      onSaved(u); setMsg('Saved. Genie follows these from your very next message.');
+    } catch (err) { setError(friendlyError((err as Error).message)); }
   };
-  const locate = () => navigator.geolocation?.getCurrentPosition(
-    (p) => { setCoords({ lat: p.coords.latitude, lng: p.coords.longitude }); setMsg('Location captured. Save to use it for delivery times.'); },
-    () => setError('Could not read your location.'));
-  const newToken = async () => { const r = await api<{ token: string }>('/api/me/tokens', { body: { label: 'MCP client' } }); setFresh(r.token); void loadTokens(); };
-
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="card modal" role="dialog" aria-modal="true" aria-label="Profile" onClick={(e) => e.stopPropagation()}>
-        <div className="card-head"><h2>Profile</h2><button className="link" onClick={onClose}>Close</button></div>
-        <form onSubmit={save}>
-          <label>Name<input required value={f.name} onChange={set('name')} /></label>
-          <div className="row">
-            <label>Diet
-              <select value={f.diet} onChange={set('diet')}>
-                <option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option>
-              </select>
-            </label>
-            <label>Budget per order (₹)<input type="number" min={50} value={f.budget} onChange={set('budget')} placeholder="none" /></label>
-          </div>
-          <fieldset>
-            <legend>Allergies (never added to your cart)</legend>
-            <div className="chips">
-              {[...new Set([...ALLERGENS, ...allergens])].map((a) => (
-                <button type="button" key={a} className={`chip pick${allergens.includes(a) ? ' on' : ''}`} aria-pressed={allergens.includes(a)}
-                  onClick={() => setAllergens((p) => (p.includes(a) ? p.filter((x) => x !== a) : [...p, a]))}>{pretty(a)}</button>
-              ))}
-            </div>
-          </fieldset>
-          <div className="row">
-            <label>City<select value={f.city} onChange={(e) => { set('city')(e); setCoords(null); }}>{meta.cities.map((c) => <option key={c}>{c}</option>)}</select></label>
-            <label>Delivery address<input required value={f.address} onChange={set('address')} /></label>
-          </div>
-          <button type="button" className="link" onClick={locate}>Use my current location for delivery times</button>
-          {error && <p className="error" role="alert">{error}</p>}
-          {msg && <p className="notice">{msg}</p>}
-          <div className="row end"><button type="button" onClick={onLogout}>Log out</button><button className="primary">Save</button></div>
-        </form>
-
-        <hr />
-        <h3>Use Twiggy from Claude, Cursor or any MCP client</h3>
-        <p className="small muted">Endpoint: <code>{location.origin}/mcp</code> (Streamable HTTP). Send the token as <code>Authorization: Bearer …</code>. It acts as you, with your diet, allergens and address.</p>
-        {fresh && (
-          <div className="notice"><b>Copy this token now, it is shown once:</b>
-            <div className="share"><input readOnly value={fresh} onFocus={(e) => e.target.select()} aria-label="New token" /><button onClick={() => navigator.clipboard?.writeText(fresh)}>Copy</button></div>
-          </div>
-        )}
-        <ul className="lines">
-          {tokens.map((t) => (
-            <li key={t.id}><div className="line-name">{t.label ?? 'Token'} <span className="muted tiny">created {new Date(t.created_at).toLocaleDateString()}{t.last_used_at ? `, last used ${new Date(t.last_used_at).toLocaleString()}` : ', never used'}</span></div>
-              <button className="link" onClick={async () => { await api(`/api/me/tokens/${t.id}`, { method: 'DELETE' }); void loadTokens(); }}>Revoke</button></li>
-          ))}
-        </ul>
-        <button onClick={newToken}>Generate an MCP token</button>
+    <form onSubmit={save} className="pb-8">
+      <div className="flex items-end justify-between gap-4 flex-wrap mb-5">
+        <div>
+          <button type="button" className="text-[13px] font-semibold text-mute hover:text-ink" onClick={() => go('/')}>← Back to Genie</button>
+          <h1 className="text-[28px] font-extrabold tracking-tight mt-1">How you eat</h1>
+          <p className="text-[14px] text-mute mt-1">Genie will never suggest anything that breaks these.</p>
+        </div>
+        <label className="text-[12px] font-semibold text-mute">Your name<input className="field mt-1 text-ink w-56" required value={name} onChange={(e) => setName(e.target.value)} /></label>
       </div>
-    </div>
+      <FoodTiles f={food} set={(p) => { setFood({ ...food, ...p }); setMsg(''); }} cities={meta.cities} />
+      <div className="grid lg:grid-cols-12 gap-4 mt-4">
+        <Tile span="lg:col-span-8" className="flex items-center gap-4 flex-wrap">
+          <div className="flex-1 min-w-[220px]">
+            <div className="label flex items-center gap-1.5">Use Twiggy in your AI assistant <HelpTip text="Assistants like Claude can order from Twiggy for you, with the same food rules and the same 'ask before ordering' promise." /></div>
+            <p className="text-[13px] mt-2">Already chat with an AI assistant? It can find food and build your cart here too. Setup takes a minute.</p>
+          </div>
+          <PillButton size="sm" onClick={() => go('/dev')}>Show me how</PillButton>
+        </Tile>
+        <Tile span="lg:col-span-4" className="flex items-center justify-between gap-3 flex-wrap">
+          <PillButton onClick={onLogout}>Log out</PillButton>
+          <PillButton kind="primary" type="submit">Save changes</PillButton>
+        </Tile>
+      </div>
+      <div aria-live="polite">{msg && <p className="mt-4 text-leaf font-semibold">✓ {msg}</p>}{error && <p role="alert" className="mt-4 text-chilli font-semibold">{error}</p>}</div>
+    </form>
   );
 }

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=393" />
+<title>Mobile — chat</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<style>html, body { margin: 0; padding: 0 } body { width: 393px; min-height: 764px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--bg:#f7f1e6;--tile:#fff;--r:20px}body{background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:#2a2622}.t{background:var(--tile);border-radius:var(--r);box-shadow:0 1px 2px #2a262210,0 8px 24px -12px #2a262222}
+kit-part{display:contents}
+:root{--kit-dock-bottom:88px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-cream:#f7f1e6;--color-ink:#2a2622;--color-mute:#8a8178;--color-saffron:#f2a024;--color-chilli:#d8432f;--color-leaf:#3f8f4a;--color-line:#ece4d6;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="min-h-screen bg-cream px-4 pt-3 pb-[calc(var(--kit-dock-bottom)+88px)] flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<div class="font-extrabold text-[18px] text-ink tracking-tight">Dish<span class="text-saffron">Genie</span></div>
+<div class="flex items-center gap-2"><span data-kit="chip" class="px-3 py-1.5 rounded-full bg-cream text-[12px] font-semibold text-ink" data-kit-tag=""><!--kit-slot-->Veg · No peanuts<!--/kit-slot--></span><div data-kit="avatar" class="w-9 h-9 rounded-full bg-saffron text-white grid place-items-center font-extrabold text-[14px]" data-kit-tag=""><!--kit-slot-->A<!--/kit-slot--></div></div>
+</div>
+<section class="t p-5 flex flex-col gap-3">
+<p class="font-bold text-[17px] leading-snug text-ink">Rainy afternoon in Bengaluru — something hot?</p>
+<div class="flex flex-wrap gap-2"><span data-kit="chip" class="px-3 py-1.5 rounded-full bg-cream text-[12px] font-semibold text-ink" data-kit-tag=""><!--kit-slot-->Masala chai &amp; snacks<!--/kit-slot--></span><span data-kit="chip" class="px-3 py-1.5 rounded-full bg-cream text-[12px] font-semibold text-ink" data-kit-tag=""><!--kit-slot-->Hot soup<!--/kit-slot--></span><span data-kit="chip" class="px-3 py-1.5 rounded-full bg-cream text-[12px] font-semibold text-ink" data-kit-tag=""><!--kit-slot-->Comfort thali<!--/kit-slot--></span></div>
+</section>
+<div class="flex flex-col"><div data-kit="bubble-user" class="self-end max-w-[70%] bg-ink text-white rounded-[18px] rounded-br-md px-4 py-3 text-[14px]" data-kit-tag=""><!--kit-slot-->Something spicy and warm under ₹200, quick please<!--/kit-slot--></div></div>
+<div class="flex flex-col gap-2">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Genie understood</div>
+<div class="flex flex-wrap gap-2"><span data-kit="badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-leaf/10 text-leaf text-[11.5px] font-semibold" data-kit-tag=""><!--kit-slot-->Spicy<!--/kit-slot--></span><span data-kit="badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-leaf/10 text-leaf text-[11.5px] font-semibold" data-kit-tag=""><!--kit-slot-->Warm<!--/kit-slot--></span><span data-kit="badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-leaf/10 text-leaf text-[11.5px] font-semibold" data-kit-tag=""><!--kit-slot-->Under ₹200<!--/kit-slot--></span><span data-kit="badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-leaf/10 text-leaf text-[11.5px] font-semibold" data-kit-tag=""><!--kit-slot-->Fast delivery<!--/kit-slot--></span></div>
+</div>
+<div class="flex items-center justify-between text-[13px]">
+<span class="font-semibold text-ink">Checked 12 restaurants · 3 matches</span>
+<a class="font-bold text-saffron underline underline-offset-2">How Genie decided</a>
+</div>
+<div class="-mx-4 px-4 flex gap-3 overflow-x-auto pb-2">
+<div class="t shrink-0 w-[200px] p-2 flex flex-col gap-2">
+<img src="https://assets.lovable.dev/chat-visuals/photos/400/1623695540355-0f4193b51441.jpg" class="h-32 w-full object-cover rounded-[12px]"/>
+<div class="px-1 flex flex-col gap-1">
+<div class="flex items-center gap-1.5"><span class="w-3 h-3 border border-leaf grid place-items-center"><span class="w-1.5 h-1.5 rounded-full bg-leaf"></span></span><span class="font-bold text-[14px] text-ink">Pepper Rasam &amp; Rice</span></div>
+<div class="text-[12px] text-mute font-semibold">Arrives ~24 min</div>
+<div class="flex items-center justify-between pt-1"><span class="font-extrabold text-[15px]">₹149</span><button class="h-9 px-4 rounded-full bg-saffron text-white font-bold text-[13px]">Add</button></div>
+</div></div>
+<div class="t shrink-0 w-[200px] p-2 flex flex-col gap-2">
+<img src="https://assets.lovable.dev/chat-visuals/photos/400/1669109230981-50657177475f.jpg" class="h-32 w-full object-cover rounded-[12px]"/>
+<div class="px-1 flex flex-col gap-1">
+<div class="flex items-center gap-1.5"><span class="w-3 h-3 border border-leaf grid place-items-center"><span class="w-1.5 h-1.5 rounded-full bg-leaf"></span></span><span class="font-bold text-[14px] text-ink">Chilli Paneer Bowl</span></div>
+<div class="text-[12px] text-mute font-semibold">Arrives ~28 min</div>
+<div class="flex items-center justify-between pt-1"><span class="font-extrabold text-[15px]">₹129</span><button class="h-9 px-4 rounded-full bg-ink text-white font-bold text-[13px]">Added ✓</button></div>
+</div></div>
+<div class="t shrink-0 w-[200px] p-2 flex flex-col gap-2">
+<img src="https://assets.lovable.dev/chat-visuals/photos/400/1602253527946-da1f7e8dd611.jpg" class="h-32 w-full object-cover rounded-[12px]"/>
+<div class="px-1 flex flex-col gap-1">
+<div class="flex items-center gap-1.5"><span class="w-3 h-3 border border-leaf grid place-items-center"><span class="w-1.5 h-1.5 rounded-full bg-leaf"></span></span><span class="font-bold text-[14px] text-ink">Mirchi Bajji Plate</span></div>
+<div class="text-[12px] text-mute font-semibold">Arrives ~19 min</div>
+<div class="flex items-center justify-between pt-1"><span class="font-extrabold text-[15px]">₹99</span><button class="h-9 px-4 rounded-full bg-saffron text-white font-bold text-[13px]">Add</button></div>
+</div></div>
+</div>
+<section class="t p-5 flex flex-col gap-3">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Looking out for you</div>
+<div class="flex gap-4 text-[14px] font-bold text-ink"><span><span class="text-leaf">✓</span> Veg</span><span><span class="text-leaf">✓</span> No peanuts</span><span><span class="text-leaf">✓</span> Budget</span></div>
+</section>
+<div class="sticky bottom-[calc(var(--kit-dock-bottom)+16px)] mt-auto">
+<div class="h-14 rounded-full bg-ink text-white flex items-center justify-between pl-5 pr-2 shadow-[0_8px_24px_-12px_#2a262288]">
+<span class="text-[14px] font-semibold">2 items · <b>₹278</b></span>
+<button class="h-10 px-5 rounded-full bg-saffron text-white font-bold text-[14px]">Review →</button>
+</div></div>
+</div></main><!--/kit-content-->
+<div data-kit-shell-part="composer" class="sticky bottom-0 z-20 shrink-0"><div data-kit-shell-part="composer" class="px-3 py-2.5 bg-cream border-t border-line"><div class="flex items-center gap-2 h-12 pl-5 pr-1.5 rounded-full border border-line bg-white"><span class="text-[14px] text-mute flex-1 truncate">Ask Genie…</span><button class="w-11 h-11 -my-0.5 rounded-full bg-ink text-white grid place-items-center" aria-label="Speak"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="5.5" y="1.5" width="5" height="9" rx="2.5"></rect><path d="M3 8a5 5 0 0010 0M8 13v2"></path></svg></button></div></div></div>
+</div>
+</body>
+</html>

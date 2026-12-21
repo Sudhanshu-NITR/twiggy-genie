@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280" />
+<title>Sign up — food profile</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<style>html, body { margin: 0; padding: 0 } body { width: 1280px; min-height: 832px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--bg:#f7f1e6;--tile:#fff;--r:20px}body{background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:#2a2622}.t{background:var(--tile);border-radius:var(--r);box-shadow:0 1px 2px #2a262210,0 8px 24px -12px #2a262222}
+kit-part{display:contents}
+:root{--kit-dock-bottom:0px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-cream:#f7f1e6;--color-ink:#2a2622;--color-mute:#8a8178;--color-saffron:#f2a024;--color-chilli:#d8432f;--color-leaf:#3f8f4a;--color-line:#ece4d6;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="min-h-[832px] px-10 pt-6 pb-10 text-ink">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2"><div class="w-8 h-8 rounded-full bg-saffron text-white grid place-items-center font-extrabold text-[15px]">G</div><span class="font-extrabold text-[17px] tracking-tight">Genie</span></div>
+<div class="flex items-center gap-3"><div class="flex gap-1.5"><span class="w-6 h-1.5 rounded-full bg-saffron"></span><span class="w-6 h-1.5 rounded-full bg-saffron"></span><span class="w-6 h-1.5 rounded-full bg-line"></span></div><span class="text-[12px] font-semibold text-mute">2 of 3</span></div>
+</div>
+<div class="mt-7 mb-6">
+<h1 class="text-[28px] font-extrabold tracking-tight">Tell Genie how you eat</h1>
+<p class="text-[14px] text-mute mt-1">Genie will never suggest anything that breaks these.</p>
+</div>
+<div class="grid grid-cols-12 gap-4">
+<section class="t col-span-6 p-6">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute mb-4">How do you eat?</div>
+<div class="grid grid-cols-2 gap-3">
+<div class="rounded-[14px] border-2 border-saffron bg-saffron/10 p-4 flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-saffron text-white grid place-items-center"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7"></path></svg></div><span class="font-bold text-[15px]">Vegetarian</span><span class="ml-auto w-5 h-5 rounded-full bg-saffron text-white grid place-items-center text-[11px]">✓</span></div>
+<div class="rounded-[14px] border-2 border-line p-4 flex items-center gap-3 hover:border-saffron"><div class="w-10 h-10 rounded-full bg-cream grid place-items-center"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 7v10M7 12h10"></path></svg></div><span class="font-bold text-[15px]">Jain</span><span title="No onion, garlic or root vegetables" class="w-4 h-4 rounded-full border border-line bg-white grid place-items-center text-[10px] text-mute cursor-help">?</span></div>
+<div class="rounded-[14px] border-2 border-line p-4 flex items-center gap-3 hover:border-saffron"><div class="w-10 h-10 rounded-full bg-cream grid place-items-center"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="6" ry="8"></ellipse></svg></div><span class="font-bold text-[15px]">Eggetarian</span></div>
+<div class="rounded-[14px] border-2 border-line p-4 flex items-center gap-3 hover:border-saffron"><div class="w-10 h-10 rounded-full bg-cream grid place-items-center"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 12c3-5 13-5 16 0-3 5-13 5-16 0z"></path><circle cx="15" cy="12" r="1"></circle></svg></div><span class="font-bold text-[15px]">Non-veg</span></div>
+</div>
+</section>
+<section class="t col-span-6 p-6">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute mb-4">Anything you can&#39;t eat?</div>
+<div class="flex flex-wrap gap-2.5">
+<span class="px-4 py-2.5 rounded-full bg-chilli text-white text-[13px] font-bold">✕ Peanuts</span>
+<span class="px-4 py-2.5 rounded-full bg-cream text-[13px] font-semibold">Tree nuts</span>
+<span class="px-4 py-2.5 rounded-full bg-cream text-[13px] font-semibold">Dairy</span>
+<span class="px-4 py-2.5 rounded-full bg-cream text-[13px] font-semibold">Gluten</span>
+<span class="px-4 py-2.5 rounded-full bg-cream text-[13px] font-semibold">Soy</span>
+<span class="px-4 py-2.5 rounded-full bg-cream text-[13px] font-semibold">Shellfish</span>
+<span class="px-4 py-2.5 rounded-full bg-cream text-[13px] font-semibold">Egg</span>
+<span class="px-4 py-2.5 rounded-full border border-dashed border-mute text-mute text-[13px] font-semibold">+ Add other</span>
+</div>
+</section>
+<section class="t col-span-4 p-6">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Usual budget per order</div>
+<div class="text-[44px] font-extrabold tracking-tight mt-2">₹500</div>
+<div class="relative h-1.5 rounded-full bg-line mt-4"><div class="absolute left-0 top-0 h-1.5 w-[21%] rounded-full bg-saffron"></div><div class="absolute left-[21%] -top-[7px] -ml-2.5 w-5 h-5 rounded-full bg-white border-[3px] border-saffron"></div></div>
+<div class="flex justify-between text-[12px] text-mute font-semibold mt-3"><span>₹100</span><span>₹2,000</span></div>
+</section>
+<section class="t col-span-4 p-6">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute mb-4">Deliver to</div>
+<div class="flex gap-4">
+<div class="w-20 h-20 shrink-0 rounded-[12px] bg-cream outline-1 -outline-offset-1 outline-ink/5 grid place-items-center"><span class="text-[10px] font-medium uppercase tracking-[0.15em] text-mute">Map</span></div>
+<div class="flex flex-col">
+<span class="font-bold text-[15px]">Home</span>
+<span class="text-[13px] text-mute">Indiranagar, Bengaluru</span>
+<a class="mt-auto text-[13px] font-bold text-saffron cursor-pointer">Change</a>
+</div>
+</div>
+</section>
+<section class="t col-span-4 p-6">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Spice comfort</div>
+<div class="flex gap-2 mt-5">
+<span class="w-11 h-11 rounded-full bg-chilli grid place-items-center text-white"><svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z"></path></svg></span>
+<span class="w-11 h-11 rounded-full bg-chilli grid place-items-center text-white"><svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z"></path></svg></span>
+<span class="w-11 h-11 rounded-full bg-chilli grid place-items-center text-white"><svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z"></path></svg></span>
+<span class="w-11 h-11 rounded-full bg-cream grid place-items-center text-mute"><svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z"></path></svg></span>
+<span class="w-11 h-11 rounded-full bg-cream grid place-items-center text-mute"><svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z"></path></svg></span>
+</div>
+<div class="text-[13px] font-semibold mt-3">Medium</div>
+</section>
+</div>
+<div class="flex items-center justify-between mt-6">
+<button class="h-12 px-2 text-[14px] font-bold text-mute hover:text-ink">← Back</button>
+<button data-kit="button-primary" class="h-12 px-6 rounded-full bg-saffron text-white font-bold text-[14px] hover:brightness-95" data-kit-tag=""><!--kit-slot-->Continue<!--/kit-slot--></button>
+</div>
+</div></main><!--/kit-content-->
+</div>
+</body>
+</html>

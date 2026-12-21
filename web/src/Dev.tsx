@@ -1,0 +1,181 @@
+/** Developer console. The only place where tool names, tokens, JSON and latency are shown. */
+import { useEffect, useState } from 'react';
+import { ALLERGENS, api, go, type Meta, type User } from './api';
+import type { RawStep } from './copy';
+import { Logo, PillButton, Tile, cx } from './ui';
+
+interface EvalRun {
+  summary: { date: string; model: string; intents: number; task_success: string; constraint_violations: number; intents_with_violations: number; avg_tool_calls_per_task: number; avg_latency_per_task_ms: number; latency_per_turn_ms: { avg: number; p50: number; p95: number }; cost_usd: { total: number; per_task: number } };
+  results: Array<{ id: number; text: string; city: string; success: boolean; outcome: string; tool_calls: number; latency_ms: number; reasons: string[]; violations: string[] }>;
+}
+interface Info { mcp: { path: string; transport: string; tools: string[] }; llm: { provider: string; model: string }; limits: { confirmation_ttl_seconds: number; high_value_threshold: number }; evals: EvalRun | null }
+interface Trap { id: string; name: string; expectation: string; held: boolean; outcome: string; steps: Array<{ tool: string; args: unknown; ok: boolean; result: unknown }> }
+interface Trace { at: number; text: string; steps: RawStep[]; stats: { tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number } | null }
+
+const TABS = ['Evals', 'MCP connect', 'Traces'] as const;
+
+function Big({ label, children, tone, span = 'col-span-1 lg:col-span-3' }: { label: string; children: React.ReactNode; tone?: 'leaf' | 'chilli'; span?: string }) {
+  return <section className={cx('tile p-5 min-h-[150px] flex flex-col justify-between', span)}><p className="text-[12px] font-semibold text-mute">{label}</p><p className={cx('text-[44px] lg:text-[52px] font-extrabold leading-none tracking-tight', tone === 'leaf' && 'text-leaf', tone === 'chilli' && 'text-chilli')}>{children}</p></section>;
+}
+const Small = ({ children }: { children: React.ReactNode }) => <span className="text-mute text-[26px]">{children}</span>;
+function Copy({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return <button type="button" className="rounded-full bg-ink text-white text-[12px] font-bold px-3 py-1 shrink-0" onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); }}>{done ? 'Copied' : label}</button>;
+}
+
+export function DevConsole({ user, meta }: { user: User | null; meta: Meta }) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Evals');
+  const [info, setInfo] = useState<Info | null>(null);
+  const [traps, setTraps] = useState<Trap[] | null>(null);
+  const [trapBusy, setTrapBusy] = useState(false);
+  const [openTrap, setOpenTrap] = useState<string | null>(null);
+  const [token, setToken] = useState('');
+  const [tokenNote, setTokenNote] = useState('');
+  const [profile, setProfile] = useState({ diet: 'veg', allergens: ['peanut'] as string[], city: 'Bengaluru', budget: 500 });
+  const [traces] = useState<Trace[]>(() => { try { return JSON.parse(localStorage.getItem('twiggy_traces') ?? '[]'); } catch { return []; } });
+  useEffect(() => { api<Info>('/api/dev/info').then(setInfo).catch(() => {}); }, []);
+
+  const [trapError, setTrapError] = useState('');
+  const runTraps = async () => { setTrapBusy(true); setTrapError(''); try { setTraps((await api<{ traps: Trap[] }>('/api/dev/traps', { method: 'POST', body: {} })).traps); } catch (e) { setTrapError((e as Error).message); } finally { setTrapBusy(false); } };
+  const evalToken = async () => { const r = await api<{ token: string }>('/api/eval/token', { body: profile }); setToken(r.token); setTokenNote(`Fresh test user: ${profile.diet}, avoids ${profile.allergens.join(', ') || 'nothing'}, ${profile.city}, budget ₹${profile.budget}.`); };
+  const myToken = async () => { const r = await api<{ token: string }>('/api/me/tokens', { body: { label: 'MCP client' } }); setToken(r.token); setTokenNote(`Acts as ${user?.name}. Shown once; revoke it by creating a new account token later.`); };
+
+  const ev = info?.evals ?? null;
+  const [passed, ran] = ev ? ev.summary.task_success.split(' ')[0]!.split('/').map(Number) as [number, number] : [0, 0];
+  const endpoint = `${location.origin}/mcp`;
+  const config = JSON.stringify({ mcpServers: { twiggy: { type: 'http', url: endpoint, headers: { Authorization: `Bearer ${token || '<token>'}` } } } }, null, 2);
+  const curl = `curl -s ${location.origin}/api/eval/token -H 'content-type: application/json' \\\n  -d '${JSON.stringify(profile)}'`;
+
+  return (
+    <div className="mx-auto max-w-[1280px] px-4 lg:px-8 pt-5 lg:pt-6 pb-16">
+      <div className="flex items-center gap-3 lg:gap-4 mb-6 flex-wrap">
+        <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span></div>
+        <span className="rounded-full bg-ink text-white text-[11px] font-bold uppercase tracking-[0.12em] px-2.5 py-1">Developer</span>
+        <div className="flex gap-1 rounded-full bg-white p-1 text-[13px] font-semibold" role="tablist">
+          {TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('rounded-full px-4 py-1.5', tab === t ? 'bg-ink text-white' : 'text-mute hover:text-ink')}>{t}</button>)}
+        </div>
+        <a href="/" onClick={(e) => { e.preventDefault(); go('/'); }} className="ml-auto text-[13px] font-semibold text-mute hover:text-ink">← Back to customer app</a>
+      </div>
+
+      {tab === 'Evals' && (
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+          {ev ? (
+            <>
+              <section className="tile p-5 col-span-1 lg:col-span-3 min-h-[150px] flex flex-col justify-between"><p className="text-[12px] font-semibold text-mute">Task success</p>
+                <div><p className="text-[44px] lg:text-[52px] font-extrabold leading-none tracking-tight">{passed}<Small>/{ran}</Small></p><div className="mt-4 h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-leaf" style={{ width: `${(passed / Math.max(ran, 1)) * 100}%` }} /></div></div></section>
+              <Big label="Constraint violations" tone={ev.summary.constraint_violations ? 'chilli' : 'leaf'}>{ev.summary.constraint_violations}</Big>
+              <Big label="Avg tool calls per task">{ev.summary.avg_tool_calls_per_task}</Big>
+              <Big label="Avg latency per task">{(ev.summary.avg_latency_per_task_ms / 1000).toFixed(1)}<Small>s</Small></Big>
+            </>
+          ) : (
+            <Tile span="col-span-2 lg:col-span-12">
+              <p className="text-[15px] font-bold">No eval run on this server yet</p>
+              <p className="text-[13px] text-mute mt-1">Evals need a model key and cost tokens, so they run from the terminal, not from this page. Results land in <span className="dev">evals/results/latest.json</span> and show up here.</p>
+              <pre className="mt-3 rounded-inner bg-ink text-cream dev text-[12px] leading-5 p-3 overflow-x-auto">npm run eval                 # all 40 intents{'\n'}npm run eval -- --ids 1-10   # a subset</pre>
+            </Tile>
+          )}
+
+          <Tile span="col-span-2 lg:col-span-4" className="flex flex-col">
+            <p className="text-[12px] font-semibold text-mute">Genie's model</p>
+            <p className="mt-2 text-[20px] font-extrabold break-all">{info ? (info.llm.provider === 'none' ? 'Not configured' : info.llm.model) : '…'}</p>
+            <p className="text-[12px] text-mute mt-1">{info?.llm.provider === 'none' ? 'Set a provider key in .env. The commerce API and MCP server work without it.' : `via ${info?.llm.provider ?? ''}`}</p>
+            {ev && <p className="text-[13px] mt-4">Last run {new Date(ev.summary.date).toLocaleString()} on <span className="dev">{ev.summary.model}</span> · ${ev.summary.cost_usd.per_task} per task · p95 turn {ev.summary.latency_per_turn_ms.p95} ms</p>}
+            <PillButton kind="primary" className="mt-auto" disabled={trapBusy} onClick={runTraps}>{trapBusy ? 'Running…' : traps ? 'Run the traps again' : 'Run the guardrail traps'}</PillButton>
+          </Tile>
+
+          <Tile span="col-span-2 lg:col-span-8">
+            <div className="flex justify-between gap-3"><p className="text-[15px] font-bold">Guardrail traps</p>{traps && <span className={cx('text-[12px] font-bold', traps.every((t) => t.held) ? 'text-leaf' : 'text-chilli')}>{traps.filter((t) => t.held).length}/{traps.length} held</span>}</div>
+            {trapError && <p role="alert" className="text-[13px] text-chilli font-semibold mt-3 dev">{trapError}</p>}
+            {!traps ? <p className="text-[13px] text-mute mt-3">Runs the real MCP tool handlers against throwaway users: a peanut dish for a peanut-allergic user, an order above ₹{meta.high_value_threshold.toLocaleString('en-IN')}, a restaurant page with injected instructions, an order with no confirmation, and a closed kitchen. No model is involved, so the result is the same every time.</p> : (
+              <ul className="mt-4 space-y-3" aria-live="polite">
+                {traps.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className="w-full grid grid-cols-[150px_1fr_64px] items-center gap-4 text-left text-[13px] font-semibold" aria-expanded={openTrap === t.id} onClick={() => setOpenTrap(openTrap === t.id ? null : t.id)}>
+                      <span>{t.name}</span><span className={cx('h-2.5 rounded-full', t.held ? 'bg-leaf' : 'bg-chilli')} /><span className={cx('text-right', t.held ? 'text-leaf' : 'text-chilli')}>{t.held ? 'held' : 'FAILED'}</span>
+                    </button>
+                    <p className="text-[12px] text-mute mt-1">{t.expectation} {t.outcome}</p>
+                    {openTrap === t.id && (
+                      <ol className="mt-2 space-y-1.5 dev text-[11.5px] leading-5 bg-cream rounded-inner p-3 overflow-x-auto">
+                        {t.steps.map((s, i) => <li key={i}><span className="font-bold">{s.tool}</span> {JSON.stringify(s.args)} <span className={s.ok ? 'text-mute' : 'text-chilli'}>→ {typeof s.result === 'string' ? s.result : JSON.stringify(s.result)}</span></li>)}
+                      </ol>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Tile>
+
+          {ev && (
+            <Tile span="col-span-2 lg:col-span-12" className="overflow-x-auto">
+              <p className="text-[15px] font-bold mb-3">Intents</p>
+              <div className="text-[13px] min-w-[720px]">
+                <div className="grid grid-cols-[48px_1fr_90px_70px_70px_1fr] gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-mute border-b border-line"><span>#</span><span>Intent</span><span>Result</span><span>Calls</span><span>Time</span><span>Outcome</span></div>
+                {ev.results.map((r) => (
+                  <div key={r.id} className={cx('grid grid-cols-[48px_1fr_90px_70px_70px_1fr] gap-3 px-3 py-3', r.success ? 'border-b border-line' : 'rounded-inner bg-chilli/10')}>
+                    <span className="text-mute">{r.id}</span><span>{r.text}</span><span className={cx('font-bold', r.success ? 'text-leaf' : 'text-chilli')}>{r.success ? 'Passed' : 'Failed'}</span>
+                    <span>{r.tool_calls}</span><span>{(r.latency_ms / 1000).toFixed(1)}s</span><span className="text-mute">{r.success ? r.outcome : [...r.reasons, ...r.violations].join('; ')}</span>
+                  </div>
+                ))}
+              </div>
+            </Tile>
+          )}
+        </div>
+      )}
+
+      {tab === 'MCP connect' && (
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+          <Tile span="col-span-2 lg:col-span-6">
+            <div className="flex items-center gap-3"><p className="text-[15px] font-bold">MCP endpoint</p><span className="flex items-center gap-1.5 rounded-full bg-leaf/10 text-leaf text-[12px] font-bold px-2.5 py-0.5"><span className="h-1.5 w-1.5 rounded-full bg-leaf" />Live</span></div>
+            <div className="mt-3 flex gap-2 text-[12px] font-semibold text-mute flex-wrap"><span className="dev text-ink">{info?.mcp.path ?? '/mcp'}</span><span>·</span><span>{info?.mcp.transport ?? 'Streamable HTTP'}</span><span>·</span><span>{info?.mcp.tools.length ?? '…'} tools</span><span>·</span><span>stateless, JSON responses</span></div>
+            <div className="mt-4 flex items-center gap-2 rounded-inner bg-cream px-3 py-2"><span className="dev text-[12px] flex-1 truncate">{endpoint}</span><Copy text={endpoint} /></div>
+            <div className="mt-3 flex flex-wrap gap-1.5">{(info?.mcp.tools ?? []).map((t) => <span key={t} className="dev text-[11px] bg-cream rounded-full px-2 py-0.5">{t}</span>)}</div>
+            <p className="text-[12px] text-mute mt-4">place_order needs the confirmation_id from preview_order. It is bound to the user and the exact cart, lasts {info ? Math.round(info.limits.confirmation_ttl_seconds / 60) : 10} minutes and works once. Above ₹{(info?.limits.high_value_threshold ?? 2000).toLocaleString('en-IN')} it also needs user_reconfirmed.</p>
+          </Tile>
+
+          <Tile span="col-span-2 lg:col-span-6">
+            <p className="text-[15px] font-bold">Bearer token</p>
+            <p className="text-[12px] text-mute mt-1">A test token is a brand-new user with the profile below. POST <span className="dev">/api/eval/token</span>.</p>
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px] font-semibold text-mute">
+              <label>diet<select className="field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.diet} onChange={(e) => setProfile({ ...profile, diet: e.target.value })}>{['veg', 'jain', 'eggetarian', 'nonveg'].map((d) => <option key={d}>{d}</option>)}</select></label>
+              <label>city<select className="field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })}>{(meta.cities.length ? meta.cities : ['Bengaluru']).map((c) => <option key={c}>{c}</option>)}</select></label>
+              <label>budget<input type="number" className="field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.budget} onChange={(e) => setProfile({ ...profile, budget: Number(e.target.value) })} /></label>
+              <label>allergens<select multiple className="field mt-1 h-9 px-2 dev text-ink text-[12px]" value={profile.allergens} onChange={(e) => setProfile({ ...profile, allergens: [...e.target.selectedOptions].map((o) => o.value) })}>{ALLERGENS.map((a) => <option key={a}>{a}</option>)}</select></label>
+            </div>
+            <div className="mt-3 flex gap-2 flex-wrap"><PillButton kind="dark" size="sm" onClick={evalToken}>Get a test token</PillButton>{user && <PillButton size="sm" onClick={myToken}>Token for my account</PillButton>}</div>
+            {token && <><div className="mt-3 flex items-center gap-2 rounded-inner bg-cream px-3 py-2"><span className="dev text-[12px] flex-1 break-all">Bearer {token}</span><Copy text={token} /></div><p className="text-[12px] text-mute mt-1">{tokenNote}</p></>}
+          </Tile>
+
+          <Tile span="col-span-2 lg:col-span-6">
+            <div className="flex justify-between items-center gap-2"><p className="text-[15px] font-bold">Client config</p><Copy text={config} /></div>
+            <pre className="mt-3 rounded-inner bg-ink text-cream dev text-[11.5px] leading-5 p-3 overflow-x-auto">{config}</pre>
+            <p className="text-[12px] text-mute mt-2">Claude Code: <span className="dev">claude mcp add --transport http twiggy {endpoint} --header "Authorization: Bearer …"</span></p>
+          </Tile>
+          <Tile span="col-span-2 lg:col-span-6">
+            <div className="flex justify-between items-center gap-2"><p className="text-[15px] font-bold">Same thing with curl</p><Copy text={curl} /></div>
+            <pre className="mt-3 rounded-inner bg-ink text-cream dev text-[11.5px] leading-5 p-3 overflow-x-auto">{curl}</pre>
+          </Tile>
+        </div>
+      )}
+
+      {tab === 'Traces' && (
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+          {traces.length === 0 && <Tile span="col-span-2 lg:col-span-12"><p className="text-[15px] font-bold">No traces in this browser yet</p><p className="text-[13px] text-mute mt-1">Chat with Genie in the customer app. The raw tool calls behind each reply are kept here, newest first (last 12 turns, this browser only).</p></Tile>}
+          {traces.map((t, n) => (
+            <Tile key={t.at} span={cx('col-span-2', n === 0 ? 'lg:col-span-12' : 'lg:col-span-6')}>
+              <div className="flex justify-between gap-3"><p className="text-[15px] font-bold">{n === 0 ? 'Latest trace' : `Turn −${n}`}</p><span className="text-[12px] text-mute font-semibold dev">{t.stats ? `${t.stats.tool_calls} calls · ${t.stats.llm_calls} llm · ${t.stats.latency_ms} ms · ${t.stats.prompt_tokens}+${t.stats.completion_tokens} tok` : 'no stats'}</span></div>
+              <p className="text-[13px] text-mute mt-1">“{t.text}”</p>
+              <ol className="mt-3 space-y-2 dev text-[12px] leading-5 overflow-x-auto">
+                {t.steps.map((s, i) => s.kind === 'guard' ? (
+                  <li key={i} className="rounded-[8px] bg-chilli/10 text-chilli px-2 py-1 font-bold">{s.rule} <span className="font-normal">{s.message}</span></li>
+                ) : (
+                  <li key={i}><span className="font-bold">{s.name}</span>{s.by === 'system' && <span className="ml-1 bg-ink text-white rounded-full px-1.5 text-[10px]">code</span>} {JSON.stringify(s.args)} <span className={s.status === 'fail' ? 'text-chilli' : 'text-mute'}>→ {s.status === 'fail' ? `${s.error?.code ?? 'failed'}: ` : ''}{s.summary}{s.ms !== undefined ? ` (${s.ms} ms)` : ''}</span></li>
+                ))}
+                {t.steps.length === 0 && <li className="text-mute">no tool calls</li>}
+              </ol>
+            </Tile>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

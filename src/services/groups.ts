@@ -71,13 +71,13 @@ export function removeGroupItem(code: string, itemId: number) {
   return view;
 }
 
-/** Host only: replace the host's cart with the group's items. Each item still passes the host's guardrails. */
+/** Host only: add the group's items to the host's cart (kept if it is from the same restaurant). Each item still passes the host's guardrails. */
 export function importGroup(host: User, code: string) {
   const g = find(code);
   if (g.host_user_id !== host.id) throw new AppError('NOT_FOUND', 'This group order link is not valid.');
   const view = groupView(g.code);
   if (!view.items.length) throw new AppError('CART_EMPTY', 'Nobody has added anything to this group order yet.');
-  clearCart(host, { keepConstraints: true });
+  if (viewCart(host).restaurant?.id !== g.restaurant_id) clearCart(host, { keepConstraints: true });
   const byDish = new Map<string, { qty: number; who: Set<string>; name: string }>();
   for (const i of view.items) {
     const e = byDish.get(i.dish_id) ?? { qty: 0, who: new Set<string>(), name: i.name };

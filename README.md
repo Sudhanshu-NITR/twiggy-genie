@@ -32,7 +32,7 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 
 Each call creates a fresh, isolated user with that profile. `diet` is `veg | jain | eggetarian | nonveg`, `city` is one of the six dataset cities, `allergens` and `budget` are optional. The token is the MCP bearer token (and also works on the REST API). It expires after 72 hours.
 
-Real users get a token from the web app: **Profile → Generate an MCP token**.
+Real users get a token from the developer console at `/dev`: **MCP connect → Token for my account**. The same page mints test tokens and shows a ready-to-paste client config.
 
 ## Connecting an MCP client
 
@@ -120,10 +120,25 @@ Results are written to `evals/results/latest.json` and `latest.md`.
 
 What has been verified without a model: the harness itself runs end to end, and with a deliberately naive stand-in model (always picks the first search result) it recorded 0 constraint violations across the intents tried, because the guardrails do not depend on the model. That is a property of the server, not an agent quality score.
 
+## The web app
+
+The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md): cream page, white tiles, one saffron primary action per view. `design/tailwind-theme.css` is the only source of colours, radii, fonts and the tile shadow (Tailwind's stock palette is switched off in `web/src/theme-reset.css`).
+
+| Route | What it is |
+|---|---|
+| `/` | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). |
+| `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
+| `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
+| `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, raw tool traces. |
+
+The customer pages use plain language only. Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
+
+The "Review order" button is handled in code (`isReviewRequest`): it produces the preview without a model call, and the order still needs a yes.
+
 ## Tests
 
 ```bash
-npm test          # 111 tests, about 2 seconds, no network or LLM needed
+npm test          # 118 tests, about 2 seconds, no network or LLM needed
 npm run typecheck
 ```
 
@@ -143,6 +158,8 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 | `GET /api/events` | SSE: cart, order status and group updates |
 | `POST /api/genie/chat` (SSE), `GET /api/genie/session`, `POST /api/genie/reset`, `GET /api/genie/suggestions` | Genie |
 | `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/items`, `POST /api/groups/:code/import` | Group orders |
+
+`GET /api/dev/info` and `POST /api/dev/traps` back the developer console. The trap demo runs the real MCP tool handlers for throwaway users and involves no model.
 
 ## Good-to-have and bonus features
 

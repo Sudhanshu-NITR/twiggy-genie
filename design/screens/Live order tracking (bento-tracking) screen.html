@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280" />
+<title>Live order tracking</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<style>html, body { margin: 0; padding: 0 } body { width: 1280px; min-height: 832px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--bg:#f7f1e6;--tile:#fff;--r:20px}body{background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:#2a2622}.t{background:var(--tile);border-radius:var(--r);box-shadow:0 1px 2px #2a262210,0 8px 24px -12px #2a262222}
+kit-part{display:contents}
+:root{--kit-dock-bottom:0px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-cream:#f7f1e6;--color-ink:#2a2622;--color-mute:#8a8178;--color-saffron:#f2a024;--color-chilli:#d8432f;--color-leaf:#3f8f4a;--color-line:#ece4d6;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="px-8 pt-6 pb-28 grid grid-cols-12 gap-5 text-ink">
+<section class="t col-span-8 p-6 flex flex-col h-[500px]">
+<div class="flex items-center justify-between pb-4 border-b border-line">
+<div class="flex items-center gap-3"><div data-kit="avatar" class="w-9 h-9 rounded-full bg-saffron text-white grid place-items-center font-extrabold text-[14px]" data-kit-tag=""><!--kit-slot-->G<!--/kit-slot--></div><div><div class="font-bold text-[15px]">Genie</div><div class="text-[12px] text-mute font-semibold">Order from Meghana Foods</div></div></div>
+<span data-kit="badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-leaf/10 text-leaf text-[11.5px] font-semibold" data-kit-tag=""><!--kit-slot-->Live<!--/kit-slot--></span>
+</div>
+<div class="flex-1 flex flex-col gap-4 py-5 overflow-hidden">
+<div data-kit="bubble-user" class="self-end max-w-[70%] bg-ink text-white rounded-[18px] rounded-br-md px-4 py-3 text-[14px]" data-kit-tag=""><!--kit-slot-->Yes, place it. Same address as always.<!--/kit-slot--></div>
+<div data-kit="bubble-agent" class="self-start max-w-[75%] flex flex-col gap-1" data-kit-tag="" data-kit-slot-meta="1:47 PM"><p class="bg-cream text-ink rounded-[18px] rounded-bl-md px-4 py-3 text-[14px]"><!--kit-slot-->Order placed! I&#39;ll keep you posted here.<!--/kit-slot--></p><span class="text-[11.5px] text-mute font-semibold pl-1">1:47 PM</span></div>
+<div data-kit="bubble-agent" class="self-start max-w-[75%] flex flex-col gap-1" data-kit-tag="" data-kit-slot-meta="1:48 PM"><p class="bg-cream text-ink rounded-[18px] rounded-bl-md px-4 py-3 text-[14px]"><!--kit-slot-->Meghana Foods accepted your order<!--/kit-slot--></p><span class="text-[11.5px] text-mute font-semibold pl-1">1:48 PM</span></div>
+<div class="flex items-end gap-2">
+<div data-kit="bubble-agent" class="self-start max-w-[75%] flex flex-col gap-1" data-kit-tag="" data-kit-slot-meta="1:52 PM · Just now"><p class="bg-cream text-ink rounded-[18px] rounded-bl-md px-4 py-3 text-[14px]"><!--kit-slot-->Your food is being cooked<!--/kit-slot--></p><span class="text-[11.5px] text-mute font-semibold pl-1">1:52 PM · Just now</span></div>
+<span class="relative flex w-2.5 h-2.5 mb-8"><span class="absolute inset-0 rounded-full bg-saffron animate-ping opacity-60"></span><span class="relative w-2.5 h-2.5 rounded-full bg-saffron"></span></span>
+</div>
+</div>
+<div class="flex flex-col gap-3 pt-4 border-t border-line">
+<div class="flex gap-2"><span data-kit="chip" class="px-3 py-1.5 rounded-full bg-cream text-[12px] font-semibold text-ink" data-kit-tag=""><!--kit-slot-->Where is my order?<!--/kit-slot--></span><span data-kit="chip" class="px-3 py-1.5 rounded-full bg-cream text-[12px] font-semibold text-ink" data-kit-tag=""><!--kit-slot-->Cancel order<!--/kit-slot--></span></div>
+<div class="flex items-center gap-3">
+<div class="flex-1 flex items-center h-12 px-5 rounded-full border border-line bg-white text-[14px] text-mute">Ask Genie anything about your order…</div>
+<button data-kit="button-primary" class="h-12 px-6 rounded-full bg-saffron text-white font-bold text-[14px] hover:brightness-95" data-kit-tag=""><!--kit-slot-->Send<!--/kit-slot--></button>
+</div>
+</div>
+</section>
+<section class="t col-span-4 p-6 flex flex-col h-[500px]">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Order progress</div>
+<ol class="mt-5 flex flex-col">
+<li class="flex gap-3"><div class="flex flex-col items-center"><span class="w-6 h-6 rounded-full bg-leaf text-white grid place-items-center text-[12px] font-bold">✓</span><span class="w-px h-6 bg-leaf"></span></div><div class="text-[14px] font-semibold pt-0.5">Placed <span class="text-mute font-medium text-[12px] ml-1">1:47</span></div></li>
+<li class="flex gap-3"><div class="flex flex-col items-center"><span class="w-6 h-6 rounded-full bg-leaf text-white grid place-items-center text-[12px] font-bold">✓</span><span class="w-px h-6 bg-leaf"></span></div><div class="text-[14px] font-semibold pt-0.5">Accepted <span class="text-mute font-medium text-[12px] ml-1">1:48</span></div></li>
+<li class="flex gap-3"><div class="flex flex-col items-center"><span class="w-6 h-6 rounded-full bg-saffron ring-4 ring-saffron/20 grid place-items-center"><span class="w-2 h-2 rounded-full bg-white"></span></span><span class="w-px h-6 bg-line"></span></div><div class="text-[14px] font-bold pt-0.5">Cooking</div></li>
+<li class="flex gap-3"><div class="flex flex-col items-center"><span class="w-6 h-6 rounded-full border-2 border-line bg-white"></span><span class="w-px h-6 bg-line"></span></div><div class="text-[14px] text-mute font-medium pt-0.5">On the way</div></li>
+<li class="flex gap-3"><div class="flex flex-col items-center"><span class="w-6 h-6 rounded-full border-2 border-line bg-white"></span></div><div class="text-[14px] text-mute font-medium pt-0.5">Delivered</div></li>
+</ol>
+<div class="mt-6">
+<div data-kit="list-row" class="flex items-center justify-between py-3 border-b border-line text-[13.5px]" data-kit-tag="" data-kit-slot-meta="₹298"><span><!--kit-slot-->Paneer Roll ×2<!--/kit-slot--></span><span class="w-14 text-right font-semibold">₹298</span></div>
+<div data-kit="list-row" class="flex items-center justify-between py-3 border-b border-line text-[13.5px]" data-kit-tag="" data-kit-slot-meta="₹60"><span><!--kit-slot-->Masala Chaas<!--/kit-slot--></span><span class="w-14 text-right font-semibold">₹60</span></div>
+<div class="flex justify-between pt-3 text-[14px] font-bold"><span>Total</span><span>₹358</span></div>
+</div>
+<p class="mt-auto text-[12px] text-mute font-medium">You can cancel until it&#39;s on the way</p>
+</section>
+<section class="t col-span-4 p-6 flex items-center justify-between h-[240px]">
+<div>
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Arrives by</div>
+<div class="text-[44px] font-extrabold leading-none mt-3 tracking-tight">2:14<span class="text-[20px] ml-1">PM</span></div>
+</div>
+<div class="relative w-32 h-32">
+<svg viewBox="0 0 100 100" class="w-32 h-32 -rotate-90"><circle cx="50" cy="50" r="40" fill="none" stroke="#ece4d6" stroke-width="9"></circle><circle cx="50" cy="50" r="40" fill="none" stroke="#f2a024" stroke-width="9" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="77"></circle></svg>
+<div class="absolute inset-0 grid place-items-center text-center"><div><div class="text-[28px] font-extrabold leading-none">18</div><div class="text-[11px] text-mute font-semibold">min left</div></div></div>
+</div>
+</section>
+<section class="t col-span-4 overflow-hidden h-[240px] relative bg-cream">
+<svg viewBox="0 0 400 240" class="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice">
+<rect width="400" height="240" fill="#f7f1e6"></rect>
+<path d="M0 70 H400 M0 170 H400 M110 0 V240 M260 0 V240" stroke="#ece4d6" stroke-width="14"></path>
+<path d="M0 120 C120 100 200 150 400 110" stroke="#fff" stroke-width="10" fill="none"></path>
+<path d="M90 175 C140 170 150 110 200 115 S290 80 310 62" stroke="#2a2622" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" fill="none"></path>
+</svg>
+<div class="absolute left-[19%] top-[64%] -translate-x-1/2 -translate-y-full flex flex-col items-center"><span class="px-2.5 py-1 rounded-full bg-chilli text-white text-[11px] font-bold">Meghana Foods</span><span class="w-3 h-3 rounded-full bg-chilli border-2 border-white mt-1"></span></div>
+<div class="absolute left-[77%] top-[23%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"><span class="w-4 h-4 rounded-full bg-ink border-[3px] border-white"></span><span class="mt-1 px-2.5 py-1 rounded-full bg-white text-ink text-[11px] font-bold">Home</span></div>
+<div class="absolute left-4 bottom-4 px-3 py-1.5 rounded-full bg-white text-[12px] font-semibold">3.2 km away</div>
+</section>
+<section class="t col-span-4 p-6 flex flex-col h-[240px]">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Save as your usual?</div>
+<div class="font-extrabold text-[20px] mt-3 leading-tight">Meghana&#39;s Paneer Roll ×2</div>
+<p class="text-[13px] text-mute font-medium mt-1">Reorder it next time with one word.</p>
+<div class="mt-auto flex gap-3"><button data-kit="button-primary" class="h-12 px-6 rounded-full bg-saffron text-white font-bold text-[14px] hover:brightness-95" data-kit-tag=""><!--kit-slot-->Yes, save it<!--/kit-slot--></button><button data-kit="button-secondary" class="h-12 px-6 rounded-full border border-ink text-ink font-bold text-[14px] hover:bg-ink hover:text-white" data-kit-tag=""><!--kit-slot-->Not now<!--/kit-slot--></button></div>
+</section>
+</div></main><!--/kit-content-->
+</div>
+</body>
+</html>
