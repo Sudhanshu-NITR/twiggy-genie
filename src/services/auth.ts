@@ -58,7 +58,10 @@ function parseProfile(input: ProfileInput, base?: User) {
     }
   }
   const city = input.city === undefined ? base?.city ?? null : normalizeCity(input.city);
-  if (!city) throw new AppError('VALIDATION', `Twiggy does not deliver in "${String(input.city ?? '')}".`, `Cities: ${cities().join(', ')}.`);
+  if (!city) {
+    const asked = String(input.city ?? '').trim();
+    throw new AppError('VALIDATION', asked ? `Twiggy does not deliver in "${asked}".` : 'Please choose a city.', `Cities: ${cities().join(', ')}.`);
+  }
   const centre = cityCentre(city)!;
   const cityChanged = base && base.city !== city;
   let lat = cityChanged || !base ? centre.lat : base.lat;
