@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyConfirmation, extractConstraints, isVague } from '../src/genie/nlu.js';
+import { classifyConfirmation, extractConstraints, isVague, requestedQuantity } from '../src/genie/nlu.js';
 import { freshDb } from './helpers.js';
 
 freshDb();
@@ -32,4 +32,10 @@ describe('confirmation classifier', () => {
 describe('vagueness signal', () => {
   it.each(['something nice', "I'm hungry", 'make it two', 'surprise me', 'kuch accha khila do', 'hello'])('vague: %s', (t) => { expect(isVague(t)).toBe(true); });
   it.each(['chicken biryani for two', 'get me a light jain lunch', 'a dessert under 150', 'order from Spice House 7, whatever they recommend', 'where is my order', 'my usual', 'something spicy', 'I want prawn curry', 'cancel it'])('specific: %s', (t) => { expect(isVague(t)).toBe(false); });
+});
+
+describe('requestedQuantity', () => {
+  it.each([['make it two', 2], ['do kar do', 2], ['teen karo', 3], ['ok 3', 3], ['haan double kar do', 2], ['change that to paneer butter masala instead', null], ['yes', null]])('%s -> %s', (t, n) => {
+    expect(requestedQuantity(t as string)).toBe(n);
+  });
 });

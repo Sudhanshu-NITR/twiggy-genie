@@ -43,9 +43,8 @@ describe('Claude message conversion', () => {
     expect(messages[1]!.content).toBe(content);
   });
 
-  it('turns thinking off where the model allows it', () => {
-    expect(thinkingFor('claude-haiku-5-5', 'low').thinking).toEqual({ type: 'disabled' });
-    expect(thinkingFor('claude-sonnet-5-5', 'low').thinking).toEqual({ type: 'between_tools' });
+  it('thinks adaptively everywhere, with a server-side fallback only where the model has one', () => {
+    expect(thinkingFor('claude-haiku-5-5', 'low')).toEqual({ thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } }, output_config: { effort: 'low' }, betas: ['thinking-binding-controls-2026-08-01'] });
     expect(thinkingFor('claude-opus-5-5', 'low')).toMatchObject({ thinking: { type: 'adaptive' }, fallbacks: 'default' });
   });
 });
@@ -83,7 +82,7 @@ describe('AnthropicClient streaming', () => {
     expect(res.content).toBe('Checking menus.');
     expect(res.toolCalls).toEqual([{ id: 'toolu_1', type: 'function', function: { name: 'get_menu', arguments: '{"restaurant_id":"R001"}' } }]);
     expect(res.usage).toEqual({ promptTokens: 100, completionTokens: 20, cachedTokens: 90 });
-    expect(sent).toMatchObject({ model: 'claude-haiku-5-5', stream: true, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, tool_choice: { type: 'auto' } });
+    expect(sent).toMatchObject({ model: 'claude-haiku-5-5', stream: true, thinking: { type: 'adaptive' }, output_config: { effort: 'low' }, tool_choice: { type: 'auto' } });
     expect(sent.tools[0]).toMatchObject({ name: 'get_menu', eager_input_streaming: true });
   });
 

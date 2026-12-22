@@ -76,6 +76,20 @@ export function isEditRequest(text: string): boolean {
   return EDIT_RE.test(t) || QTY_RE.test(t);
 }
 
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, double: 2, triple: 3,
+  ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,
+};
+
+/** The quantity a short edit asks for ("make it two" -> 2, "do kar do" -> 2, "3 plates" -> 3), or null. */
+export function requestedQuantity(text: string): number | null {
+  const m = normalise(text).match(QTY_RE);
+  const w = m?.[1] ?? m?.[2];
+  if (!w) return null;
+  const n = /^\d+$/.test(w) ? Number(w) : NUMBER_WORDS[w];
+  return n && n > 0 && n <= 50 ? n : null;
+}
+
 export function classifyConfirmation(text: string): Confirmation {
   const t = normalise(text);
   if (!t || t.split(' ').length > 8) return 'other';

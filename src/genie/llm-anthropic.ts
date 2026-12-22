@@ -16,19 +16,21 @@ type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface AnthropicOptions { apiKey?: string; model: string; effort?: Effort; maxTokens?: number; client?: Anthropic }
 
-/** Thinking setup per model family. Haiku and Sonnet run with thinking off (fast chat); Opus and Fable cannot turn it off. */
+/**
+ * Thinking setup. Every model runs adaptive thinking: with it off, Haiku narrated its reasoning in the text the user
+ * sees ("the user has an egg allergy, so..."). Effort keeps it short.
+ */
 export function thinkingFor(model: string, effort: Effort): Pick<MessageCreateParamsStreaming, 'thinking' | 'output_config' | 'betas' | 'fallbacks'> {
-  const output_config = { effort };
-  if (/haiku/.test(model)) return { thinking: { type: 'disabled' }, output_config: { effort: effort === 'xhigh' || effort === 'max' ? 'high' : effort } };
-  if (/sonnet-5-5/.test(model)) return { thinking: { type: 'between_tools' }, output_config: { effort: effort === 'xhigh' || effort === 'max' ? 'high' : effort } };
   return {
     // The system prompt carries live state and earlier tool results get shortened, so thinking blocks from earlier
     // turns no longer match their prefix: drop them instead of failing the request.
     thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } },
-    output_config,
-    betas: ['thinking-binding-controls-2026-08-01', 'server-side-fallback-2026-07-01'],
-    // On a safety refusal the API retries on a model picked for the refusal category.
-    fallbacks: 'default',
+    output_config: { effort },
+    // Haiku has no server-side fallback (sending one is an error); on the others a safety refusal is retried on a
+    // model the API picks for the refusal category.
+    ...(/haiku/.test(model)
+      ? { betas: ['thinking-binding-controls-2026-08-01'] }
+      : { betas: ['thinking-binding-controls-2026-08-01', 'server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
   };
 }
 
