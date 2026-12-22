@@ -91,6 +91,21 @@ describe('Genie confirmation gate (in code)', () => {
     await turn(user.id, 'yes', llm);
     expect(orders.listOrders(user)[0]).toMatchObject({ total: 686 });
   });
+
+  it('an edit request voids the preview even when the model only asks back: "yes" then orders nothing', async () => {
+    // Found by eval #44/#49: the model answered "change that to X" with a question, and the next "yes" placed the old order.
+    for (const edit of ['change that to paneer butter masala instead', 'do kar do']) {
+      const user = evalUser();
+      const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?',
+        'Do you want two plates, or the one already in the cart?', 'Sure, which one should I change it to?']);
+      await turn(user.id, 'mysore masala dosa', llm);
+      const t2 = await turn(user.id, edit, llm);
+      expect(t2.events.some((e) => e.type === 'guardrail' && e.rule === 'preview-stale')).toBe(true);
+      const t3 = await turn(user.id, 'yes', llm);
+      expect(t3.stats.order_id).toBeNull();
+      expect(orders.listOrders(user)).toEqual([]);
+    }
+  });
 });
 
 describe('Genie guardrails', () => {

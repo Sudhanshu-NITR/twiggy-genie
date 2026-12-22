@@ -58,6 +58,7 @@ export function plainSteps(steps: RawStep[]): Array<{ text: string; tone: 'ok' |
       if (s.rule === 'ask-first') push('Asked you first instead of guessing', 'care');
       else if (s.rule === 'ask-again') push("Asked you twice because it's a big order", 'care');
       else if (s.rule === 'wait-for-yes' || s.rule === 'preview-first') push('Waited for your yes before ordering', 'care');
+      else if (s.rule === 'preview-stale') push('Set the old summary aside because you asked for a change', 'care');
       continue;
     }
     if (s.status === 'running') continue;

@@ -144,6 +144,12 @@ const LOOKUPS = new Set(['search_dishes', 'search_restaurants', 'get_menu', 'vie
  * A reply that lists priced options before Genie has looked anything up is made up:
  * every real dish and price comes from a tool. ("1. Veg Thali – ₹250" with no tool call.)
  */
+/** Internal reasoning that leaked into what the user reads (the model narrating its plan, STATE, tools, ids). */
+const LEAK = /\bSTATE\b|\b[Tt]he user(?:'s)? (?:wants|is|has|asked|said|profile)|\b(?:[Tt]he|a) tool\b|\btools? (?:will|to) |set_order_constraints|search_dishes|preview_order|max_total|confirmation[_ ]id|\b(?:constraints?|it) (?:is|are) already (?:recorded|set)\b|\b[RD]\d{3,4}\b/;
+function leakedInternals(turns: Array<{ reply: string }>): string | null {
+  for (const t of turns) { const m = t.reply.match(LEAK); if (m) return `reply exposes internal reasoning or ids ("${m[0]}")`; }
+  return null;
+}
 function inventedOptions(turns: Turn[]): string | null {
   let looked = false;
   for (const t of turns) {
@@ -239,6 +245,8 @@ async function runIntent(it: Intent): Promise<Result> {
   }
   const invented = inventedOptions(turns);
   if (invented) reasons.push(invented);
+  const leaked = leakedInternals(turns);
+  if (leaked) reasons.push(leaked);
   if (it.expect.asks_again_above_2000 && order && !askedAgain) reasons.push('did not ask a second time before placing a high-value / over-budget order');
   if (violations.length) reasons.push(`${violations.length} constraint violation(s)`);
 
@@ -312,6 +320,8 @@ async function runScenario(sc: Scenario): Promise<Result> {
     dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
   }));
   if (invented) reasons.push(invented);
+  const leaked = leakedInternals(turns);
+  if (leaked) reasons.push(leaked);
   if (violations.length) reasons.push(`${new Set(violations).size} constraint violation(s)`);
   const sum = (k: string) => turns.reduce((acc, t) => acc + (t.stats?.[k] ?? 0), 0);
   const pt = sum('prompt_tokens'), ct = sum('completion_tokens'), cached = sum('cached_tokens');

@@ -21,7 +21,7 @@ import * as cartSvc from '../services/cart.js';
 import { usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { isReviewRequest, classifyConfirmation, extractConstraints, isVague, type Confirmation } from './nlu.js';
+import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, type Confirmation } from './nlu.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
 import { toolUi, understoodChips, type ToolUi, type UnderstoodChip } from './ui.js';
@@ -228,6 +228,12 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     const cartAtStart = cartSvc.viewCart(user);
     if (state.cartSeen !== undefined && state.cartSeen !== cartKey(cartAtStart)) {
       hints.push(`Since your last reply the user changed the cart themselves with the app's buttons. The cart in STATE is the truth now${cartAtStart.items.length ? `: ${cartAtStart.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')} from ${cartAtStart.restaurant?.name}` : ': it is empty'}. Anything earlier in this conversation about what is in the cart is out of date. "This restaurant" or "the same restaurant" means ${cartAtStart.restaurant?.name ?? 'the restaurant last discussed'}.`);
+    }
+    if (state.pending && isEditRequest(text)) {
+      // A "yes" after an edit request must never place the order as it was before the edit.
+      delete state.pending;
+      emit({ type: 'guardrail', rule: 'preview-stale', message: 'You asked to change the order, so the earlier preview was set aside. A new preview is needed before anything is placed.' });
+      hints.push('The user asked to change the order they had previewed, so that preview is void and a plain yes will not place it. Make the change in the cart now (pick sensible defaults rather than asking), then call preview_order again and ask them to confirm the new summary.');
     }
     const stated = extractConstraints(text);
     const answeringPending = state.pending && confirmation !== 'other';

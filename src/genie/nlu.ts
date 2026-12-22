@@ -68,8 +68,16 @@ const EDIT_RE = /\b(but|add|remove|swap|change|instead|make it|also|except|repla
 const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|triple|half)\b|\b(ek|do|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\s+(kar|kardo|karo|kar\s+do|kar\s+de|plate|plates|piece|pieces|wala|wali)\b/;
 
 /** Is this message a plain yes or no to a pending confirmation? Anything with an edit in it is 'other'. */
+const normalise = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+
+/** The message asks to change the order ("make it two", "change that to X instead", "do kar do"), so a preview shown before it no longer stands. */
+export function isEditRequest(text: string): boolean {
+  const t = normalise(text);
+  return EDIT_RE.test(t) || QTY_RE.test(t);
+}
+
 export function classifyConfirmation(text: string): Confirmation {
-  const t = text.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const t = normalise(text);
   if (!t || t.split(' ').length > 8) return 'other';
   if (EDIT_RE.test(t) || QTY_RE.test(t)) return 'other';
   if (NO_RE.test(t)) return 'no';
