@@ -156,8 +156,9 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) a
 
 | Route | What it is |
 |---|---|
-| `/` | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). |
+| `/` | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). Once an order is delivered or cancelled, the chat offers **Start a new order** (a fresh chat) or **Order it again**. |
 | `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
+| `/orders` | Past orders, newest first: track live ones, reorder delivered ones, and read the Genie chat that led to each order (read-only; a new order starts a fresh chat, so no conversation grows without end). |
 | `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
 | `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, raw tool traces. Needs a developer account (see below). |
 

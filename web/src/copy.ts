@@ -147,3 +147,11 @@ export function photoFor(text: string, fallback?: string): string | undefined {
   const named = [...DISH_NAMES].sort((a, b) => b.length - a.length).find((n) => text.toLowerCase().includes(n.toLowerCase()));
   return named ?? fallback ?? PHOTO_HINTS.find(([re]) => re.test(text))?.[1];
 }
+
+/** Finished orders (delivered or cancelled) no longer need tracking. */
+export const isFinished = (o: { status: string }) => o.status === 'DELIVERED' || o.status === 'CANCELLED';
+
+/** What "Order it again" sends to Genie: the exact items, so it can rebuild the cart and preview it. */
+export const reorderText = (o: { restaurant: { name: string }; items: Array<{ name: string; quantity: number }> }) =>
+  `Order these again from ${o.restaurant.name}: ${o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}`;
+

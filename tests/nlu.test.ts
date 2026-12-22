@@ -31,7 +31,7 @@ describe('confirmation classifier', () => {
 
 describe('vagueness signal', () => {
   it.each(['something nice', "I'm hungry", 'make it two', 'surprise me', 'kuch accha khila do', 'hello'])('vague: %s', (t) => { expect(isVague(t)).toBe(true); });
-  it.each(['chicken biryani for two', 'get me a light jain lunch', 'a dessert under 150', 'order from Spice House 7, whatever they recommend', 'where is my order', 'my usual', 'something spicy', 'I want prawn curry', 'cancel it'])('specific: %s', (t) => { expect(isVague(t)).toBe(false); });
+  it.each(['chicken biryani for two', 'get me a light jain lunch', 'a dessert under 150', 'order from Spice House 7, whatever they recommend', 'where is my order', 'my usual', 'something spicy', 'I want prawn curry', 'cancel it', 'but the order says delivered?', 'has it arrived yet', 'khana kab aayega'])('specific: %s', (t) => { expect(isVague(t)).toBe(false); });
 });
 
 describe('requestedQuantity', () => {

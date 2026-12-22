@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { OrdersPage } from './Orders';
 import { api, go, rupees, type Cart, type Group, type Meta, type Order, type Preview, type Usuals, type User } from './api';
 import { Chat, type ChatHandle, type Suggest } from './Chat';
 import { DIET, allergen } from './copy';
@@ -94,6 +95,9 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
     if (!cart?.restaurant) return;
     try { const { group } = await api<{ group: Group }>('/api/groups', { body: { restaurant_id: cart.restaurant.id } }); setGroups((g) => [group, ...g]); go(`/group/${group.code}`); } catch { /* the cart tile shows cart errors */ }
   };
+  // A finished order is left behind: fresh chat (its copy stays under Past orders) and the dashboard goes back to browsing.
+  const newOrder = useCallback(() => { setTrackedId(null); setPreview(null); void chat.current?.reset(); go('/'); }, []);
+  const track = useCallback((o: Order) => { setTrackedId(o.order_id); go('/'); }, []);
   const cancel = async (o: Order) => { try { upsertOrder((await api<{ order: Order }>(`/api/orders/${o.order_id}/cancel`, { method: 'POST', body: {} })).order); } catch { loadOrders(); } };
 
   const hasCart = !!cart?.items.length;
@@ -104,6 +108,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
 
   const groupRoute = /^\/group\/([A-Za-z0-9]+)/.exec(path);
   const page = path === '/profile' ? <ProfilePage user={user} meta={meta} onSaved={setUser} onLogout={logout} />
+    : path === '/orders' ? <OrdersPage onAsk={ask} onTrack={track} busy={busy} />
     : groupRoute ? <GroupPage group={groups.find((g) => g.code === groupRoute[1]!.toUpperCase()) ?? null} user={user} cart={cart}
       onImported={(c, skipped) => {
         setCart(c); setGroups((g) => g.filter((x) => x.code !== groupRoute[1]!.toUpperCase()));
@@ -120,13 +125,13 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
           <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24" aria-hidden><path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></svg>{user.city}
         </span>
         <div className="ml-auto flex items-center gap-2 lg:gap-3 min-w-0">
-          <button type="button" onClick={() => go('/profile')} aria-label="Your food profile" className="btn-secondary px-3 py-1.5 text-[12px] font-semibold truncate max-w-[40vw] sm:max-w-none">
+          <button type="button" onClick={() => go(path === '/profile' ? '/' : '/profile')} aria-label={path === '/profile' ? 'Back to Genie' : 'Your food profile'} title={path === '/profile' ? 'Back to Genie' : 'Your food profile'} className="btn-secondary px-3 py-1.5 text-[12px] font-semibold truncate max-w-[40vw] sm:max-w-none">
             <span className={user.diet === 'nonveg' ? 'text-chilli-ink' : 'text-leaf-ink'}>● {DIET[user.diet]?.name ?? user.diet}</span>
             {user.allergens.length > 0 && <> · No {user.allergens.slice(0, 2).map(allergen).join(', ')}{user.allergens.length > 2 ? ` +${user.allergens.length - 2}` : ''}</>}
             {user.budget ? <> · {rupees(user.budget)}</> : null}
           </button>
           <ThemeToggle />
-          <button type="button" onClick={() => go('/profile')} aria-label={`${user.name}, open profile`} className="rounded-full"><Avatar name={user.name} /></button>
+          <UserMenu user={user} path={path} onLogout={logout} />
         </div>
       </header>
 
@@ -139,7 +144,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
       {/* The chat stays mounted on other pages so a streaming reply is never lost. */}
       <main className={cx('grid grid-cols-2 lg:grid-cols-12 gap-4 max-lg:pb-44', page && 'hidden')}>
         <Chat ref={chat} user={user} cart={cart} meta={meta} suggest={suggest} activeOrder={mode === 'tracking' ? focus : active} orderFeed={orderFeed}
-          preview={preview} setPreview={setPreview} onCart={setCart} onOrder={upsertOrder} onSuspicious={() => setSuspicious(true)} onTurnEnd={refresh} />
+          preview={preview} setPreview={setPreview} onCart={setCart} onOrder={upsertOrder} onSuspicious={() => setSuspicious(true)} onTurnEnd={refresh} onNewOrder={newOrder} />
 
         <div className="max-lg:contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4 lg:h-[calc(100vh-104px)] lg:min-h-[600px]">
           {mode === 'tracking' && focus ? <ProgressTile order={focus} onCancel={() => cancel(focus)} /> : (
@@ -157,7 +162,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
           <>
             <ArrivesTile order={focus} />
             <RouteTile order={focus} />
-            <AgainTile order={focus} onAsk={ask} busy={busy} />
+            <AgainTile order={focus} onAsk={ask} onNew={newOrder} busy={busy} />
           </>
         ) : mode === 'confirm' && preview ? (
           <>
@@ -187,3 +192,41 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
     </div>
   );
 }
+
+/** The avatar opens a small account menu instead of jumping straight to the profile. */
+function UserMenu({ user, path, onLogout }: { user: User; path: string; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    addEventListener('mousedown', away); addEventListener('keydown', esc);
+    return () => { removeEventListener('mousedown', away); removeEventListener('keydown', esc); };
+  }, [open]);
+  const pick = (fn: () => void) => () => { setOpen(false); fn(); };
+  const item = 'w-full text-left px-3 py-2 rounded-inner text-[14px] font-semibold hover:bg-cream focus-visible:bg-cream outline-none';
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`${user.name}, account menu`} className="rounded-full block">
+        <Avatar name={user.name} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-12 z-30 w-60 bg-tile border border-line rounded-card shadow-tile p-2 animate-rise">
+          <div className="px-3 pt-1.5 pb-2.5 border-b border-line mb-1">
+            <div className="font-bold text-[14px] truncate">{user.name}</div>
+            {user.email && <div className="text-[12px] text-mute truncate">{user.email}</div>}
+          </div>
+          {path !== '/' && <button type="button" role="menuitem" className={item} onClick={pick(() => go('/'))}>Back to Genie</button>}
+          {path !== '/profile' && <button type="button" role="menuitem" className={item} onClick={pick(() => go('/profile'))}>Your food profile</button>}
+          {path !== '/orders' && <button type="button" role="menuitem" className={item} onClick={pick(() => go('/orders'))}>Past orders</button>}
+          {user.role === 'developer' && <button type="button" role="menuitem" className={item} onClick={pick(() => go('/dev'))}>Developer console</button>}
+          <div className="border-t border-line mt-1 pt-1">
+            <button type="button" role="menuitem" className={cx(item, 'text-chilli-ink')} onClick={pick(onLogout)}>Log out</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

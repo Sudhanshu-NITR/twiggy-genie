@@ -41,7 +41,7 @@ STYLE
 - Only say something is in the cart if STATE shows it.
 - Reply in the user's language. If they write Hinglish, reply in Hinglish in Roman script.
 - "my usual" or "same as last time": use get_order_history, put those dishes in the cart and preview.
-- Order status: track_order. Cancellation: cancel_order (only before the order is out for delivery).`;
+- Order status: answer from "Latest order" in STATE, which is live, or call track_order. Never repeat a status from earlier in the conversation. Cancellation: cancel_order (only before the order is out for delivery).`;
 
 function mealPeriod(hour: number): string {
   if (hour < 5) return 'late night';
@@ -66,6 +66,7 @@ export interface StateInput {
   pending?: { total: number; reasons: string[] } | undefined;
   hints: string[];
   weather?: string | undefined;
+  latestOrder?: { order_id: string; status: string; restaurant: { name: string }; timeline: Array<{ status: string; at: string }>; next_status: string | null; next_status_in_seconds: number | null } | undefined;
 }
 
 /** The per-turn state block. It is computed by code from the database, so the model never has to remember it. */
@@ -85,6 +86,13 @@ export function stateBlock(s: StateInput): string {
       ? `Pending confirmation: a preview of this cart (₹${s.pending.total}) has been shown and is waiting for the user's yes.`
       : 'Pending confirmation: none',
   ];
+  const o = s.latestOrder;
+  if (o) {
+    const at = o.timeline.find((x) => x.status === o.status)?.at;
+    const when = at ? ` since ${istNow(new Date(at)).label.slice(4)}` : '';
+    const next = o.next_status && o.next_status_in_seconds !== null ? `, next ${o.next_status} in about ${o.next_status_in_seconds} seconds (simulated clock)` : '';
+    lines.push(`Latest order (live, overrides any status said earlier in this conversation): ${o.order_id} from ${o.restaurant.name}, status ${o.status}${when}${next}`);
+  }
   if (s.usuals.usual_dishes.length) {
     lines.push(`Usual orders: ${s.usuals.usual_dishes.slice(0, 3).map((d) => `${d.name} from ${d.restaurant_name} (${d.times_ordered}×)`).join('; ')}`);
   }

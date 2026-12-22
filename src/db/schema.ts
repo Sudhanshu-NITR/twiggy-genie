@@ -123,6 +123,14 @@ CREATE TABLE IF NOT EXISTS genie_sessions (
   updated_at INTEGER NOT NULL
 );
 
+-- A read-only copy of the Genie conversation that led to each order, shown under Past orders.
+CREATE TABLE IF NOT EXISTS order_chats (
+  order_id   TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  transcript TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 -- Group orders: friends add items from a shared link, the host pulls them into their own cart.
 CREATE TABLE IF NOT EXISTS group_orders (
   code          TEXT PRIMARY KEY,

@@ -18,7 +18,7 @@ import { AppError } from '../domain/errors.js';
 import type { User } from '../domain/types.js';
 import { getUser } from '../services/auth.js';
 import * as cartSvc from '../services/cart.js';
-import { usuals } from '../services/orders.js';
+import { listOrders, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, requestedQuantity, type Confirmation } from './nlu.js';
@@ -44,7 +44,7 @@ export interface TurnStats {
 }
 
 interface Pending { confirmationId: string; total: number; reasons: string[]; issuedTurn: number; reaskedTurn?: number }
-interface GenieState { turn: number; pending?: Pending; cartSeen?: string }
+interface GenieState { turn: number; pending?: Pending; cartSeen?: string; /** Orders placed in this conversation; their chat copy is kept current. */ orderIds?: string[] }
 
 /** What the cart looked like when Genie last replied, to notice edits made with the app's buttons. */
 function cartKey(c: cartSvc.CartView): string {
@@ -61,13 +61,38 @@ export function loadSession(userId: string): { messages: ChatMessage[]; state: G
   if (!row) return { messages: [], state: { turn: 0 } };
   return { messages: JSON.parse(row.messages), state: { turn: 0, ...JSON.parse(row.state) } };
 }
+/** What the user saw: one bubble per turn, tool traffic left out (text written between tool calls is joined). */
+export function transcriptOf(messages: ChatMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const out: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const m of messages) {
+    if ((m.role !== 'user' && m.role !== 'assistant') || !m.content) continue;
+    const last = out[out.length - 1];
+    if (m.role === 'assistant' && last?.role === 'assistant') last.content += `\n\n${m.content}`;
+    else out.push({ role: m.role, content: m.content });
+  }
+  return out;
+}
+
 function saveSession(userId: string, messages: ChatMessage[], state: GenieState): void {
+  if (state.orderIds?.length) {
+    const transcript = JSON.stringify(transcriptOf(messages));
+    for (const id of state.orderIds) {
+      run('INSERT INTO order_chats (order_id, user_id, transcript, updated_at) VALUES (?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET transcript = excluded.transcript, updated_at = excluded.updated_at',
+        id, userId, transcript, now());
+    }
+  }
   // Keep roughly the last 15 turns, always starting on a user message so tool calls stay paired.
   let trimmed = messages.slice(-60);
   const firstUser = trimmed.findIndex((m) => m.role === 'user');
   trimmed = firstUser > 0 ? trimmed.slice(firstUser) : trimmed;
   run('INSERT INTO genie_sessions (user_id, messages, state, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET messages = excluded.messages, state = excluded.state, updated_at = excluded.updated_at',
     userId, JSON.stringify(trimmed), JSON.stringify(state), now());
+}
+/** The saved conversation behind an order, and whether it is still the open chat. Null when Genie did not place it. */
+export function orderChat(user: User, orderId: string): { messages: Array<{ role: string; content: string }>; open: boolean } | null {
+  const row = get<{ transcript: string }>('SELECT transcript FROM order_chats WHERE order_id = ? AND user_id = ?', orderId, user.id);
+  if (!row) return null;
+  return { messages: JSON.parse(row.transcript), open: loadSession(user.id).state.orderIds?.includes(orderId) ?? false };
 }
 export function resetSession(user: User): void {
   run('DELETE FROM genie_sessions WHERE user_id = ?', user.id);
@@ -192,6 +217,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       if (ok && name === 'place_order') {
         delete state.pending;
         stats.order_id = data.order.order_id;
+        state.orderIds = [...new Set([...(state.orderIds ?? []), data.order.order_id])];
         emit({ type: 'order', order: data.order });
         emit({ type: 'cart', cart: cartSvc.viewCart(getUser(user.id)) });
       }
@@ -294,7 +320,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     // --- 3. model loop ---
     if (!skipModel) {
       const fresh = getUser(user.id);
-      const liveState = stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary });
+      const liveState = stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary, latestOrder: listOrders(fresh, 1)[0] });
       const defs = await toolDefs(client);
       for (let step = 0; step < MAX_STEPS; step++) {
         const lastStep = step === MAX_STEPS - 1;

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, go, rupees, type Cart, type Group, type Meta, type Order, type Preview, type Usuals, type User } from './api';
 import { Countdown, type Suggest } from './Chat';
-import { DIET, ORDER_STEPS, STATUS, allergen, cap, cartNotes, clock, friendlyError, photoFor, plural } from './copy';
+import { DIET, ORDER_STEPS, STATUS, allergen, cap, cartNotes, clock, friendlyError, photoFor, plural, reorderText } from './copy';
 import { Chip, DishPhoto, HelpTip, PhotoStack, PillButton, Ring, StatTile, Tile, VegMark, cx } from './ui';
 
 // ---------- cart ----------
@@ -289,8 +289,10 @@ export function ProgressTile({ order, onCancel }: { order: Order; onCancel: () =
 
 export function ArrivesTile({ order }: { order: Order }) {
   const { fraction, minutesLeft, arrivesBy } = useOrderClock(order);
-  const [time, ampm] = arrivesBy.split(' ');
   const done = order.status === 'DELIVERED';
+  // Once delivered, show when it actually arrived (the simulated clock runs faster than the estimate).
+  const deliveredAt = order.timeline.find((t) => t.status === 'DELIVERED')?.at;
+  const [time, ampm] = (done && deliveredAt ? clock(deliveredAt) : arrivesBy).split(' ');
   return (
     <Tile label="Arrival time" className="flex items-center justify-between gap-4 max-lg:order-4">
       <div>
@@ -330,14 +332,19 @@ export function RouteTile({ order }: { order: Order }) {
   );
 }
 
-export function AgainTile({ order, onAsk, busy }: { order: Order; onAsk: (t: string) => void; busy: boolean }) {
+export function AgainTile({ order, onAsk, onNew, busy }: { order: Order; onAsk: (t: string) => void; onNew: () => void; busy: boolean }) {
   const first = order.items[0];
   return (
     <Tile label="Order again" className="flex flex-col max-lg:order-6">
       <div className="label">Genie will remember this</div>
       <div className="font-extrabold text-[20px] mt-3 leading-tight">{first ? `${first.name} ×${first.quantity}` : order.restaurant.name}{order.items.length > 1 ? ` + ${order.items.length - 1} more` : ''}</div>
       <p className="text-[13px] text-mute font-medium mt-1">Next time, just say “my usual” and it's back in your cart.</p>
-      {order.status === 'DELIVERED' && <div className="mt-auto pt-4"><PillButton kind="primary" disabled={busy} onClick={() => onAsk(`Order the same again from ${order.restaurant.name}`)}>Order it again</PillButton></div>}
+      {(order.status === 'DELIVERED' || order.status === 'CANCELLED') && (
+        <div className="mt-auto pt-4 flex gap-2 flex-wrap">
+          {order.status === 'DELIVERED' && <PillButton kind="primary" disabled={busy} onClick={() => onAsk(reorderText(order))}>Order it again</PillButton>}
+          <PillButton disabled={busy} onClick={onNew}>Start a new order</PillButton>
+        </div>
+      )}
     </Tile>
   );
 }

@@ -1,7 +1,7 @@
 /** The hero tile: the conversation with Genie, in plain language. Raw tool traces are kept for /dev only. */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ApiError, api, go, rupees, streamChat, type Cart, type DishCard, type GenieEvent, type Meta, type Order, type Preview, type RestaurantCard, type UnderstoodChip, type User } from './api';
-import { DIET, STATUS, allergen, cap, clock, friendlyError, headline, plainSteps, quickAnswers, runningLabel, type RawStep } from './copy';
+import { DIET, STATUS, allergen, cap, clock, friendlyError, headline, isFinished, plainSteps, quickAnswers, reorderText, runningLabel, type RawStep } from './copy';
 import { Chip, DishCardView, DishPhoto, Dots, HelpTip, Logo, PhotoStack, PillButton, Rich, Tick, cx, type WhyLine } from './ui';
 
 type Item =
@@ -9,12 +9,14 @@ type Item =
   | { kind: 'assistant'; key: string; text: string; steps: RawStep[]; preview?: Preview; streaming: boolean; error?: string; errorRef?: string; asked?: boolean }
   | { kind: 'order'; key: string; order: Order; at: number };
 
-export interface ChatHandle { send: (text: string) => void }
+export interface ChatHandle { send: (text: string) => void; reset: () => Promise<void> }
 export interface Suggest { suggestions: string[]; meal: string; weather: string | null }
 interface Props {
   user: User; cart: Cart | null; meta: Meta; suggest: Suggest | null; activeOrder: Order | null; orderFeed: Order | null;
   preview: Preview | null; setPreview: (p: Preview | null) => void;
   onCart: (c: Cart) => void; onOrder: (o: Order) => void; onSuspicious: () => void; onTurnEnd: () => void;
+  /** Leave a finished order behind: fresh chat, dashboard back to browsing. */
+  onNewOrder: () => void;
 }
 
 let seq = 0;
@@ -131,7 +133,7 @@ function RestaurantRows({ list, disabled, onPick }: { list: RestaurantCard[]; di
 
 type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void; stop: () => void };
 
-export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, meta, suggest, activeOrder, orderFeed, preview, setPreview, onCart, onOrder, onSuspicious, onTurnEnd }, ref) {
+export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, meta, suggest, activeOrder, orderFeed, preview, setPreview, onCart, onOrder, onSuspicious, onTurnEnd, onNewOrder }, ref) {
   const [items, setItems] = useState<Item[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -221,7 +223,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
     onTurnEnd();
   }, [onCart, onOrder, onSuspicious, onTurnEnd, setPreview]);
 
-  useImperativeHandle(ref, () => ({ send }), [send]);
+  useImperativeHandle(ref, () => ({ send, reset }));
 
   const toggleMic = () => {
     if (!SR) return;
@@ -263,7 +265,9 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const lastAssistant = [...items].reverse().find((i) => i.kind !== 'order');
   const lastOrderKey = [...items].reverse().find((i) => i.kind === 'order')?.key;
   const c = cart?.constraints ?? {};
-  const quick = preview ? [] : activeOrder && !cart?.items.length ? ['Where is my order?', ...(activeOrder.can_cancel ? ['Cancel my order'] : [])]
+  const live = !!activeOrder && !isFinished(activeOrder);
+  const finished = activeOrder && isFinished(activeOrder) && !preview && !cart?.items.length ? activeOrder : null;
+  const quick = preview || finished ? [] : live && !cart?.items.length ? ['Where is my order?', ...(activeOrder!.can_cancel ? ['Cancel my order'] : [])]
     : cart?.items.length ? ['Make it two', 'Less spicy', 'Cheaper'] : [];
   const subtitle = activeOrder ? `Order from ${activeOrder.restaurant.name}` : suggest ? `${cap(suggest.meal)} time in ${user.city}${suggest.weather ? ` · ${suggest.weather}` : ''}` : user.city;
 
@@ -275,7 +279,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
           <div className="min-w-0"><div className="font-bold text-[15px]">Genie</div><div className="text-[12px] text-mute font-semibold truncate">{subtitle}</div></div>
         </div>
         <div className="flex items-center gap-2 relative">
-          {activeOrder && <Chip tone="leaf">Live</Chip>}
+          {live && <Chip tone="leaf">Live</Chip>}
           <button type="button" aria-label="Chat options" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className="w-9 h-9 rounded-full border border-line grid place-items-center hover:bg-cream">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
           </button>
@@ -392,6 +396,16 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
             </div>
           );
         })}
+        {finished && !busy && (
+          <div className="self-start w-full max-w-[520px] rounded-tile border border-line bg-tile-2 px-4 py-4 animate-rise">
+            <p className="font-bold text-[15px]">{finished.status === 'DELIVERED' ? `Delivered from ${finished.restaurant.name}. Hungry again?` : 'That order was cancelled. Want something else?'}</p>
+            <p className="text-[13px] text-mute mt-1">Start a new order on a fresh chat, or get the same thing again.</p>
+            <div className="mt-3 flex gap-2 flex-wrap">
+              <PillButton kind="primary" size="sm" onClick={onNewOrder}>Start a new order</PillButton>
+              {finished.status === 'DELIVERED' && <PillButton size="sm" onClick={() => void send(reorderText(finished))}>Order it again</PillButton>}
+            </div>
+          </div>
+        )}
         <div ref={bottom} className="scroll-mb-56 lg:scroll-mb-0" />
       </div>
 
@@ -406,7 +420,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
         {quick.length > 0 && !busy && <div className="flex gap-2 mb-2 overflow-x-auto">{quick.map((q) => <Chip key={q} tone="outline" onClick={() => send(q)}>{q}</Chip>)}</div>}
         <form className="input flex items-center gap-2 !rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-saffron" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" enterKeyHint="send" autoComplete="off" disabled={offline}
-            placeholder={listening ? 'Listening…' : preview ? 'Or type yes' : activeOrder && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
+            placeholder={listening ? 'Listening…' : preview ? 'Or type yes' : live && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
             className="flex-1 min-w-0 bg-transparent text-[14px] h-9 placeholder:text-mute focus:outline-none" />
           {SR && !input.trim() ? (
             <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak to Genie'} aria-pressed={listening} className={cx('w-9 h-9 rounded-full grid place-items-center shrink-0', listening ? 'bg-chilli text-on-ink' : 'btn-ink')}>

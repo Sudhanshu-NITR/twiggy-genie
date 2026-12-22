@@ -17,7 +17,7 @@ import { devInfo, runTraps } from '../services/dev.js';
 import { suggestionsFor } from '../services/suggestions.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { normalizeRpcBody } from '../mcp/aliases.js';
-import { loadSession, resetSession, runTurn, type GenieEvent } from '../genie/agent.js';
+import { loadSession, orderChat, resetSession, runTurn, transcriptOf, type GenieEvent } from '../genie/agent.js';
 import { OpenAiCompatibleClient, type LlmClient } from '../genie/llm.js';
 import { AnthropicClient } from '../genie/llm-anthropic.js';
 
@@ -177,6 +177,12 @@ export function createApp() {
   app.post('/api/orders/preview', requireUser, (req, res) => { res.json(cart.previewOrder(u(req))); });
   app.post('/api/orders', requireUser, (req, res) => { res.status(201).json({ order: cart.placeOrder(u(req), req.body?.confirmation_id, req.body?.user_reconfirmed === true) }); });
   app.get('/api/orders', requireUser, (req, res) => { res.json({ orders: orders.listOrders(u(req), num(req.query.limit) ?? 10), ...orders.usuals(u(req)) }); });
+  // The read-only Genie conversation behind an order (empty when it was placed outside the chat, e.g. over MCP).
+  app.get('/api/orders/:id/chat', requireUser, (req, res) => {
+    const id = String(req.params.id);
+    orders.trackOrder(u(req), id); // 404 unless the order is this user's
+    res.json(orderChat(u(req), id) ?? { messages: [], open: false });
+  });
   app.get('/api/orders/:id', requireUser, (req, res) => { res.json({ order: orders.trackOrder(u(req), String(req.params.id)) }); });
   app.post('/api/orders/:id/cancel', requireUser, (req, res) => { res.json({ order: orders.cancelOrder(u(req), String(req.params.id)) }); });
 
@@ -192,14 +198,7 @@ export function createApp() {
   // ---------- Genie (M4) ----------
   app.get('/api/genie/session', requireUser, (req, res) => {
     const s = loadSession(u(req).id);
-    // One bubble per turn: text the model wrote between tool calls is joined into a single assistant message.
-    const transcript: Array<{ role: string; content: string }> = [];
-    for (const m of s.messages) {
-      if ((m.role !== 'user' && m.role !== 'assistant') || !m.content) continue;
-      const last = transcript[transcript.length - 1];
-      if (m.role === 'assistant' && last?.role === 'assistant') last.content += `\n\n${m.content}`;
-      else transcript.push({ role: m.role, content: m.content });
-    }
+    const transcript = transcriptOf(s.messages);
     res.json({
       messages: transcript,
       pending: s.state.pending ? { total: s.state.pending.total } : null,

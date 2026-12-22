@@ -101,7 +101,7 @@ export function classifyConfirmation(text: string): Confirmation {
 
 const GENERIC = new Set(['special', 'regular', 'large', 'combo', 'veg', 'coastal', 'house', 'point', 'corner', 'hub', 'express', 'junction', 'cafe', 'co', 'darbar', 'royal', 'green', 'desi']);
 const DESCRIPTORS = /\b(spicy|spice|mild|teekha|tikha|hot|sweet|meetha|healthy|light|heavy|breakfast|lunch|dinner|snacks?|nashta|dessert|cheap|sasta|quick|fast|jaldi|veg|vegetarian|non[- ]?veg|jain|egg|chicken|mutton|fish|paneer|rice|roti|noodles|curry|thali|salad|biryani|dosa|chaat|protein|filling|comfort)\b/;
-const MANAGEMENT = /\b(usual|again|same|last time|last order|reorder|re-order|repeat|track|tracking|cancel|status|where|kahan|kab|cart|history|remove|clear|empty|profile|address|budget|help|menu|open|closed|refund|order id|ord_\w+|[rd]\d{3,4})\b/;
+const MANAGEMENT = /\b(usual|again|same|last time|last order|reorder|re-order|repeat|track|tracking|cancel|status|where|kahan|kab|cart|history|remove|clear|empty|profile|address|budget|help|menu|open|closed|refund|order id|my order|the order|delivered|delivery|deliver|arrived|arrive|rider|late|reached|aaya|aya|pahuncha|ord_\w+|[rd]\d{3,4})\b/;
 
 let vocab: Set<string> | null = null;
 function vocabulary(): Set<string> {

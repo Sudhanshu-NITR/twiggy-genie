@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runTurn, type GenieEvent } from '../src/genie/agent.js';
+import { orderChat, resetSession, runTurn, type GenieEvent } from '../src/genie/agent.js';
 import * as cart from '../src/services/cart.js';
 import * as orders from '../src/services/orders.js';
 import { getUser } from '../src/services/auth.js';
@@ -34,6 +34,19 @@ describe('Genie confirmation gate (in code)', () => {
     expect(t2.stats.order_id).toMatch(/^ord_/);
     expect(orders.listOrders(user).length).toBe(1);
     expect(t2.events.find((e) => e.type === 'tool_call' && e.name === 'place_order')).toMatchObject({ by: 'system' });
+
+    // Later turns see the order's live status in STATE, so the model never repeats a stale one from the history.
+    await turn(user.id, 'where is my order?', llm);
+    const sys = llm.requests[llm.requests.length - 1]!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    expect(sys).toContain(`Latest order (live`);
+    expect(sys).toContain(t2.stats.order_id!);
+
+    // The conversation is kept with the order, read-only, and outlives a fresh chat.
+    const id = t2.stats.order_id!;
+    expect(orderChat(getUser(user.id), id)).toMatchObject({ open: true, messages: [{ role: 'user', content: 'one mysore masala dosa from Chaat Hub 1' }, { role: 'assistant' }, { role: 'user', content: 'yes' }, { role: 'assistant' }, { role: 'user', content: 'where is my order?' }, { role: 'assistant' }] });
+    resetSession(getUser(user.id));
+    expect(orderChat(getUser(user.id), id)).toMatchObject({ open: false });
+    expect(orderChat(getUser(user.id), id)!.messages.length).toBe(6);
   });
 
   it('never places an order when the user has not said yes', async () => {
