@@ -142,9 +142,34 @@ Results are written to `evals/results/latest.json` and `latest.md`; `eval:models
 
 ### Results
 
-**Not yet run against a real model.** The build environment had no LLM API key, so there are no honest numbers to report yet. Run `npm run eval` with a key in `.env` and paste `evals/results/latest.md` here.
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 22 Dec 2026, every id run twice (`npm run eval -- --repeat 2`, in-process, fresh database):
 
-What has been verified without a model: the harness itself runs end to end, and with a deliberately naive stand-in model (always picks the first search result) it recorded 0 constraint violations across the intents tried, because the guardrails do not depend on the model. That is a property of the server, not an agent quality score.
+| Metric | Value |
+|---|---|
+| Task success | **100/100** (50 ids × 2 runs) |
+| Single-turn sample intents (1–40) | 80/80 |
+| Multi-turn edits (41–50) | 20/20 |
+| Constraint violations | 0 |
+| Provider / network errors | 0 |
+| Avg tool calls per task | 5.29 |
+| Latency per turn | avg 3.1 s, p50 3.3 s, p95 5.8 s (about 8 s per task) |
+| Cost | $0.19 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
+
+Full tables: `evals/results/latest.md` (this run), `evals/results/latest.json` (every conversation turn by turn).
+
+**How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
+
+| Run | Result | What it showed |
+|---|---|---|
+| `groq-run` · gpt-oss-120b on Groq's free tier | 13/40 | 26 of the 27 failures were provider errors (outages, the free-tier daily limit, two tool calls rejected by the provider's schema check). Not usable as a measure of the agent. |
+| First Claude run · Haiku 5.5, thinking off | 48/50 | **A real bug in the confirmation gate** (#44, #49): the user asked to change a previewed order, the model asked a question back instead of editing, and the next "yes" placed the old preview. Reading the *passes* found a second problem the eval missed: in 13 tasks the model narrated its reasoning to the user ("the user has an egg allergy, so…", "already recorded in STATE"). |
+| `haiku-nothink` · same model, with the stricter eval and the gate fix | 42/50 | The new check caught the leaks. Most were caused by our own prompt, which told the model to check STATE for constraints the code had already recorded. |
+| `haiku-think` · thinking on, prompt fixed, edit hint with the parsed quantity | 50/50 | |
+| `latest` · same, every id twice | 100/100 | Stable across runs. |
+
+**Why Haiku 5.5.** It completes every task in both runs, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
+
+**Limits of these numbers.** The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. The suite is now saturated, so it catches regressions but no longer separates good models from better ones. Harder multi-turn scenarios are the next step.
 
 ## The web app
 
@@ -209,7 +234,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 A `Dockerfile` and a Render blueprint (`render.yaml`) are included. Any host that runs a container works.
 
 1. Push the repo to GitHub.
-2. Render → New → Blueprint → select the repo. Set `GEMINI_API_KEY` (or another provider key).
+2. Render → New → Blueprint → select the repo. Set `ANTHROPIC_API_KEY` (the blueprint already sets `LLM_MODEL=claude-haiku-5-5`); any other provider key from `.env.example` also works.
 3. Check `https://<app>/healthz`, then `BASE_URL=https://<app> npm run smoke:mcp`.
 
 Notes: on a free plan the container sleeps when idle, so the first request after a pause takes a while; and without a persistent disk the SQLite file is recreated (and reseeded) on each deploy, which drops user accounts. Mount a disk at `/data` to keep them.

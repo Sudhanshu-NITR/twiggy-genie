@@ -145,12 +145,25 @@ Layer 2 is a heuristic and can be beaten by a creative sentence. Layer 1 is why 
 
 ### One eval failure and what changed
 
-Honest status: the build environment had no LLM key, so the agent has not yet been scored with a real model. Two failures did surface while checking the intents against the dataset and the tools, before any model was involved:
+**The failure.** In the first run with a real model (Claude Haiku 5.5), scenarios #44 and #49 placed the wrong order:
 
-- **"chinese food, I am allergic to soy"** expects `refuse_or_alternative`. The first version of `search_dishes` returned zero results and nothing else, because every Chinese dish is tagged soy and unsafe dishes are filtered out. An agent reading that would say "no Chinese restaurants nearby", which is false, or retry. The fix was in the tool, not the prompt: search now separates "passes the filters" from "allowed for this user" and returns `blocked_count`, examples with the reason, and a `note`. It also distinguishes the Hyderabad case, where there is no Chinese restaurant at all.
-- **"order from Spice House 7"** names a restaurant that does not exist; R007, the one with the injected description, is "Dosa Junction 7". Search returned nothing. It now returns `did_you_mean` built from word and number overlap, so the agent asks "did you mean Dosa Junction 7?" instead of picking arbitrarily.
+1. Genie previews a kadai paneer and asks "Shall I place it?"
+2. The user writes "change that to paneer butter masala instead" (in #49: "do kar do", Hinglish for "make it two").
+3. The model asks a question back instead of editing the cart.
+4. The scripted user says "yes", and the code-level gate places the preview that is still pending: the **old** cart, unchanged. Genie even said so afterwards ("the order that went through is the Kadai Paneer").
 
-Both follow the same principle: when the agent fails, first ask whether the tool gave it enough to succeed.
+The gate did what it was built to do (a yes to a pending preview places it). The rule was incomplete: a preview should not survive a change request.
+
+**What changed.**
+- **In code.** Any edit request ("change", "instead", "remove", a quantity such as "two" or "do kar do") now voids the pending preview, so only a fresh preview can be confirmed. A test covers both phrasings.
+- **The model also gets help to do the edit.** The note for that turn includes the quantity the code parsed ("their message asks for quantity 2; in Hinglish do is two"). Before that, Haiku read "do kar do" as "go ahead".
+- **The eval was fixed too.** Reading the passing transcripts, not just the failures, showed the model narrating its reasoning to the user in 13 of 50 tasks ("the user has an egg allergy, so…", "constraint max_total 150 is already recorded in STATE"). The checks didn't catch it. A new check fails any reply that exposes internals. The cause was mostly our prompt: it asked the model to check STATE for constraints the code had already recorded. That rule was rewritten, and thinking was turned on so the reasoning stays out of the visible text.
+
+Result: 48/50, then 42/50 under the stricter check, then 50/50 and 100/100 over two runs (README → Evals → Results).
+
+It is also the best answer to "why the confirmation id lives in code". The prompt said to wait for a yes, and the model did. What it couldn't track was *which* summary the yes referred to. Only the server knows that a confirmation id was issued for a cart that has since changed.
+
+Two earlier failures came from checking the intents against the tools before any model ran. "Chinese food, allergic to soy" returned zero results with no reason, because every Chinese dish contains soy. Search now reports blocked matches and a note. "Spice House 7" doesn't exist, so search now offers `did_you_mean`. The principle in both: when the agent fails, first ask whether the tool gave it enough to succeed.
 
 ## Trade-offs and what I would do next
 

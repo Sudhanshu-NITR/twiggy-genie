@@ -10,5 +10,5 @@ startSimulator();
 createApp().listen(config.port, () => {
   console.log(`Twiggy listening on :${config.port}  (${cat.restaurants.size} restaurants, ${cat.dishes.size} dishes)`);
   console.log(`  MCP endpoint  POST /mcp   test token  POST /api/eval/token`);
-  console.log(`  Genie LLM     ${config.llm.provider === 'none' ? 'NOT CONFIGURED (set GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY)' : `${config.llm.provider} ${config.llm.model}`}`);
+  console.log(`  Genie LLM     ${config.llm.provider === 'none' ? 'NOT CONFIGURED (set ANTHROPIC_API_KEY, or GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY)' : `${config.llm.provider} ${config.llm.model}`}`);
 });

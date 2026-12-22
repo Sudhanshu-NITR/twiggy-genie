@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# The app runs as the unprivileged node user: make sure it can read everything, whatever the checkout's file modes.
+RUN chmod -R a+rX data web
 RUN npm run build && npm prune --omit=dev && mkdir -p evals/results
 
 FROM node:24-slim
