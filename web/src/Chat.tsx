@@ -156,7 +156,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const first = user.name.split(' ')[0];
 
   useEffect(() => {
-    api('/api/genie/session').then((s) => {
+    api('/api/genie/session?visit=1').then((s) => {
       setItems(s.messages.map((m: { role: string; content: string }) => (m.role === 'user' ? { kind: 'user', key: key(), text: m.content } : { kind: 'assistant', key: key(), text: m.content, steps: [], streaming: false })));
       setOffline(s.llm?.provider === 'none');
       setClosedNote(!!s.closed);

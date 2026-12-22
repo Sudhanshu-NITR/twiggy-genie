@@ -198,7 +198,8 @@ export function createApp() {
   // ---------- Genie (M4) ----------
   app.get('/api/genie/session', requireUser, (req, res) => {
     // Opening the app after every order in the chat has finished starts a fresh chat; the old one is under Past orders.
-    const closed = closeChatIfDone(u(req));
+    // Only the app's first load (?visit=1) does this; plain reads, such as the eval's polling, change nothing.
+    const closed = req.query.visit === '1' && closeChatIfDone(u(req));
     const s = loadSession(u(req).id);
     const transcript = transcriptOf(s.messages);
     res.json({
