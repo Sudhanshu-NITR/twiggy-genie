@@ -48,7 +48,7 @@ if (!BASE) {
   process.env.DB_PATH = ':memory:';
   const { config } = await import('../src/config.js');
   if (config.llm.provider === 'none') {
-    console.error('No LLM key found. Set GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY or LLM_API_KEY (+ LLM_BASE_URL, LLM_MODEL) in the environment or .env.');
+    console.error('No LLM key found. Set ANTHROPIC_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY or LLM_API_KEY (+ LLM_BASE_URL, LLM_MODEL) in the environment or .env.');
     process.exit(2);
   }
   model = `${config.llm.provider}:${config.llm.model}`; priceIn = config.llm.priceInPerM; priceOut = config.llm.priceOutPerM;
@@ -354,7 +354,7 @@ await Promise.all(Array.from({ length: concurrency }, async () => {
   }
 }));
 const notRun = [...new Set(queue.map(jobId))].sort((a, b) => a - b);
-if (quotaHit) console.log(`\nStopped: the provider's daily token limit was reached. Not run: ${notRun.join(', ')}.\nRun them later with --ids ${notRun.join(',')} --merge`);
+if (quotaHit) console.log(`\nStopped: the provider's daily limit or credit balance ran out. Not run: ${notRun.join(', ')}.\nRun them later with --ids ${notRun.join(',')} --merge`);
 // --merge keeps earlier results for the ids not run this time (e.g. finishing a run the next day).
 if (argv.includes('--merge')) {
   try {
