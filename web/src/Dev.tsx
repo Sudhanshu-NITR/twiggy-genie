@@ -5,8 +5,8 @@ import type { RawStep } from './copy';
 import { Logo, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
 
 interface EvalRun {
-  summary: { date: string; model: string; intents: number; task_success: string; constraint_violations: number; intents_with_violations: number; avg_tool_calls_per_task: number; avg_latency_per_task_ms: number; latency_per_turn_ms: { avg: number; p50: number; p95: number }; cost_usd: { total: number; per_task: number } };
-  results: Array<{ id: number; text: string; city: string; success: boolean; outcome: string; tool_calls: number; latency_ms: number; reasons: string[]; violations: string[] }>;
+  summary: { date: string; model: string; intents: number; task_success: string; single_turn_success?: string; multi_turn_success?: string; constraint_violations: number; intents_with_violations: number; avg_tool_calls_per_task: number; avg_latency_per_task_ms: number; latency_per_turn_ms: { avg: number; p50: number; p95: number }; cost_usd: { total: number; per_task: number } };
+  results: Array<{ id: number; run?: number; kind?: 'single' | 'multi'; text: string; city: string; success: boolean; outcome: string; tool_calls: number; latency_ms: number; reasons: string[]; violations: string[] }>;
 }
 interface Info { mcp: { path: string; transport: string; tools: string[] }; llm: { provider: string; model: string }; limits: { confirmation_ttl_seconds: number; high_value_threshold: number }; evals: EvalRun | null }
 interface Trap { id: string; name: string; expectation: string; held: boolean; outcome: string; steps: Array<{ tool: string; args: unknown; ok: boolean; result: unknown }> }
@@ -70,7 +70,8 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
           {ev ? (
             <>
               <section className="tile p-5 col-span-1 lg:col-span-3 min-h-[150px] flex flex-col justify-between"><p className="text-[12px] font-semibold text-mute">Task success</p>
-                <div><p className="text-[44px] lg:text-[52px] font-extrabold leading-none tracking-tight">{passed}<Small>/{ran}</Small></p><div className="mt-4 h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-leaf" style={{ width: `${(passed / Math.max(ran, 1)) * 100}%` }} /></div></div></section>
+                <div><p className="text-[44px] lg:text-[52px] font-extrabold leading-none tracking-tight">{passed}<Small>/{ran}</Small></p><div className="mt-4 h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-leaf" style={{ width: `${(passed / Math.max(ran, 1)) * 100}%` }} /></div>
+                  {ev.summary.multi_turn_success && <p className="text-[11px] text-mute mt-2 font-medium">Single-turn {ev.summary.single_turn_success?.split(' ')[0]} · multi-turn edits {ev.summary.multi_turn_success.split(' ')[0]}</p>}</div></section>
               <Big label="Constraint violations" tone={ev.summary.constraint_violations ? 'chilli' : 'leaf'}>{ev.summary.constraint_violations}</Big>
               <Big label="Avg tool calls per task">{ev.summary.avg_tool_calls_per_task}</Big>
               <Big label="Avg latency per task">{(ev.summary.avg_latency_per_task_ms / 1000).toFixed(1)}<Small>s</Small></Big>
@@ -119,8 +120,8 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
               <div className="text-[13px] min-w-[720px]">
                 <div className="grid grid-cols-[48px_minmax(0,1fr)_90px_70px_70px_minmax(0,1.4fr)] gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-mute border-b border-line"><span>#</span><span>Intent</span><span>Result</span><span>Calls</span><span>Time</span><span>Outcome</span></div>
                 {ev.results.map((r) => (
-                  <div key={r.id} className={cx('grid grid-cols-[48px_minmax(0,1fr)_90px_70px_70px_minmax(0,1.4fr)] gap-3 px-3 py-3', r.success ? 'border-b border-line' : 'rounded-inner bg-chilli/10')}>
-                    <span className="text-mute">{r.id}</span><span>{r.text}</span><span className={cx('font-bold', r.success ? 'text-leaf-ink' : 'text-chilli-ink')}>{r.success ? 'Passed' : 'Failed'}</span>
+                  <div key={`${r.id}-${r.run ?? 1}`} className={cx('grid grid-cols-[48px_minmax(0,1fr)_90px_70px_70px_minmax(0,1.4fr)] gap-3 px-3 py-3', r.success ? 'border-b border-line' : 'rounded-inner bg-chilli/10')}>
+                    <span className="text-mute">{r.id}{(r.run ?? 1) > 1 ? `.${r.run}` : ''}</span><span>{r.text}</span><span className={cx('font-bold', r.success ? 'text-leaf-ink' : 'text-chilli-ink')}>{r.success ? 'Passed' : 'Failed'}</span>
                     <span>{r.tool_calls}</span><span>{(r.latency_ms / 1000).toFixed(1)}s</span><span className="text-mute [overflow-wrap:anywhere]">{r.success ? r.outcome : [...r.reasons, ...r.violations].join('; ')}</span>
                   </div>
                 ))}

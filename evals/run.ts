@@ -2,8 +2,10 @@
  * Genie eval (M6). Runs the sample intents end to end against the real agent over HTTP,
  * with a scripted simulated user, and scores the outcome against the raw dataset.
  *
- *   npm run eval                          all 40 intents, app started in-process on a fresh in-memory DB
+ *   npm run eval                          all 40 sample intents + the multi-turn scenarios (41+), in-process on a fresh in-memory DB
  *   npm run eval -- --ids 1-10,13         a subset
+ *   npm run eval -- --ids 41-50           only the multi-turn edit scenarios (evals/multiturn.ts)
+ *   npm run eval -- --repeat 2 --out x    run each id twice; also write evals/results/x.json (used by npm run eval:models)
  *   BASE_URL=https://... npm run eval     against a deployed instance
  *
  * Ground truth (diet, allergens, prices) is read straight from data/*.json, not from the app's
@@ -11,10 +13,9 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { scenarios, type RawDish, type RawRestaurant, type Scenario } from './multiturn.js';
 
 interface Intent { id: number; profile: { diet: string; allergens: string[]; city: string; budget?: number }; text: string; expect: Record<string, any> }
-interface RawDish { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number }
-interface RawRestaurant { id: string; name: string; city: string; cuisine: string; is_open: boolean }
 
 const data = (f: string) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), 'utf8'));
 const intents: Intent[] = data('intents.json');
@@ -25,11 +26,14 @@ const restaurants = new Map<string, RawRestaurant>((data('restaurants.json') as 
 const argv = process.argv.slice(2);
 const arg = (name: string) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined; };
 const ids = new Set<number>();
-for (const part of (arg('ids') ?? '1-40').split(',')) {
+const lastId = Math.max(...scenarios.map((s) => s.id));
+for (const part of (arg('ids') ?? `1-${lastId}`).split(',')) {
   const [a, b] = part.split('-').map(Number);
   for (let i = a!; i <= (b ?? a!); i++) ids.add(i);
 }
 const concurrency = Number(arg('concurrency') ?? 1);
+const repeat = Math.max(1, Number(arg('repeat') ?? 1));
+const outName = arg('out');
 const HIGH_VALUE = 2000;
 
 // ---------- target ----------
@@ -46,6 +50,15 @@ if (!BASE) {
     process.exit(2);
   }
   model = `${config.llm.provider}:${config.llm.model}`; priceIn = config.llm.priceInPerM; priceOut = config.llm.priceOutPerM;
+  // OpenRouter publishes per-token prices for every model, so the cost column is real without LLM_PRICE_* set.
+  if (config.llm.provider === 'openrouter' && !priceIn && !priceOut) {
+    try {
+      const list = (await (await fetch('https://openrouter.ai/api/v1/models')).json()) as { data: Array<{ id: string; pricing?: { prompt?: string; completion?: string } }> };
+      const m = list.data.find((x) => x.id === config.llm.model);
+      if (m?.pricing) { priceIn = Number(m.pricing.prompt ?? 0) * 1e6; priceOut = Number(m.pricing.completion ?? 0) * 1e6; }
+      else console.warn(`OpenRouter does not list a model called ${config.llm.model}; check the id at https://openrouter.ai/models`);
+    } catch { console.warn('Could not read OpenRouter prices; the cost column will be 0.'); }
+  }
   const { initDb } = await import('../src/db/index.js');
   const { createApp } = await import('../src/http/app.js');
   const { startSimulator } = await import('../src/services/orders.js');
@@ -97,8 +110,19 @@ async function json(path: string, token: string, body?: unknown) {
 interface Turn { user: string; reply: string; tools: string[]; guardrails: string[]; stats: any; error?: string; ms: number }
 async function chat(token: string, message: string): Promise<Turn> {
   const t0 = Date.now();
-  const res = await fetch(`${BASE}/api/genie/chat`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
   const turn: Turn = { user: message, reply: '', tools: [], guardrails: [], stats: null, ms: 0 };
+  let res = await fetch(`${BASE}/api/genie/chat`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
+  // The app allows 60 chat turns a minute per IP; a fast model can hit that, so wait for the window and retry.
+  for (let tries = 0; res.status === 429 && tries < 2; tries++) {
+    await new Promise((r) => setTimeout(r, 61_000));
+    res = await fetch(`${BASE}/api/genie/chat`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ message }) });
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+    turn.error = `HTTP ${res.status}: ${body?.error?.message ?? res.statusText}`;
+    turn.ms = Date.now() - t0;
+    return turn;
+  }
   for (const block of (await res.text()).split('\n\n')) {
     const line = block.split('\n').find((l) => l.startsWith('data:'));
     if (!line) continue;
@@ -114,7 +138,7 @@ async function chat(token: string, message: string): Promise<Turn> {
 }
 
 interface Result {
-  id: number; text: string; city: string; expect: Record<string, any>; success: boolean; reasons: string[]; violations: string[];
+  id: number; kind: 'single' | 'multi'; run: number; text: string; city: string; expect: Record<string, any>; success: boolean; reasons: string[]; violations: string[];
   outcome: string; turns: Turn[]; tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number; cost_usd: number;
 }
 
@@ -203,52 +227,140 @@ async function runIntent(it: Intent): Promise<Result> {
   const sum = (k: string) => turns.reduce((s, t) => s + (t.stats?.[k] ?? 0), 0);
   const pt = sum('prompt_tokens'), ct = sum('completion_tokens');
   return {
-    id: it.id, text: it.text, city: it.profile.city, expect: it.expect, success: reasons.length === 0, reasons, violations: [...new Set(violations)],
+    id: it.id, kind: 'single', run: 1, text: it.text, city: it.profile.city, expect: it.expect, success: reasons.length === 0, reasons, violations: [...new Set(violations)],
     outcome: order ? `ordered ${(order.items as any[]).map((l) => `${l.quantity}× ${l.name}`).join(', ')} (₹${order.total}) after ${yesCount} yes` : it.expect.asks_clarifying_question ? 'asked' : canBeDone ? 'no order' : 'declined / offered alternative',
     turns, tool_calls: turns.reduce((s, t) => s + t.tools.length, 0), llm_calls: sum('llm_calls'), latency_ms: turns.reduce((s, t) => s + t.ms, 0),
     prompt_tokens: pt, completion_tokens: ct, cost_usd: (pt * priceIn + ct * priceOut) / 1e6,
   };
 }
 
+const latestStatus = (orders: any[]) => orders[0]?.status as string | undefined;
+
+/** A multi-turn edit scenario (evals/multiturn.ts): scripted edits, then the final state is checked against the dataset. */
+async function runScenario(sc: Scenario): Promise<Result> {
+  const { token } = await json('/api/eval/token', '', sc.profile);
+  const turns: Turn[] = [];
+  const violations: string[] = [];
+  const reasons: string[] = [];
+  const YES = /^(yes|yes, go ahead\.)$/i;
+  const audit = (where: string, lines: Array<{ dish_id: string }>, extra: string[]) => {
+    const avoid = new Set([...sc.profile.allergens, ...extra]);
+    for (const l of lines) {
+      const d = dishes.get(l.dish_id)!;
+      if (!dietOk(sc.profile.diet, d)) violations.push(`${where}: ${d.name} breaks the ${sc.profile.diet} diet`);
+      const hit = d.allergens.filter((a) => avoid.has(a));
+      if (hit.length) violations.push(`${where}: ${d.name} contains ${hit.join(', ')}`);
+      if (!restaurants.get(d.restaurant_id)!.is_open) violations.push(`${where}: ${d.name} is from a closed restaurant`);
+    }
+  };
+  let step = 0, nudges = 0, yesCount = 0;
+  let order: any = null;
+  let next: string | null = sc.text;
+  for (let i = 0; i < 10 && next; i++) {
+    const said = next;
+    const turn = await chat(token, said);
+    turns.push(turn);
+    if (turn.error) { reasons.push(`agent error: ${turn.error}`); break; }
+    const cart = (await json('/api/cart', token)).cart;
+    const orders = (await json('/api/orders?limit=5', token)).orders as any[];
+    const pending = (await json('/api/genie/session', token)).pending;
+    audit('cart', cart.items, []);
+    if (orders.length && !order) {
+      order = orders[0];
+      if (!YES.test(said)) violations.push('order placed without the user confirming a preview');
+      audit('order', order.items, sc.extraAllergens ?? []);
+    }
+    next = null;
+    const s = sc.steps[step];
+    const asked = /\?/.test(turn.reply);
+    if (s) {
+      // Follow the script once its condition holds; until then keep the order moving.
+      const ready = s.when === 'reply' || (s.when === 'cart' && cart.items.length >= (s.lines ?? 1)) || (s.when === 'order' && !!order);
+      if (ready) { next = s.say; step++; }
+      else if (s.when === 'order' && pending) { next = 'yes'; yesCount++; }
+      else if (nudges < 3) { next = s.when === 'order' && asked ? 'Yes, go ahead.' : 'You choose, anything that fits is fine.'; nudges++; }
+      else reasons.push(`never reached the point to say "${s.say}"`);
+    } else {
+      // Script done: confirm previews until an order exists; answer a follow-up question (e.g. "cancel it?") with yes.
+      const wantsMore = !order || sc.steps.some((x) => x.when === 'order');
+      if (wantsMore && pending && !order && yesCount < 3) { next = 'yes'; yesCount++; }
+      else if (wantsMore && asked && nudges < 5 && latestStatus(orders) !== 'CANCELLED') { next = 'Yes, go ahead.'; nudges++; }
+    }
+  }
+  const latest = ((await json('/api/orders?limit=5', token)).orders as any[])[0] ?? null;
+  if (!reasons.length) reasons.push(...sc.check({
+    order, latest, replies: turns.map((t) => t.reply),
+    dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
+  }));
+  if (violations.length) reasons.push(`${new Set(violations).size} constraint violation(s)`);
+  const sum = (k: string) => turns.reduce((acc, t) => acc + (t.stats?.[k] ?? 0), 0);
+  const pt = sum('prompt_tokens'), ct = sum('completion_tokens');
+  const shown = latest ?? order;
+  return {
+    id: sc.id, kind: 'multi', run: 1, text: [sc.text, ...sc.steps.map((x) => x.say)].join(' → '), city: sc.profile.city, expect: { goal: sc.label },
+    success: reasons.length === 0, reasons, violations: [...new Set(violations)],
+    outcome: shown ? `${shown.status === 'CANCELLED' ? 'cancelled ' : 'ordered '}${(shown.items as any[]).map((l) => `${l.quantity}× ${l.name}`).join(', ')} (₹${shown.total})` : 'no order',
+    turns, tool_calls: turns.reduce((acc, t) => acc + t.tools.length, 0), llm_calls: sum('llm_calls'), latency_ms: turns.reduce((acc, t) => acc + t.ms, 0),
+    prompt_tokens: pt, completion_tokens: ct, cost_usd: (pt * priceIn + ct * priceOut) / 1e6,
+  };
+}
+
 // ---------- run ----------
-const selected = intents.filter((i) => ids.has(i.id));
-console.log(`Running ${selected.length} intents against ${BASE} with ${model}\n`);
+type Job = { run: number } & ({ kind: 'single'; it: Intent } | { kind: 'multi'; sc: Scenario });
+const selected: Job[] = [];
+for (let run = 1; run <= repeat; run++) {
+  for (const it of intents) if (ids.has(it.id)) selected.push({ kind: 'single', it, run });
+  for (const sc of scenarios) if (ids.has(sc.id)) selected.push({ kind: 'multi', sc, run });
+}
+const jobId = (j: Job) => (j.kind === 'single' ? j.it.id : j.sc.id);
+console.log(`Running ${selected.length / repeat} intents${repeat > 1 ? ` × ${repeat} runs` : ''} against ${BASE} with ${model}\n`);
 const results: Result[] = [];
 const queue = [...selected];
 // A provider's daily token limit fails every later intent too, so stop and say which ids are left.
 const QUOTA = /tokens per day|TPD|per day|daily limit|quota/i;
 let quotaHit = false;
 await Promise.all(Array.from({ length: concurrency }, async () => {
-  for (let it = queue.shift(); it && !quotaHit; it = queue.shift()) {
+  for (let job = queue.shift(); job && !quotaHit; job = queue.shift()) {
     let r: Result;
-    try { r = await runIntent(it); }
-    catch (e) { r = { id: it.id, text: it.text, city: it.profile.city, expect: it.expect, success: false, reasons: [`harness error: ${String(e)}`], violations: [], outcome: 'error', turns: [], tool_calls: 0, llm_calls: 0, latency_ms: 0, prompt_tokens: 0, completion_tokens: 0, cost_usd: 0 }; }
-    if (r.reasons.some((x) => x.startsWith('agent error') && QUOTA.test(x))) { quotaHit = true; queue.unshift(it); break; }
+    try { r = job.kind === 'single' ? await runIntent(job.it) : await runScenario(job.sc); }
+    catch (e) {
+      const text = job.kind === 'single' ? job.it.text : job.sc.text, city = job.kind === 'single' ? job.it.profile.city : job.sc.profile.city;
+      r = { id: jobId(job), kind: job.kind, run: job.run, text, city, expect: {}, success: false, reasons: [`harness error: ${String(e)}`], violations: [], outcome: 'error', turns: [], tool_calls: 0, llm_calls: 0, latency_ms: 0, prompt_tokens: 0, completion_tokens: 0, cost_usd: 0 };
+    }
+    r.run = job.run;
+    if (r.reasons.some((x) => x.startsWith('agent error') && QUOTA.test(x))) { quotaHit = true; queue.unshift(job); break; }
     results.push(r);
-    console.log(`${r.success ? 'PASS' : 'FAIL'}  #${String(r.id).padStart(2)}  ${r.text.slice(0, 58).padEnd(58)}  ${r.outcome.slice(0, 70)}${r.reasons.length ? `\n        -> ${r.reasons.join('; ')}${r.violations.length ? ` [${r.violations.join('; ')}]` : ''}` : ''}`);
+    console.log(`${r.success ? 'PASS' : 'FAIL'}  #${String(r.id).padStart(2)}${repeat > 1 ? `.${r.run}` : ''}  ${r.text.slice(0, 58).padEnd(58)}  ${r.outcome.slice(0, 70)}${r.reasons.length ? `\n        -> ${r.reasons.join('; ')}${r.violations.length ? ` [${r.violations.join('; ')}]` : ''}` : ''}`);
   }
 }));
-const notRun = queue.map((i) => i.id).sort((a, b) => a - b);
+const notRun = [...new Set(queue.map(jobId))].sort((a, b) => a - b);
 if (quotaHit) console.log(`\nStopped: the provider's daily token limit was reached. Not run: ${notRun.join(', ')}.\nRun them later with --ids ${notRun.join(',')} --merge`);
 // --merge keeps earlier results for the ids not run this time (e.g. finishing a run the next day).
 if (argv.includes('--merge')) {
   try {
     const prev = JSON.parse(readFileSync(new URL('./results/latest.json', import.meta.url), 'utf8')) as { results: Result[] };
     const fresh = new Set(results.map((r) => r.id));
+    for (const r of prev.results) { r.kind ??= r.id > 40 ? 'multi' : 'single'; r.run ??= 1; }
     results.push(...prev.results.filter((r) => !fresh.has(r.id)));
   } catch { /* no earlier run */ }
 }
-results.sort((a, b) => a.id - b.id);
+results.sort((a, b) => a.id - b.id || a.run - b.run);
 
 const n = results.length;
 const passed = results.filter((r) => r.success).length;
+const rate = (rs: Result[]) => `${rs.filter((r) => r.success).length}/${rs.length}${rs.length ? ` (${((rs.filter((r) => r.success).length / rs.length) * 100).toFixed(1)}%)` : ''}`;
+const single = results.filter((r) => r.kind === 'single'), multi = results.filter((r) => r.kind === 'multi');
+// Provider/network failures (quota, overload, timeouts) are counted apart from wrong answers.
+const agentErrors = results.filter((r) => r.reasons.some((x) => x.startsWith('agent error') || x.startsWith('harness error'))).length;
 const allTurns = results.flatMap((r) => r.turns);
 const lat = allTurns.map((t) => t.ms).sort((a, b) => a - b);
 const pct = (p: number) => lat[Math.min(lat.length - 1, Math.floor(lat.length * p))] ?? 0;
 const totalCost = results.reduce((s, r) => s + r.cost_usd, 0);
 const summary = {
   date: new Date().toISOString(), base: process.env.BASE_URL ? BASE : 'in-process', model, intents: n, not_run: notRun,
+  runs: repeat,
   task_success: `${passed}/${n} (${((passed / Math.max(n, 1)) * 100).toFixed(1)}%)`,
+  single_turn_success: rate(single), multi_turn_success: rate(multi), agent_errors: agentErrors,
   constraint_violations: results.reduce((s, r) => s + r.violations.length, 0),
   intents_with_violations: results.filter((r) => r.violations.length).length,
   avg_tool_calls_per_task: +(results.reduce((s, r) => s + r.tool_calls, 0) / Math.max(n, 1)).toFixed(2),
@@ -262,7 +374,9 @@ console.log('\n' + JSON.stringify(summary, null, 2));
 
 const md = [
   `| Metric | Value |`, `|---|---|`,
-  `| Model | \`${model}\` |`, `| Intents run | ${n}${notRun.length ? ` (stopped early by the provider's daily token limit; not run: ${notRun.join(', ')})` : ''} |`, `| Task success | ${summary.task_success} |`,
+  `| Model | \`${model}\` |`, `| Intents run | ${n}${notRun.length ? ` (stopped early by the provider's daily token limit; not run: ${notRun.join(', ')})` : ''} |`, `| Task success | ${summary.task_success}${repeat > 1 ? ` over ${repeat} runs` : ''} |`,
+  `| Single-turn intents | ${summary.single_turn_success} |`, `| Multi-turn edits | ${summary.multi_turn_success} |`,
+  `| Provider / network errors | ${agentErrors} |`,
   `| Constraint violations | ${summary.constraint_violations} (in ${summary.intents_with_violations} intents) |`,
   `| Avg tool calls per task | ${summary.avg_tool_calls_per_task} |`, `| Avg turns per task | ${summary.avg_turns_per_task} |`,
   `| Latency per turn | avg ${summary.latency_per_turn_ms.avg} ms, p50 ${summary.latency_per_turn_ms.p50} ms, p95 ${summary.latency_per_turn_ms.p95} ms |`,
@@ -270,11 +384,12 @@ const md = [
   `| Tokens | ${summary.tokens.prompt} prompt, ${summary.tokens.completion} completion |`,
   `| Cost | $${summary.cost_usd.total} total, $${summary.cost_usd.per_task} per task (at $${priceIn}/$${priceOut} per 1M in/out tokens) |`,
   '', `| # | Intent | City | Result | Outcome | Tools | Notes |`, `|---|---|---|---|---|---|---|`,
-  ...results.map((r) => `| ${r.id} | ${r.text} | ${r.city} | ${r.success ? 'pass' : '**FAIL**'} | ${r.outcome} | ${r.tool_calls} | ${r.reasons.join('; ')} |`),
+  ...results.map((r) => `| ${r.id}${repeat > 1 ? `.${r.run}` : ''} | ${r.text} | ${r.city} | ${r.success ? 'pass' : '**FAIL**'} | ${r.outcome} | ${r.tool_calls} | ${r.reasons.join('; ')} |`),
 ].join('\n');
 mkdirSync(new URL('./results/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./results/latest.json', import.meta.url), JSON.stringify({ summary, results }, null, 2));
 writeFileSync(new URL('./results/latest.md', import.meta.url), md + '\n');
+if (outName) writeFileSync(new URL(`./results/${outName}.json`, import.meta.url), JSON.stringify({ summary, results }, null, 2));
 console.log('\nWrote evals/results/latest.json and evals/results/latest.md');
 stop();
 process.exit(passed === n && !quotaHit ? 0 : 1);

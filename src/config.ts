@@ -16,7 +16,8 @@ function resolveLlm() {
     { name: 'openrouter', key: env.OPENROUTER_API_KEY, baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-oss-120b', in: 0, out: 0 },
     { name: 'openai', key: env.OPENAI_API_KEY, baseUrl: 'https://api.openai.com/v1', model: 'gpt-4.1-mini', in: 0, out: 0 },
   ];
-  const p = presets.find((x) => x.key);
+  // LLM_PROVIDER picks one preset when several keys are set (e.g. LLM_PROVIDER=openrouter with a Gemini key also in .env).
+  const p = env.LLM_PROVIDER ? presets.find((x) => x.name === env.LLM_PROVIDER && x.key) : presets.find((x) => x.key);
   return {
     provider: p?.name ?? 'none',
     apiKey: p?.key ?? '',

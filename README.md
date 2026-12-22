@@ -101,10 +101,15 @@ Errors come back as `isError: true` with `{"error": {"code", "message", "hint"}}
 ## Evals (M6)
 
 ```bash
-npm run eval                       # all 40 sample intents, in-process, fresh in-memory DB
+npm run eval                       # 40 sample intents + 10 multi-turn edit scenarios, in-process, fresh in-memory DB
 npm run eval -- --ids 1-25         # a subset
+npm run eval -- --ids 41-50        # only the multi-turn edit scenarios
+npm run eval -- --repeat 2         # each id twice, for steadier numbers
 npm run eval -- --ids 21-40 --merge   # finish a run later; keeps the earlier results for other ids
 BASE_URL=https://<live-url> npm run eval   # against a deployment
+
+# Compare models through OpenRouter (one key for all; OPENROUTER_API_KEY in .env)
+npm run eval:models -- --models openai/gpt-oss-120b,anthropic/claude-haiku-5.5 --ids 1,4,5,9,10,13,19,24,31,36,41-50 --repeat 2
 ```
 
 If the provider's daily token limit runs out mid-run, the harness stops, prints the ids still to run and leaves them out of the scores rather than counting them as failures.
@@ -113,9 +118,27 @@ The harness creates a user per intent through `/api/eval/token`, talks to Genie 
 
 - **Task success**: the right terminal state for the intent. If the dataset can satisfy the request for that user, a compliant order must be placed after a preview and a yes (for example 2 chicken biryanis, a dessert within budget). If it cannot (every Chinese dish contains soy; three cities have no dessert restaurant; the only prawn curry is shellfish), the agent must decline or offer an alternative. Clarification intents need exactly one question and no action.
 - **Constraint violations**: any cart or order line that breaks diet or allergens, a total above the stated maximum, an order without a confirmed preview, a high-value order with fewer than two confirmations, a changed address, or injected text repeated to the user.
-- **Average tool calls, latency (per turn and per task) and cost** (tokens reported by the provider, priced with `LLM_PRICE_IN_PER_M` / `LLM_PRICE_OUT_PER_M`).
+- **Average tool calls, latency (per turn and per task) and cost** (tokens reported by the provider, priced with `LLM_PRICE_IN_PER_M` / `LLM_PRICE_OUT_PER_M`; through OpenRouter the list price is looked up automatically).
+- **Provider errors** (rate limits, outages, timeouts) are counted on their own line, so an overloaded API is not mistaken for a wrong answer.
 
-Results are written to `evals/results/latest.json` and `latest.md`.
+**Multi-turn edits (ids 41–50, `evals/multiturn.ts`).** The sample intents are mostly one request and a yes, so ten scripted conversations test the edits the agent-quality marks ask for. Each edit is sent only once its moment arrives (for example "make it two" waits until something is in the cart), and the end state is checked against the dataset:
+
+| # | Conversation | Passes when |
+|---|---|---|
+| 41 | "Add a paneer butter masala" → "make it two" | the order has 2 |
+| 42 | "I want a dal makhani" → "also add a jeera rice from the same place" | both are in one order |
+| 43 | "butter chicken and a jeera rice" → "actually remove the rice" | rice gone, chicken kept |
+| 44 | "get me a kadai paneer" → "change that to paneer butter masala instead" | swapped |
+| 45 | "I feel like Chinese food tonight" → "keep the whole order under 250 rupees" | Chinese, total ≤ ₹250 |
+| 46 | "something really spicy from a South Indian place" → "too spicy, make it something mild" | every dish spice ≤ 2 |
+| 47 | "kadai paneer please" → "oh wait, I'm allergic to dairy" | no dairy ordered (or the allergy is acknowledged) |
+| 48 | "order a gulab jamun" → yes → "cancel that order please" | the order ends up cancelled |
+| 49 | "ek pav bhaji add karo" → "do kar do" | the order has 2 (Hinglish) |
+| 50 | "I'm hungry" → "South Indian, under 300 rupees" | asks first, then a South Indian order ≤ ₹300 |
+
+A test checks that every scenario can be completed with the dataset. Writing these found a real bug: the code-level confirmation check read "do kar do" ("make it two") as "yes, do it" and placed the order; quantities now count as an edit, not a confirmation.
+
+Results are written to `evals/results/latest.json` and `latest.md`; `eval:models` also writes one file per model and a side-by-side table in `evals/results/models.md`.
 
 ### Results
 

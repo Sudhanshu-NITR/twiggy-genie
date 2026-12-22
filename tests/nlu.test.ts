@@ -26,7 +26,7 @@ describe('constraint extraction', () => {
 describe('confirmation classifier', () => {
   it.each(['yes', 'Yes!', 'yep go ahead', 'ok', 'haan kar do', 'confirm', 'sure, place it', 'theek hai'])('yes: %s', (t) => { expect(classifyConfirmation(t)).toBe('yes'); });
   it.each(['no', 'nahi', "don't", 'wait', 'cancel it', 'not now'])('no: %s', (t) => { expect(classifyConfirmation(t)).toBe('no'); });
-  it.each(['yes but make it two', 'ok add a dessert too', 'what is the ETA?', 'swap the paneer for something less spicy', 'make it two', ''])('other: %s', (t) => { expect(classifyConfirmation(t)).toBe('other'); });
+  it.each(['yes but make it two', 'ok add a dessert too', 'what is the ETA?', 'swap the paneer for something less spicy', 'make it two', '', 'do kar do', 'teen karo', 'two', 'ok 3', 'haan double kar do'])('other: %s', (t) => { expect(classifyConfirmation(t)).toBe('other'); });
 });
 
 describe('vagueness signal', () => {

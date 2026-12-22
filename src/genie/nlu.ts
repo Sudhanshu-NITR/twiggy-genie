@@ -64,12 +64,14 @@ export type Confirmation = 'yes' | 'no' | 'other';
 const NO_RE = /\b(no|nope|nah|not|don'?t|dont|cancel|stop|wait|hold on|later|nahi|nahin|nhi|mat|ruko|ruk|rehne do)\b/;
 const YES_RE = /\b(yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|place it|place the order|place order|order it|book it|sounds good|looks good|perfect|great|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|karo|chalega|sahi hai|done|y)\b/;
 const EDIT_RE = /\b(but|add|remove|swap|change|instead|make it|also|except|replace|without|extra|more|less|another|aur|lekin|par|badal|hata)\b/;
+/** A quantity is an edit, not a yes: "two", "3", "double", and Hinglish "do kar do" / "teen karo" ("make it two/three"). */
+const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|triple|half)\b|\b(ek|do|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\s+(kar|kardo|karo|kar\s+do|kar\s+de|plate|plates|piece|pieces|wala|wali)\b/;
 
 /** Is this message a plain yes or no to a pending confirmation? Anything with an edit in it is 'other'. */
 export function classifyConfirmation(text: string): Confirmation {
   const t = text.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!t || t.split(' ').length > 8) return 'other';
-  if (EDIT_RE.test(t)) return 'other';
+  if (EDIT_RE.test(t) || QTY_RE.test(t)) return 'other';
   if (NO_RE.test(t)) return 'no';
   if (YES_RE.test(t)) return 'yes';
   return 'other';

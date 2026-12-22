@@ -15,6 +15,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.all.json && tsc -p web/tsconfig.json",
     "eval": "tsx evals/run.ts",
+    "eval:models": "tsx evals/compare.ts",
     "smoke:mcp": "tsx scripts/mcp-smoke.ts"
   },
   "dependencies": {

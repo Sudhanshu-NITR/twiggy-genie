@@ -141,7 +141,7 @@ Layer 2 is a heuristic and can be beaten by a creative sentence. Layer 1 is why 
 
 ## Evals
 
-`evals/run.ts` drives Genie over HTTP for the 40 sample intents with a scripted user, and scores against the raw JSON dataset so a guardrail bug cannot hide itself. It reports task success, constraint violations, tool calls, latency and cost. Details and results are in the README.
+`evals/run.ts` drives Genie over HTTP for the 40 sample intents and 10 multi-turn edit scenarios (`evals/multiturn.ts`) with a scripted user, and scores against the raw JSON dataset so a guardrail bug cannot hide itself. It reports task success (single-turn and multi-turn apart), constraint violations, provider errors, tool calls, latency and cost. `evals/compare.ts` (`npm run eval:models`) runs the same set for several models through OpenRouter and writes a side-by-side table, which is how Genie's model is chosen. Details and results are in the README.
 
 ### One eval failure and what changed
 
