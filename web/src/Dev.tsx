@@ -80,7 +80,7 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
             <Tile span="col-span-2 lg:col-span-12">
               <p className="text-[15px] font-bold">No eval run on this server yet</p>
               <p className="text-[13px] text-mute mt-1">Evals need a model key and cost tokens, so they run from the terminal, not from this page. Results land in <span className="dev">evals/results/latest.json</span> and show up here.</p>
-              <pre className="mt-3 rounded-inner bg-ink text-cream dark:bg-tile-2 dark:text-ink dark:border dark:border-line dev text-[12px] leading-5 p-3 overflow-x-auto">npm run eval                 # all 40 intents{'\n'}npm run eval -- --ids 1-10   # a subset</pre>
+              <pre className="mt-3 rounded-inner bg-ink text-cream dark:bg-tile-2 dark:text-ink dark:border dark:border-line dev text-[12px] leading-5 p-3 overflow-x-auto">npm run eval                 # all 50 (40 intents + 10 multi-turn){'\n'}npm run eval -- --ids 1-10   # a subset</pre>
             </Tile>
           )}
 
