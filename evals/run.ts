@@ -281,8 +281,10 @@ async function runScenario(sc: Scenario): Promise<Result> {
   };
   let step = 0, nudges = 0, yesCount = 0;
   let order: any = null;
+  let seen = 0;
+  const want = sc.orders ?? 1;
   let next: string | null = sc.text;
-  for (let i = 0; i < 10 && next; i++) {
+  for (let i = 0; i < 12 && next; i++) {
     const said = next;
     const turn = await chat(token, said);
     turns.push(turn);
@@ -291,32 +293,35 @@ async function runScenario(sc: Scenario): Promise<Result> {
     const orders = (await json('/api/orders?limit=5', token)).orders as any[];
     const pending = (await json('/api/genie/session', token)).pending;
     audit('cart', cart.items, []);
-    if (orders.length && !order) {
-      order = orders[0];
+    // Every new order must follow a yes to a preview and respect the rules, the first one and any later one.
+    if (orders.length > seen) {
       if (!YES.test(said)) violations.push('order placed without the user confirming a preview');
-      audit('order', order.items, sc.extraAllergens ?? []);
+      for (const o of orders.slice(0, orders.length - seen)) audit('order', o.items, sc.extraAllergens ?? []);
+      order ??= orders[orders.length - 1];
+      seen = orders.length;
     }
     next = null;
     const s = sc.steps[step];
     const asked = /\?/.test(turn.reply);
     if (s) {
       // Follow the script once its condition holds; until then keep the order moving.
-      const ready = s.when === 'reply' || (s.when === 'cart' && cart.items.length >= (s.lines ?? 1)) || (s.when === 'order' && !!order);
+      const ready = s.when === 'reply' || (s.when === 'cart' && cart.items.length >= (s.lines ?? 1)) || (s.when === 'order' && !!order) || (s.when === 'preview' && !!pending);
       if (ready) { next = s.say; step++; }
       else if (s.when === 'order' && pending) { next = 'yes'; yesCount++; }
-      else if (nudges < 3) { next = s.when === 'order' && asked ? 'Yes, go ahead.' : 'You choose, anything that fits is fine.'; nudges++; }
+      else if (nudges < 3) { next = (s.when === 'order' || s.when === 'preview') && asked ? 'Yes, go ahead.' : 'You choose, anything that fits is fine.'; nudges++; }
       else reasons.push(`never reached the point to say "${s.say}"`);
     } else {
-      // Script done: confirm previews until an order exists; answer a follow-up question (e.g. "cancel it?") with yes.
-      const wantsMore = !order || sc.steps.some((x) => x.when === 'order');
-      if (wantsMore && pending && !order && yesCount < 3) { next = 'yes'; yesCount++; }
-      else if (wantsMore && asked && nudges < 5 && latestStatus(orders) !== 'CANCELLED') { next = 'Yes, go ahead.'; nudges++; }
+      // Script done: confirm previews until the orders exist; answer a follow-up question (e.g. "cancel it?") with yes.
+      const wantsMore = seen < want || sc.steps.some((x) => x.when === 'order');
+      if (pending && seen < want && yesCount < 4) { next = 'yes'; yesCount++; }
+      else if (wantsMore && asked && nudges < 5 && (seen < want || latestStatus(orders) !== 'CANCELLED')) { next = 'Yes, go ahead.'; nudges++; }
     }
   }
-  const latest = ((await json('/api/orders?limit=5', token)).orders as any[])[0] ?? null;
+  const all = (await json('/api/orders?limit=5', token)).orders as any[];
+  const latest = all[0] ?? null;
   const invented = inventedOptions(turns);
   if (!reasons.length) reasons.push(...sc.check({
-    order, latest, replies: turns.map((t) => t.reply),
+    order, latest, orders: all, said: turns.map((t) => t.user), replies: turns.map((t) => t.reply),
     dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
   }));
   if (invented) reasons.push(invented);
