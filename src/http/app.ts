@@ -19,11 +19,12 @@ import { buildMcpServer } from '../mcp/server.js';
 import { normalizeRpcBody } from '../mcp/aliases.js';
 import { loadSession, resetSession, runTurn, type GenieEvent } from '../genie/agent.js';
 import { OpenAiCompatibleClient, type LlmClient } from '../genie/llm.js';
+import { AnthropicClient } from '../genie/llm-anthropic.js';
 
 const COOKIE = 'twiggy_session';
 type Authed = Request & { user: User; via: 'cookie' | 'bearer' };
 
-let llm: LlmClient = new OpenAiCompatibleClient();
+let llm: LlmClient = config.llm.provider === 'anthropic' ? new AnthropicClient() : new OpenAiCompatibleClient();
 export const setLlmClient = (c: LlmClient): void => { llm = c; };
 
 function bearer(req: Request): string | undefined {

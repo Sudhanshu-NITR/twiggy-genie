@@ -6,10 +6,12 @@ const env = process.env;
 const num = (v: string | undefined, d: number) => (v !== undefined && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : d);
 const bool = (v: string | undefined, d: boolean) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
 
-/** Resolve the LLM provider from whichever key is present. All providers are reached over the OpenAI-compatible chat API. */
+/** Resolve the LLM provider from whichever key is present. Claude goes through the Anthropic SDK; the rest share the OpenAI-compatible chat API. */
 function resolveLlm() {
   // Default model ids and list prices (USD per 1M tokens) were checked against provider docs in Dec 2026; override with LLM_MODEL / LLM_PRICE_*.
-  const presets: Array<{ key: string | undefined; baseUrl: string; model: string; name: string; in: number; out: number }> = [
+  const presets: Array<{ key: string | undefined; baseUrl: string; model: string; name: string; in: number; out: number; prices?: Record<string, [number, number]> }> = [
+    { name: 'anthropic', key: env.ANTHROPIC_API_KEY, baseUrl: '', model: 'claude-opus-5-5', in: 4, out: 20,
+      prices: { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-fable-5-2': [8, 40] } },
     { name: 'custom', key: env.LLM_API_KEY, baseUrl: env.LLM_BASE_URL ?? 'https://api.groq.com/openai/v1', model: env.LLM_MODEL ?? 'openai/gpt-oss-120b', in: 0, out: 0 },
     { name: 'gemini', key: env.GEMINI_API_KEY, baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.6-flash', in: 0, out: 0 },
     { name: 'groq', key: env.GROQ_API_KEY, baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', in: 0.33, out: 0.71 },
@@ -18,14 +20,19 @@ function resolveLlm() {
   ];
   // LLM_PROVIDER picks one preset when several keys are set (e.g. LLM_PROVIDER=openrouter with a Gemini key also in .env).
   const p = env.LLM_PROVIDER ? presets.find((x) => x.name === env.LLM_PROVIDER && x.key) : presets.find((x) => x.key);
+  const model = env.LLM_MODEL ?? p?.model ?? '';
+  const known = p?.prices?.[model] ?? (env.LLM_MODEL ? undefined : [p?.in ?? 0, p?.out ?? 0]);
+  const effort = env.LLM_EFFORT ?? 'low';
   return {
     provider: p?.name ?? 'none',
     apiKey: p?.key ?? '',
     baseUrl: (env.LLM_BASE_URL ?? p?.baseUrl ?? '').replace(/\/+$/, ''),
-    model: env.LLM_MODEL ?? p?.model ?? '',
+    model,
+    /** Claude only: output_config.effort (low suits chat; raise it if the evals show headroom). */
+    effort: (['low', 'medium', 'high', 'xhigh', 'max'].includes(effort) ? effort : 'low') as 'low' | 'medium' | 'high' | 'xhigh' | 'max',
     // USD per 1M tokens, used only for the cost column of the eval report.
-    priceInPerM: num(env.LLM_PRICE_IN_PER_M, env.LLM_MODEL ? 0 : p?.in ?? 0),
-    priceOutPerM: num(env.LLM_PRICE_OUT_PER_M, env.LLM_MODEL ? 0 : p?.out ?? 0),
+    priceInPerM: num(env.LLM_PRICE_IN_PER_M, known?.[0] ?? 0),
+    priceOutPerM: num(env.LLM_PRICE_OUT_PER_M, known?.[1] ?? 0),
   };
 }
 

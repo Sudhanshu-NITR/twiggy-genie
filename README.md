@@ -14,12 +14,12 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind i
 
 ```bash
 npm install
-cp .env.example .env        # add ONE LLM key (Gemini, Groq, OpenRouter, OpenAI or any OpenAI-compatible endpoint)
+cp .env.example .env        # add ONE LLM key (Anthropic, Gemini, Groq, OpenRouter, OpenAI or any OpenAI-compatible endpoint)
 npm run build && npm start  # http://localhost:3000
 # or, for development: npm run dev (API on :3000) and npm run dev:web (UI on :5173)
 ```
 
-Requires Node 22.13 or newer (uses the built-in `node:sqlite`; no database to install). The database is created and seeded from `data/` on first start. Everything except Genie's chat works without an LLM key.
+Requires Node 22.13 or newer (uses the built-in `node:sqlite`; no database to install). The database is created and seeded from `data/` on first start. Everything except Genie's chat works without an LLM key. Claude (`ANTHROPIC_API_KEY`) is called through the official Anthropic SDK with prompt caching on the static system prompt; pick the model with `LLM_MODEL` (`claude-opus-5-5` by default, or `claude-haiku-5-5` / `claude-sonnet-5-5`) and `LLM_EFFORT` (default `low`). Every other provider goes through the OpenAI-compatible client.
 
 ## Getting a test token
 

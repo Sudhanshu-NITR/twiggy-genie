@@ -39,7 +39,7 @@ export type GenieEvent =
   | { type: 'error'; message: string; ref?: string; code?: string };
 
 export interface TurnStats {
-  tool_calls: number; llm_calls: number; prompt_tokens: number; completion_tokens: number; latency_ms: number;
+  tool_calls: number; llm_calls: number; prompt_tokens: number; completion_tokens: number; cached_tokens: number; latency_ms: number;
   asked_reconfirmation: boolean; order_id: string | null; preview_shown: boolean;
 }
 
@@ -147,7 +147,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
   if (busy.has(userArg.id)) throw new AppError('CONFLICT', 'Genie is still answering your previous message.');
   busy.add(userArg.id);
   const started = Date.now();
-  const stats: TurnStats = { tool_calls: 0, llm_calls: 0, prompt_tokens: 0, completion_tokens: 0, latency_ms: 0, asked_reconfirmation: false, order_id: null, preview_shown: false };
+  const stats: TurnStats = { tool_calls: 0, llm_calls: 0, prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, latency_ms: 0, asked_reconfirmation: false, order_id: null, preview_shown: false };
   const client = await connectMcp(userArg.id);
   try {
     const user = getUser(userArg.id);
@@ -287,13 +287,13 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     // --- 3. model loop ---
     if (!skipModel) {
       const fresh = getUser(user.id);
-      const system = `${SYSTEM_PROMPT}\n\n${stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary })}`;
+      const liveState = stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary });
       const defs = await toolDefs(client);
       for (let step = 0; step < MAX_STEPS; step++) {
         const lastStep = step === MAX_STEPS - 1;
         let res;
         try {
-          res = await llm.chat({ messages: [{ role: 'system', content: system }, ...forModel(messages, turnStart)], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: say });
+          res = await llm.chat({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: liveState }, ...forModel(messages, turnStart)], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: say });
         } catch (e) {
           if (stats.order_id) { say(`Your order ${stats.order_id} is placed. I'll keep you posted on its status here.`); break; }
           throw e;
@@ -301,6 +301,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         stats.llm_calls++;
         stats.prompt_tokens += res.usage.promptTokens;
         stats.completion_tokens += res.usage.completionTokens;
+        stats.cached_tokens += res.usage.cachedTokens ?? 0;
         const calls: ToolCall[] = toolChoice === 'none' || lastStep ? [] : res.toolCalls;
         messages.push({ role: 'assistant', content: res.content || null, ...(calls.length ? { tool_calls: calls } : {}) });
         if (!calls.length) break;

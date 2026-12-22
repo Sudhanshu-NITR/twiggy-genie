@@ -100,7 +100,7 @@ describe('Genie guardrails', () => {
     const t = await turn(user.id, 'something spicy under 300 in 30 minutes, no peanuts, I am vegetarian', llm);
     expect(cart.getConstraints(user.id)).toEqual({ avoid_allergens: ['peanut'], max_total: 300, max_eta_minutes: 30, diet: 'veg' });
     expect(t.events.find((e) => e.type === 'tool_call')).toMatchObject({ name: 'set_order_constraints', by: 'system' });
-    expect(llm.requests[0]!.messages[0]!.content).toContain('"max_total":300');
+    expect(llm.requests[0]!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n')).toContain('"max_total":300');
   });
 
   it('cannot add a dish with the user allergen even if the model insists', async () => {
@@ -158,7 +158,7 @@ describe('cart edits made with the app buttons', () => {
     const user = evalUser();
     const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], 'Added.', 'Sure.', 'Sure again.']);
     await turn(user.id, 'one mysore masala dosa from Chaat Hub 1', llm);
-    const systemOf = (i: number) => String(llm.requests[i]!.messages[0]!.content);
+    const systemOf = (i: number) => llm.requests[i]!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
     await turn(user.id, 'what else is there', llm);
     expect(systemOf(2)).not.toContain('changed the cart themselves');
     cart.updateCartItem(getUser(user.id)!, 'D0001', 0); // the user presses the remove button

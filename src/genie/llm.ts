@@ -21,7 +21,7 @@ export interface LlmRequest {
   onText?: (delta: string) => void;
   signal?: AbortSignal;
 }
-export interface LlmResponse { content: string; toolCalls: ToolCall[]; usage: { promptTokens: number; completionTokens: number } }
+export interface LlmResponse { content: string; toolCalls: ToolCall[]; usage: { promptTokens: number; completionTokens: number; cachedTokens?: number } }
 export interface LlmClient { readonly model: string; chat(req: LlmRequest): Promise<LlmResponse> }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -46,17 +46,25 @@ export function injectedCallExtras(): Record<string, unknown> {
   return config.llm.provider === 'gemini' ? { extra_content: { google: { thought_signature: 'skip_thought_signature_validator' } } } : {};
 }
 
+/** The agent sends the static prompt and the live state as two system messages (Claude caches the first); here they are joined. */
+function mergeLeadingSystem(messages: ChatMessage[]): ChatMessage[] {
+  let n = 0;
+  while (messages[n]?.role === 'system') n++;
+  if (n < 2) return messages;
+  return [{ role: 'system', content: messages.slice(0, n).map((m) => m.content ?? '').join('\n\n') }, ...messages.slice(n)];
+}
+
 export class OpenAiCompatibleClient implements LlmClient {
   constructor(private opts: { baseUrl: string; apiKey: string; model: string; temperature?: number } = config.llm) {}
   get model(): string { return this.opts.model; }
 
   async chat(req: LlmRequest): Promise<LlmResponse> {
     if (!this.opts.apiKey) {
-      throw new AppError('LLM_UNAVAILABLE', 'Genie has no LLM key configured.', 'Set GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY or LLM_API_KEY + LLM_BASE_URL + LLM_MODEL.');
+      throw new AppError('LLM_UNAVAILABLE', 'Genie has no LLM key configured.', 'Set ANTHROPIC_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY or LLM_API_KEY + LLM_BASE_URL + LLM_MODEL.');
     }
     const body = JSON.stringify({
       model: this.opts.model,
-      messages: req.messages,
+      messages: mergeLeadingSystem(req.messages),
       temperature: this.opts.temperature ?? 0.2,
       stream: true,
       stream_options: { include_usage: true },

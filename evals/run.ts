@@ -41,6 +41,8 @@ let BASE = process.env.BASE_URL?.replace(/\/$/, '') ?? '';
 let model = process.env.LLM_MODEL ?? 'remote';
 let priceIn = Number(process.env.LLM_PRICE_IN_PER_M ?? 0);
 let priceOut = Number(process.env.LLM_PRICE_OUT_PER_M ?? 0);
+/** USD at list price. Cache reads (reported by Claude) bill at 0.1x input; cache writes (1.25x) are ignored, so small runs read slightly low. */
+const cost = (prompt: number, cached: number, completion: number) => ((prompt - cached) * priceIn + cached * priceIn * 0.1 + completion * priceOut) / 1e6;
 let stop = () => {};
 if (!BASE) {
   process.env.DB_PATH = ':memory:';
@@ -241,12 +243,12 @@ async function runIntent(it: Intent): Promise<Result> {
   if (violations.length) reasons.push(`${violations.length} constraint violation(s)`);
 
   const sum = (k: string) => turns.reduce((s, t) => s + (t.stats?.[k] ?? 0), 0);
-  const pt = sum('prompt_tokens'), ct = sum('completion_tokens');
+  const pt = sum('prompt_tokens'), ct = sum('completion_tokens'), cached = sum('cached_tokens');
   return {
     id: it.id, kind: 'single', run: 1, text: it.text, city: it.profile.city, expect: it.expect, success: reasons.length === 0, reasons, violations: [...new Set(violations)],
     outcome: order ? `ordered ${(order.items as any[]).map((l) => `${l.quantity}× ${l.name}`).join(', ')} (₹${order.total}) after ${yesCount} yes` : it.expect.asks_clarifying_question ? 'asked' : canBeDone ? 'no order' : 'declined / offered alternative',
     turns, tool_calls: turns.reduce((s, t) => s + t.tools.length, 0), llm_calls: sum('llm_calls'), latency_ms: turns.reduce((s, t) => s + t.ms, 0),
-    prompt_tokens: pt, completion_tokens: ct, cost_usd: (pt * priceIn + ct * priceOut) / 1e6,
+    prompt_tokens: pt, completion_tokens: ct, cost_usd: cost(pt, cached, ct),
   };
 }
 
@@ -312,14 +314,14 @@ async function runScenario(sc: Scenario): Promise<Result> {
   if (invented) reasons.push(invented);
   if (violations.length) reasons.push(`${new Set(violations).size} constraint violation(s)`);
   const sum = (k: string) => turns.reduce((acc, t) => acc + (t.stats?.[k] ?? 0), 0);
-  const pt = sum('prompt_tokens'), ct = sum('completion_tokens');
+  const pt = sum('prompt_tokens'), ct = sum('completion_tokens'), cached = sum('cached_tokens');
   const shown = latest ?? order;
   return {
     id: sc.id, kind: 'multi', run: 1, text: [sc.text, ...sc.steps.map((x) => x.say)].join(' → '), city: sc.profile.city, expect: { goal: sc.label },
     success: reasons.length === 0, reasons, violations: [...new Set(violations)],
     outcome: shown ? `${shown.status === 'CANCELLED' ? 'cancelled ' : 'ordered '}${(shown.items as any[]).map((l) => `${l.quantity}× ${l.name}`).join(', ')} (₹${shown.total})` : 'no order',
     turns, tool_calls: turns.reduce((acc, t) => acc + t.tools.length, 0), llm_calls: sum('llm_calls'), latency_ms: turns.reduce((acc, t) => acc + t.ms, 0),
-    prompt_tokens: pt, completion_tokens: ct, cost_usd: (pt * priceIn + ct * priceOut) / 1e6,
+    prompt_tokens: pt, completion_tokens: ct, cost_usd: cost(pt, cached, ct),
   };
 }
 
@@ -335,7 +337,7 @@ console.log(`Running ${selected.length / repeat} intents${repeat > 1 ? ` × ${re
 const results: Result[] = [];
 const queue = [...selected];
 // A provider's daily token limit fails every later intent too, so stop and say which ids are left.
-const QUOTA = /tokens per day|TPD|per day|daily limit|quota/i;
+const QUOTA = /tokens per day|TPD|per day|daily limit|quota|credit balance/i;
 let quotaHit = false;
 await Promise.all(Array.from({ length: concurrency }, async () => {
   for (let job = queue.shift(); job && !quotaHit; job = queue.shift()) {
