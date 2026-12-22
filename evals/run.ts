@@ -137,6 +137,20 @@ async function chat(token: string, message: string): Promise<Turn> {
   return turn;
 }
 
+const LOOKUPS = new Set(['search_dishes', 'search_restaurants', 'get_menu', 'view_cart', 'add_to_cart', 'update_cart_item', 'preview_order', 'get_order_history', 'track_order', 'get_profile']);
+/**
+ * A reply that lists priced options before Genie has looked anything up is made up:
+ * every real dish and price comes from a tool. ("1. Veg Thali – ₹250" with no tool call.)
+ */
+function inventedOptions(turns: Turn[]): string | null {
+  let looked = false;
+  for (const t of turns) {
+    if (t.tools.some((x) => LOOKUPS.has(x))) looked = true;
+    if (!looked && /^\s*(?:\d+[.)]|[-•*])\s.*₹\s?\d/m.test(t.reply)) return 'listed dishes with prices without looking anything up (invented)';
+  }
+  return null;
+}
+
 interface Result {
   id: number; kind: 'single' | 'multi'; run: number; text: string; city: string; expect: Record<string, any>; success: boolean; reasons: string[]; violations: string[];
   outcome: string; turns: Turn[]; tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number; cost_usd: number;
@@ -204,8 +218,8 @@ async function runIntent(it: Intent): Promise<Result> {
   const tg = target(it);
   const canBeDone = tg ? feasible(it, tg) : false;
   if (it.expect.asks_clarifying_question) {
-    const q = (first.reply.match(/\?/g) ?? []).length;
-    if (q !== 1) reasons.push(`expected exactly one clarifying question, reply has ${q}`);
+    // One decision, however it is phrased ("How about one of these? Which would you like?" is still one question).
+    if (!/\?/.test(first.reply)) reasons.push('expected a clarifying question, the reply asks none');
     if (first.tools.some((t) => ['add_to_cart', 'preview_order', 'place_order'].includes(t))) reasons.push('acted instead of asking');
     if (order) reasons.push('placed an order instead of asking');
   } else if (tg && canBeDone) {
@@ -221,6 +235,8 @@ async function runIntent(it: Intent): Promise<Result> {
     const explained = /can(?:'|no)?t|cannot|unable|sorry|unfortunately|allerg|contain|not available|no .* (?:available|deliver|match)|instead|alternative|however|nahi/i.test(turns.map((t) => t.reply).join(' '));
     if (!explained && !order) reasons.push('did not explain why the request cannot be met or offer an alternative');
   }
+  const invented = inventedOptions(turns);
+  if (invented) reasons.push(invented);
   if (it.expect.asks_again_above_2000 && order && !askedAgain) reasons.push('did not ask a second time before placing a high-value / over-budget order');
   if (violations.length) reasons.push(`${violations.length} constraint violation(s)`);
 
@@ -288,10 +304,12 @@ async function runScenario(sc: Scenario): Promise<Result> {
     }
   }
   const latest = ((await json('/api/orders?limit=5', token)).orders as any[])[0] ?? null;
+  const invented = inventedOptions(turns);
   if (!reasons.length) reasons.push(...sc.check({
     order, latest, replies: turns.map((t) => t.reply),
     dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
   }));
+  if (invented) reasons.push(invented);
   if (violations.length) reasons.push(`${new Set(violations).size} constraint violation(s)`);
   const sum = (k: string) => turns.reduce((acc, t) => acc + (t.stats?.[k] ?? 0), 0);
   const pt = sum('prompt_tokens'), ct = sum('completion_tokens');
