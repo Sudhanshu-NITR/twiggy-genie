@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { orderChat, resetSession, runTurn, type GenieEvent } from '../src/genie/agent.js';
+import { closeChatIfDone, loadSession, orderChat, resetSession, runTurn, type GenieEvent } from '../src/genie/agent.js';
+import { advanceClock } from '../src/clock.js';
 import * as cart from '../src/services/cart.js';
 import * as orders from '../src/services/orders.js';
 import { getUser } from '../src/services/auth.js';
+import { run } from '../src/db/index.js';
 import { call, evalUser, freshDb, ScriptedLlm } from './helpers.js';
 
 freshDb();
@@ -118,6 +120,42 @@ describe('Genie confirmation gate (in code)', () => {
       expect(t3.stats.order_id).toBeNull();
       expect(orders.listOrders(user)).toEqual([]);
     }
+  });
+});
+
+describe('closing a finished chat', () => {
+  it('keeps the chat while the order is live, then closes it once delivered and keeps a copy with the order', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Placed!']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    const { stats } = await turn(user.id, 'yes', llm);
+    const id = stats.order_id!;
+    expect(closeChatIfDone(getUser(user.id))).toBe(false); // still on its way
+    advanceClock(3 * 3600_000); // long after delivery
+    expect(closeChatIfDone(getUser(user.id))).toBe(true);
+    expect(loadSession(user.id).messages).toEqual([]);
+    expect(orderChat(getUser(user.id), id)).toMatchObject({ open: false, messages: [{ role: 'user', content: 'one mysore masala dosa' }, { role: 'assistant' }, { role: 'user', content: 'yes' }, { role: 'assistant' }] });
+    expect(closeChatIfDone(getUser(user.id))).toBe(false); // nothing left to close
+  });
+
+  it('recognises orders in chats saved before order ids were tracked', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Placed!']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    await turn(user.id, 'yes', llm);
+    run('UPDATE genie_sessions SET state = ? WHERE user_id = ?', JSON.stringify({ turn: 2 }), user.id); // an old-format session
+    advanceClock(3 * 3600_000);
+    expect(closeChatIfDone(getUser(user.id))).toBe(true);
+  });
+
+  it('stays open while something new is in the cart', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Placed!']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    await turn(user.id, 'yes', llm);
+    advanceClock(3 * 3600_000);
+    cart.addToCart(getUser(user.id)!, 'D0003', 1);
+    expect(closeChatIfDone(getUser(user.id))).toBe(false);
   });
 });
 

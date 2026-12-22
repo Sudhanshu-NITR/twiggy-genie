@@ -146,6 +146,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const [lang, setLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
   const [swap, setSwap] = useState<DishCard | null>(null);
   const [cardError, setCardError] = useState('');
+  const [closedNote, setClosedNote] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const rec = useRef<SpeechRec | null>(null);
   const busyRef = useRef(false);
@@ -158,6 +159,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
     api('/api/genie/session').then((s) => {
       setItems(s.messages.map((m: { role: string; content: string }) => (m.role === 'user' ? { kind: 'user', key: key(), text: m.content } : { kind: 'assistant', key: key(), text: m.content, steps: [], streaming: false })));
       setOffline(s.llm?.provider === 'none');
+      setClosedNote(!!s.closed);
     }).catch(() => {});
   }, [user.id]);
 
@@ -237,7 +239,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
     rec.current = r; setListening(true); r.start();
   };
 
-  const reset = async () => { await api('/api/genie/reset', { method: 'POST' }).catch(() => {}); setItems([]); setPreview(null); setMenu(false); api<{ cart: Cart }>('/api/cart').then((r) => onCart(r.cart)).catch(() => {}); };
+  const reset = async () => { await api('/api/genie/reset', { method: 'POST' }).catch(() => {}); setItems([]); setClosedNote(false); setPreview(null); setMenu(false); api<{ cart: Cart }>('/api/cart').then((r) => onCart(r.cart)).catch(() => {}); };
 
   const addDish = async (d: DishCard, replace = false) => {
     setCardError(''); setSwap(null);
@@ -302,6 +304,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
           <div className="my-auto py-6 max-w-[520px]">
             <h1 className="text-[28px] font-extrabold tracking-tight leading-tight">Hi {first}, what are you hungry for?</h1>
             <p className="text-mute mt-2 text-[14px]">Tell me like you'd tell a waiter. Something like “spicy, under ₹300, here in 30 minutes”. I'll find it, and I never order until you say yes.</p>
+            {closedNote && <p className="mt-3 text-[13px] text-mute">Your last order is done, so this is a fresh chat. The old one is saved with that order under <button type="button" className="font-bold text-ink underline underline-offset-2" onClick={() => go('/orders')}>Past orders</button>.</p>}
             {offline ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">Genie can't chat right now. You can still reorder your usual, and we're working on it.</p>
               : suggest && <div className="mt-5 flex flex-wrap gap-2">{suggest.suggestions.map((s) => <Chip key={s} tone="outline" onClick={() => send(s)}>{s}</Chip>)}</div>}
           </div>

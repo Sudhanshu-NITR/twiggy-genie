@@ -17,7 +17,7 @@ import { devInfo, runTraps } from '../services/dev.js';
 import { suggestionsFor } from '../services/suggestions.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { normalizeRpcBody } from '../mcp/aliases.js';
-import { loadSession, orderChat, resetSession, runTurn, transcriptOf, type GenieEvent } from '../genie/agent.js';
+import { closeChatIfDone, loadSession, orderChat, resetSession, runTurn, transcriptOf, type GenieEvent } from '../genie/agent.js';
 import { OpenAiCompatibleClient, type LlmClient } from '../genie/llm.js';
 import { AnthropicClient } from '../genie/llm-anthropic.js';
 
@@ -197,10 +197,13 @@ export function createApp() {
 
   // ---------- Genie (M4) ----------
   app.get('/api/genie/session', requireUser, (req, res) => {
+    // Opening the app after every order in the chat has finished starts a fresh chat; the old one is under Past orders.
+    const closed = closeChatIfDone(u(req));
     const s = loadSession(u(req).id);
     const transcript = transcriptOf(s.messages);
     res.json({
       messages: transcript,
+      closed,
       pending: s.state.pending ? { total: s.state.pending.total } : null,
       llm: { provider: config.llm.provider, model: llm.model },
     });

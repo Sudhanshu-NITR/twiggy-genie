@@ -18,7 +18,7 @@ import { AppError } from '../domain/errors.js';
 import type { User } from '../domain/types.js';
 import { getUser } from '../services/auth.js';
 import * as cartSvc from '../services/cart.js';
-import { listOrders, usuals } from '../services/orders.js';
+import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, requestedQuantity, type Confirmation } from './nlu.js';
@@ -73,14 +73,17 @@ export function transcriptOf(messages: ChatMessage[]): Array<{ role: 'user' | 'a
   return out;
 }
 
-function saveSession(userId: string, messages: ChatMessage[], state: GenieState): void {
-  if (state.orderIds?.length) {
-    const transcript = JSON.stringify(transcriptOf(messages));
-    for (const id of state.orderIds) {
+function saveOrderChats(userId: string, ids: string[], messages: ChatMessage[]): void {
+  if (!ids.length) return;
+  const transcript = JSON.stringify(transcriptOf(messages));
+  for (const id of ids) {
       run('INSERT INTO order_chats (order_id, user_id, transcript, updated_at) VALUES (?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET transcript = excluded.transcript, updated_at = excluded.updated_at',
         id, userId, transcript, now());
-    }
   }
+}
+
+function saveSession(userId: string, messages: ChatMessage[], state: GenieState): void {
+  saveOrderChats(userId, state.orderIds ?? [], messages);
   // Keep roughly the last 15 turns, always starting on a user message so tool calls stay paired.
   let trimmed = messages.slice(-60);
   const firstUser = trimmed.findIndex((m) => m.role === 'user');
@@ -93,6 +96,31 @@ export function orderChat(user: User, orderId: string): { messages: Array<{ role
   const row = get<{ transcript: string }>('SELECT transcript FROM order_chats WHERE order_id = ? AND user_id = ?', orderId, user.id);
   if (!row) return null;
   return { messages: JSON.parse(row.transcript), open: loadSession(user.id).state.orderIds?.includes(orderId) ?? false };
+}
+/**
+ * Close the chat once every order placed in it is delivered or cancelled: its copy stays with the orders (Past orders)
+ * and the next visit starts a fresh conversation, so no single one keeps growing. Chats saved before orderIds existed
+ * are recognised by the place_order results in their history. Returns true when the chat was closed.
+ */
+export function closeChatIfDone(user: User): boolean {
+  const { messages, state } = loadSession(user.id);
+  // Something new is under way in this chat (a preview or a cart), so it stays open.
+  if (state.pending || cartSvc.viewCart(user).items.length) return false;
+  const ids = new Set(state.orderIds ?? []);
+  messages.forEach((m, i) => {
+    if (m.role !== 'tool' || !m.content) return;
+    const call = messages.slice(0, i).reverse().find((x) => x.tool_calls?.some((c) => c.id === m.tool_call_id))?.tool_calls?.find((c) => c.id === m.tool_call_id);
+    const id = call?.function.name === 'place_order' ? /"order_id":"(ord_[\w-]+)"/.exec(m.content)?.[1] : undefined;
+    if (id) ids.add(id);
+  });
+  if (!ids.size) return false;
+  for (const id of ids) {
+    try { if (!['DELIVERED', 'CANCELLED'].includes(trackOrder(user, id).status)) return false; } catch { /* order gone: ignore it */ }
+  }
+  const mine = [...ids].filter((id) => get('SELECT 1 AS x FROM orders WHERE id = ? AND user_id = ?', id, user.id));
+  saveOrderChats(user.id, mine, messages);
+  resetSession(user);
+  return true;
 }
 export function resetSession(user: User): void {
   run('DELETE FROM genie_sessions WHERE user_id = ?', user.id);
