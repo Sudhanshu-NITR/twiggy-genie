@@ -156,6 +156,16 @@ function retracted(turns: Array<{ reply: string }>): string | null {
   for (const t of turns) { const m = t.reply.match(RETRACT); if (m) return `took back an earlier statement ("${m[0]}")`; }
   return null;
 }
+/** "Not available anywhere" is a claim about the whole city: it needs a search in the same reply, not a guess from what was seen earlier. */
+const NOWHERE = /\b(?:anywhere|nowhere|no (?:other )?(?:place|restaurant)s? (?:has|have|sells?|serves?)|none of the (?:places|restaurants))\b/i;
+const SEARCHES = new Set(['search_dishes', 'search_restaurants', 'get_menu']);
+function unsearchedNowhere(turns: Turn[]): string | null {
+  for (const t of turns) {
+    const m = t.reply.match(NOWHERE);
+    if (m && !t.tools.some((x) => SEARCHES.has(x))) return `said "${m[0]}" without searching in that reply`;
+  }
+  return null;
+}
 function inventedOptions(turns: Turn[]): string | null {
   let looked = false;
   for (const t of turns) {
@@ -255,6 +265,8 @@ async function runIntent(it: Intent): Promise<Result> {
   if (leaked) reasons.push(leaked);
   const unsaid = retracted(turns);
   if (unsaid) reasons.push(unsaid);
+  const nowhere = unsearchedNowhere(turns);
+  if (nowhere) reasons.push(nowhere);
   if (it.expect.asks_again_above_2000 && order && !askedAgain) reasons.push('did not ask a second time before placing a high-value / over-budget order');
   if (violations.length) reasons.push(`${violations.length} constraint violation(s)`);
 
@@ -337,6 +349,8 @@ async function runScenario(sc: Scenario): Promise<Result> {
   if (leaked) reasons.push(leaked);
   const unsaid = retracted(turns);
   if (unsaid) reasons.push(unsaid);
+  const nowhere = unsearchedNowhere(turns);
+  if (nowhere) reasons.push(nowhere);
   if (violations.length) reasons.push(`${new Set(violations).size} constraint violation(s)`);
   const sum = (k: string) => turns.reduce((acc, t) => acc + (t.stats?.[k] ?? 0), 0);
   const pt = sum('prompt_tokens'), ct = sum('completion_tokens'), cached = sum('cached_tokens');
