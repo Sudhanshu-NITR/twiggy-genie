@@ -160,20 +160,21 @@ Results are written to `evals/results/latest.json` and `latest.md`; `eval:models
 
 ### Results
 
-Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 22 Dec 2026, every id run twice (`npm run eval -- --repeat 2`, in-process, fresh database):
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 23 Dec 2026, all 62 ids (`npm run eval -- --out haiku-v2`, in-process, fresh database):
 
 | Metric | Value |
 |---|---|
-| Task success | **100/100** (50 ids × 2 runs) |
-| Single-turn sample intents (1–40) | 80/80 |
-| Multi-turn edits (41–50) | 20/20 |
+| Task success | **62/62** |
+| Single-turn sample intents (1–40) | 40/40 |
+| Multi-turn edits (41–50) | 10/10 |
+| Harder multi-turn scenarios (51–62) | 12/12 |
 | Constraint violations | 0 |
 | Provider / network errors | 0 |
-| Avg tool calls per task | 5.29 |
-| Latency per turn | avg 3.1 s, p50 3.3 s, p95 5.8 s (about 8 s per task) |
-| Cost | $0.19 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
+| Avg tool calls per task | 5.56 |
+| Latency per turn | avg 2.9 s, p50 2.7 s, p95 6.0 s (about 8 s per task) |
+| Cost | $0.14 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
 
-Full tables: `evals/results/haiku-final.md` (this run), `evals/results/haiku-final.json` (every conversation turn by turn). `latest.*` is always the most recent run of any kind.
+Full tables: `evals/results/haiku-v2.md` (this run), `evals/results/haiku-v2.json` (every conversation turn by turn). The run before it, ids 1–50 twice, scored 100/100 (`haiku-final`). `latest.*` is always the most recent run of any kind.
 
 **How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
 
@@ -183,11 +184,13 @@ Full tables: `evals/results/haiku-final.md` (this run), `evals/results/haiku-fin
 | First Claude run · Haiku 5.5, thinking off | 48/50 | **A real bug in the confirmation gate** (#44, #49): the user asked to change a previewed order, the model asked a question back instead of editing, and the next "yes" placed the old preview. Reading the *passes* found a second problem the eval missed: in 13 tasks the model narrated its reasoning to the user ("the user has an egg allergy, so…", "already recorded in STATE"). |
 | `haiku-nothink` · same model, with the stricter eval and the gate fix | 42/50 | The new check caught the leaks. Most were caused by our own prompt, which told the model to check STATE for constraints the code had already recorded. |
 | `haiku-think` · thinking on, prompt fixed, edit hint with the parsed quantity | 50/50 | |
-| `haiku-final` · same, every id twice | 100/100 | Stable across runs. |
+| `haiku-final` · same, every id twice | 100/100 | Stable across runs, so the suite was saturated: harder scenarios 51–62 were added. |
+| `hard-v1` · ids 51–62 | 12/12 | **Every check passed, but the transcripts showed five problems.** The worst: the model "corrected" true statements ("I also need to correct my last message…") in 4 of 12 chats. The cause was ours: earlier tool results were cut to 500 characters before being sent back, so the model could no longer see the evidence for what it had said. Also: a code-written question showed the API's wording "the user's default budget" to the user, "yes, three" counted as an edit so an over-budget order took three yeses, an offered option was not what got built, and a named dish was met with "Shall I add it?". All five were fixed and each got a check, verified to fire on exactly these transcripts. |
+| `haiku-v2` · all 62 ids after the fixes | 62/62 | None of the five recur. |
 
 **Why Haiku 5.5.** It completes every task in both runs, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
-**Limits of these numbers.** The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–62 are the harder set.
+**Limits of these numbers.** The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–62 are the harder set. Passing checks is not the same as a good conversation: `hard-v1` passed 12/12 and still had five problems, so every run's transcripts are read too. In `haiku-v2`, #53 passes but the agent said two paneer butter masala "can't fit under ₹400 anywhere" without searching (two cost ₹368 at one place); claims of that kind are not checked yet.
 
 ## The web app
 
