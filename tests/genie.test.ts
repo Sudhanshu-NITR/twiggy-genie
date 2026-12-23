@@ -81,9 +81,32 @@ describe('Genie confirmation gate (in code)', () => {
     expect(t2.reply).toMatch(/\?/);
     expect(orders.listOrders(user)).toEqual([]);
     expect(t2.stats.llm_calls).toBe(0); // the second question is written by code, not the model
+    expect(t2.reply).toMatch(/over ₹2000/);
+    expect(t2.reply).not.toMatch(/the user/i); // the API's third-person reason is not shown to the user
     const t3 = await turn(user.id, 'yes', llm);
     expect(t3.stats.order_id).toMatch(/^ord_/);
     expect(orders.listOrders(user)[0]!.total).toBe(2401);
+  });
+
+  it('"yes, seven" with seven in the cart is a yes, not an edit', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001', quantity: 7 })], [call('preview_order')], 'Seven dosas for ₹2,401. Shall I place it?', 'Order placed.']);
+    await turn(user.id, '7 mysore masala dosas', llm);
+    const t2 = await turn(user.id, 'yes, seven', llm);
+    expect(t2.events.some((e) => e.type === 'guardrail' && e.rule === 'preview-stale')).toBe(false);
+    expect(t2.stats.asked_reconfirmation).toBe(true);
+    const t3 = await turn(user.id, 'yes', llm);
+    expect(t3.stats.order_id).toMatch(/^ord_/);
+  });
+
+  it('earlier tool results reach the model in full on later turns', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('get_menu', { restaurant_id: 'R001' })], 'Here is the menu.', 'Sure.']);
+    await turn(user.id, 'show me the menu of R001', llm);
+    await turn(user.id, 'thanks', llm);
+    const menu = llm.requests.at(-1)!.messages.find((m) => m.role === 'tool');
+    expect(menu?.content?.length).toBeGreaterThan(500);
+    expect(menu?.content).not.toContain('(truncated)');
   });
 
   it('shows a preview by itself whenever the model changes the cart and forgets to', async () => {

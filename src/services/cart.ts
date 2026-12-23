@@ -67,6 +67,14 @@ export function reconfirmReasons(user: User, total: number): string[] {
   return reasons;
 }
 
+/** The same reasons in the words shown to the user ("above your default budget of ₹300"), for the question code asks itself. */
+export function reconfirmForUser(user: User, total: number): string {
+  const parts: string[] = [];
+  if (total > config.highValueThreshold) parts.push(`over ₹${config.highValueThreshold}`);
+  if (user.budget !== null && total > user.budget) parts.push(`above your default budget of ₹${user.budget}`);
+  return parts.join(' and ');
+}
+
 function view(user: User, c: Loaded): CartView {
   const total = totalOf(c.lines);
   const travel = c.restaurant ? travelFor(c.restaurant, user).travelMinutes : 0;

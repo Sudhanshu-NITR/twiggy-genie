@@ -21,7 +21,7 @@ import * as cartSvc from '../services/cart.js';
 import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, requestedQuantity, type Confirmation } from './nlu.js';
+import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, requestedQuantity, restatesQuantity, type Confirmation } from './nlu.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
 import { toolUi, understoodChips, type ToolUi, type UnderstoodChip } from './ui.js';
@@ -187,11 +187,6 @@ function summarize(name: string, ok: boolean, data: any): string {
   }
 }
 
-/** Old tool results are shortened so long chats stay cheap; the current turn is sent in full. */
-function forModel(history: ChatMessage[], turnStart: number): ChatMessage[] {
-  return history.map((m, i) => (m.role === 'tool' && i < turnStart && (m.content?.length ?? 0) > 500 ? { ...m, content: m.content!.slice(0, 500) + '…(truncated)' } : m));
-}
-
 // ---------- the turn ----------
 
 const busy = new Set<string>();
@@ -277,13 +272,14 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     };
 
     // --- 1. code-level pre-processing of the user's words ---
-    const confirmation = classifyConfirmation(text);
-    const hints: string[] = [];
     const cartAtStart = cartSvc.viewCart(user);
+    let confirmation = classifyConfirmation(text);
+    if (state.pending && confirmation === 'other' && restatesQuantity(text, cartAtStart.items.map((i) => i.quantity))) confirmation = 'yes';
+    const hints: string[] = [];
     if (state.cartSeen !== undefined && state.cartSeen !== cartKey(cartAtStart)) {
       hints.push(`Since your last reply the user changed the cart themselves with the app's buttons. The cart in STATE is the truth now${cartAtStart.items.length ? `: ${cartAtStart.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')} from ${cartAtStart.restaurant?.name}` : ': it is empty'}. Anything earlier in this conversation about what is in the cart is out of date. "This restaurant" or "the same restaurant" means ${cartAtStart.restaurant?.name ?? 'the restaurant last discussed'}.`);
     }
-    if (state.pending && isEditRequest(text)) {
+    if (state.pending && confirmation !== 'yes' && isEditRequest(text)) {
       // A "yes" after an edit request must never place the order as it was before the edit.
       delete state.pending;
       emit({ type: 'guardrail', rule: 'preview-stale', message: 'You asked to change the order, so the earlier preview was set aside. A new preview is needed before anything is placed.' });
@@ -311,7 +307,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       const p = state.pending;
       const r = await tryPlace('yes', 'system');
       if (!r.ok && p.reaskedTurn === state.turn) {
-        say(`Just double-checking before I place this: the total is ₹${p.total}. ${p.reasons.join(' ')} Do you still want me to go ahead? Reply yes to place it, or tell me what to change.`);
+        say(`Just double-checking before I place this: the total is ₹${p.total}, which is ${cartSvc.reconfirmForUser(getUser(user.id), p.total)}. Do you still want me to go ahead? Reply yes to place it, or tell me what to change.`);
         skipModel = true;
       } else {
         const id = `sys_place_${state.turn}`;
@@ -354,7 +350,10 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         const lastStep = step === MAX_STEPS - 1;
         let res;
         try {
-          res = await llm.chat({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: liveState }, ...forModel(messages, turnStart)], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: say });
+          // Earlier tool results are sent in full: cutting them hid the evidence for the model's own earlier
+          // claims (it then "corrected" true statements) and changed the prompt prefix every turn, which
+          // broke prompt caching. saveSession caps the history instead.
+          res = await llm.chat({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: liveState }, ...messages], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: say });
         } catch (e) {
           if (stats.order_id) { say(`Your order ${stats.order_id} is placed. I'll keep you posted on its status here.`); break; }
           throw e;
@@ -395,7 +394,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       }
     }
     if (state.pending?.reaskedTurn === state.turn && !skipModel && !/\?/.test(reply.slice(-200))) {
-      say(`\n\nJust double-checking: the total is ₹${state.pending.total}. ${state.pending.reasons.join(' ')} Reply yes once more to place it.`);
+      say(`\n\nJust double-checking: the total is ₹${state.pending.total}, which is ${cartSvc.reconfirmForUser(getUser(user.id), state.pending.total)}. Reply yes once more to place it.`);
     }
     if (!reply.trim()) say(state.pending ? 'Your order summary is ready. Shall I place it?' : 'Done. What would you like next?');
     if (skipModel || !messages.some((m, i) => i > turnStart && m.role === 'assistant' && m.content)) messages.push({ role: 'assistant', content: reply });

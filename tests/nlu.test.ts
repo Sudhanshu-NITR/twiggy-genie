@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyConfirmation, extractConstraints, isVague, requestedQuantity } from '../src/genie/nlu.js';
+import { classifyConfirmation, extractConstraints, isVague, requestedQuantity, restatesQuantity } from '../src/genie/nlu.js';
 import { freshDb } from './helpers.js';
 
 freshDb();
@@ -37,5 +37,15 @@ describe('vagueness signal', () => {
 describe('requestedQuantity', () => {
   it.each([['make it two', 2], ['do kar do', 2], ['teen karo', 3], ['ok 3', 3], ['haan double kar do', 2], ['change that to paneer butter masala instead', null], ['yes', null]])('%s -> %s', (t, n) => {
     expect(requestedQuantity(t as string)).toBe(n);
+  });
+});
+
+describe('restatesQuantity', () => {
+  it.each([
+    ['yes, three', [3], true], ['haan teen', [3], true], ['yes 3 please', [3], true], ['ok, two plates', [2], true],
+    ['yes, three', [1], false], ['yes, three', [3, 1], false], ['yes but make it three', [3], false],
+    ['three', [3], false], ['yes', [3], false], ['yes, three more', [3], false],
+  ])('%s with cart %j -> %s', (t, q, want) => {
+    expect(restatesQuantity(t as string, q as number[])).toBe(want);
   });
 });

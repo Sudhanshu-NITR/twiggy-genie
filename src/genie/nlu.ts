@@ -90,6 +90,20 @@ export function requestedQuantity(text: string): number | null {
   return n && n > 0 && n <= 50 ? n : null;
 }
 
+/**
+ * "yes, three" when the previewed cart already holds three: the number repeats the order, it does not
+ * change it, so this is a yes. Only for a single-dish cart, where "three" can mean nothing else.
+ */
+export function restatesQuantity(text: string, cartQuantities: number[]): boolean {
+  if (cartQuantities.length !== 1) return false;
+  const m = normalise(text).match(/^(yes|yeah|yep|yup|haan|han|ha|ok|okay|sure|ji)\b\s*(.*)$/);
+  const rest = (m?.[2] ?? '').replace(/\b(please|pls|plz|ji|only|just|exactly|of them|plates?|pieces?)\b/g, ' ').trim();
+  if (!rest || rest.split(/\s+/).length > 2 || EDIT_RE.test(rest) || NO_RE.test(rest)) return false;
+  // A bare Hinglish number ("haan teen") counts here, except "do", which also means "give".
+  const n = requestedQuantity(rest) ?? (rest !== 'do' ? NUMBER_WORDS[rest] ?? null : null);
+  return n === cartQuantities[0];
+}
+
 export function classifyConfirmation(text: string): Confirmation {
   const t = normalise(text);
   if (!t || t.split(' ').length > 8) return 'other';
