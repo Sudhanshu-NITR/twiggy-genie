@@ -10,7 +10,7 @@ const bool = (v: string | undefined, d: boolean) => (v === undefined || v === ''
 function resolveLlm() {
   // Default model ids and list prices (USD per 1M tokens) were checked against provider docs in Dec 2026; override with LLM_MODEL / LLM_PRICE_*.
   const presets: Array<{ key: string | undefined; baseUrl: string; model: string; name: string; in: number; out: number; prices?: Record<string, [number, number]> }> = [
-    { name: 'anthropic', key: env.ANTHROPIC_API_KEY, baseUrl: '', model: 'claude-opus-5-5', in: 4, out: 20,
+    { name: 'anthropic', key: env.ANTHROPIC_API_KEY, baseUrl: '', model: 'claude-haiku-5-5', in: 0.1, out: 0.5,
       prices: { 'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5], 'claude-fable-5-2': [8, 40] } },
     { name: 'custom', key: env.LLM_API_KEY, baseUrl: env.LLM_BASE_URL ?? 'https://api.groq.com/openai/v1', model: env.LLM_MODEL ?? 'openai/gpt-oss-120b', in: 0, out: 0 },
     { name: 'gemini', key: env.GEMINI_API_KEY, baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.6-flash', in: 0, out: 0 },
