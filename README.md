@@ -160,7 +160,7 @@ Results are written to `evals/results/latest.json` and `latest.md`; `eval:models
 
 ### Results
 
-Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 23 Dec 2026, all 62 ids (`npm run eval -- --out haiku-v2`, in-process, fresh database):
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 24 Dec 2026, all 62 ids (`npm run eval -- --out haiku-v3`, in-process, fresh database):
 
 | Metric | Value |
 |---|---|
@@ -170,11 +170,11 @@ Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run,
 | Harder multi-turn scenarios (51–62) | 12/12 |
 | Constraint violations | 0 |
 | Provider / network errors | 0 |
-| Avg tool calls per task | 5.56 |
-| Latency per turn | avg 2.9 s, p50 2.7 s, p95 6.0 s (about 8 s per task) |
-| Cost | $0.14 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
+| Avg tool calls per task | 5.58 |
+| Latency per turn | avg 3.7 s, p50 3.6 s, p95 8.6 s (about 10 s per task) |
+| Cost | $0.15 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
 
-Full tables: `evals/results/haiku-v2.md` (this run), `evals/results/haiku-v2.json` (every conversation turn by turn). The run before it, ids 1–50 twice, scored 100/100 (`haiku-final`). `latest.*` is always the most recent run of any kind.
+Full tables: `evals/results/haiku-v3.md` (this run), `evals/results/haiku-v3.json` (every conversation turn by turn). The run before it, ids 1–50 twice, scored 100/100 (`haiku-final`). `latest.*` is always the most recent run of any kind.
 
 **How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
 
@@ -187,7 +187,8 @@ Full tables: `evals/results/haiku-v2.md` (this run), `evals/results/haiku-v2.jso
 | `haiku-final` · same, every id twice | 100/100 | Stable across runs, so the suite was saturated: harder scenarios 51–62 were added. |
 | `hard-v1` · ids 51–62 | 12/12 | **Every check passed, but the transcripts showed five problems.** The worst: the model "corrected" true statements ("I also need to correct my last message…") in 4 of 12 chats. The cause was ours: earlier tool results were cut to 500 characters before being sent back, so the model could no longer see the evidence for what it had said. Also: a code-written question showed the API's wording "the user's default budget" to the user, "yes, three" counted as an edit so an over-budget order took three yeses, an offered option was not what got built, and a named dish was met with "Shall I add it?". All five were fixed and each got a check, verified to fire on exactly these transcripts. |
 | `haiku-v2` · all 62 ids after the fixes | 62/62 | None of the five recur. |
-| (transcripts of `haiku-v2`) | | #53 passed, but the agent said two paneer butter masala "can't fit under ₹400 anywhere" without searching; one place sells them at ₹184, so two cost ₹368. Fixed in the prompt (search with the new limit before saying nothing fits), and a new check fails any "anywhere / nowhere / no place has it" reply that made no search in the same turn. Run against every saved transcript, it fires only on this one. |
+| (transcripts of `haiku-v2`) | | #53 passed, but the agent said two paneer butter masala "can't fit under ₹400 anywhere" without searching; one place sells them at ₹184, so two cost ₹368. A prompt rule alone did not fix it: the rerun avoided the word "anywhere" and still dropped the paneer without searching. Code now adds a note when a new limit is below the cart total (search for the same dishes under the limit before removing any), and the #53 check looks at what the agent did, a search in that turn, not its wording. Three reruns of #53 then all found the ₹184 paneer; they also showed a wrong sum the model corrected itself, and an either/or question asked three times, both fixed. |
+| `haiku-v3` · all 62 ids after those fixes | 62/62 | |
 
 **Why Haiku 5.5.** It completes every task in both runs, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
