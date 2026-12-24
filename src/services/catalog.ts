@@ -359,7 +359,7 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
   const cheapest = top.reduce<(typeof top)[number] | undefined>((m, x) => (!m || x.price < m.price ? x : m), undefined);
   const hidden = cheapest && top.length > limit && !top.slice(0, limit).some((x) => x.price <= cheapest.price);
   const more = hidden
-    ? `Showing ${limit} of ${top.length} matches. The cheapest match, not shown, is ${cheapest.name} at ${cheapest.restaurant_name} for ₹${cheapest.price} (dish ${cheapest.id}); search again with sort "price" to list the cheapest first.`
+    ? `Showing ${limit} of ${top.length} matches. The cheapest match, not shown, is ${cheapest.name} at ${cheapest.restaurant_name} for ₹${cheapest.price} (dish ${cheapest.id}, about ${cheapest.eta_minutes} min, rated ${cheapest.rating}); search again with sort "price" to list the cheapest first.`
     : '';
   return {
     city,
