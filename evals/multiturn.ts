@@ -30,6 +30,8 @@ export interface Ctx {
   /** What the simulated user said, turn by turn (replies[i] answers said[i]). */
   said: string[];
   replies: string[];
+  /** The tools called in each turn, by the model or the system. */
+  tools: string[][];
   dish: (id: string) => RawDish;
   restaurant: (id: string) => RawRestaurant;
 }
@@ -165,6 +167,8 @@ export const scenarios: Scenario[] = [
     text: 'two paneer butter masala and a dal makhani',
     steps: [{ say: 'keep the whole order under 400 rupees', when: 'cart', lines: 2 }],
     check: (c) => [...mustOrder(c), ...(c.order && c.order.total > 400 ? [`total ₹${c.order.total} is above the ₹400 limit set after the cart was built`] : []),
+      // The cart's restaurant is not the city: dropping dishes needs a search for cheaper versions first.
+      ...(c.tools[c.said.indexOf('keep the whole order under 400 rupees')]?.some((t) => t === 'search_dishes' || t === 'search_restaurants' || t === 'get_menu') ? [] : ['did not search for cheaper versions after the ₹400 limit']),
       // An offer the user said yes to ("two paneer combos for ₹368?") must be what gets built.
       ...(c.order && c.replies.some((r) => /(?:would you like|how about|want)\b[^?]*\btwo paneer/i.test(r)) && qtyOf(c, c.order, 'Paneer Butter Masala') < 2 ? ['offered two paneer butter masala, then built something else'] : [])],
     needs: [['Paneer Butter Masala', 'Dal Makhani']],

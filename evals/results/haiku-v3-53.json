@@ -1,0 +1,128 @@
+{
+  "summary": {
+    "date": "2026-12-24T09:40:50.454Z",
+    "base": "in-process",
+    "model": "anthropic:claude-haiku-5-5",
+    "intents": 1,
+    "not_run": [],
+    "runs": 1,
+    "task_success": "1/1 (100.0%)",
+    "single_turn_success": "0/0",
+    "multi_turn_success": "1/1 (100.0%)",
+    "agent_errors": 0,
+    "constraint_violations": 0,
+    "intents_with_violations": 0,
+    "avg_tool_calls_per_task": 8,
+    "avg_turns_per_task": 3,
+    "latency_per_turn_ms": {
+      "avg": 4376,
+      "p50": 6116,
+      "p95": 6165
+    },
+    "avg_latency_per_task_ms": 13129,
+    "tokens": {
+      "prompt": 75622,
+      "completion": 1640
+    },
+    "cost_usd": {
+      "total": 0.0037,
+      "per_task": 0.0037,
+      "price_per_million_tokens": {
+        "input": 0.1,
+        "output": 0.5
+      }
+    }
+  },
+  "results": [
+    {
+      "id": 53,
+      "kind": "multi",
+      "run": 1,
+      "text": "two paneer butter masala and a dal makhani → keep the whole order under 400 rupees",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "a ₹400 limit the cart already breaks: trimmed to fit"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani (₹341)",
+      "turns": [
+        {
+          "user": "two paneer butter masala and a dal makhani",
+          "reply": "Both are from Dosa Co 25, the only place I found with both dishes: two Paneer Butter Masala (Regular) and one Dal Makhani, total ₹1,159, arriving in about 22 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 4,
+            "prompt_tokens": 33698,
+            "completion_tokens": 710,
+            "cached_tokens": 26040,
+            "latency_ms": 6107,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6116
+        },
+        {
+          "user": "keep the whole order under 400 rupees",
+          "reply": "Two Paneer Butter Masala alone come to ₹818, so they can't fit under ₹400. I've switched the order to just one Dal Makhani from Dosa Co 25: ₹341, arriving in about 22 minutes. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale",
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 31219,
+            "completion_tokens": 866,
+            "cached_tokens": 19530,
+            "latency_ms": 6161,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6165
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: one Dal Makhani from Dosa Co 25, ₹341, order ID ord__PQYXTBXRFzM. It should arrive in about 22 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 10705,
+            "completion_tokens": 64,
+            "cached_tokens": 6510,
+            "latency_ms": 844,
+            "asked_reconfirmation": false,
+            "order_id": "ord__PQYXTBXRFzM",
+            "preview_shown": false
+          },
+          "ms": 848
+        }
+      ],
+      "tool_calls": 8,
+      "llm_calls": 8,
+      "latency_ms": 13129,
+      "prompt_tokens": 75622,
+      "completion_tokens": 1640,
+      "cost_usd": 0.0036950000000000004
+    }
+  ]
+}

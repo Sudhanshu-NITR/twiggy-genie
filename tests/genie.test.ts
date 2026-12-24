@@ -99,6 +99,16 @@ describe('Genie confirmation gate (in code)', () => {
     expect(t3.stats.order_id).toMatch(/^ord_/);
   });
 
+  it('a new limit the cart already breaks tells the model to search before dropping dishes', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001', quantity: 2 })], [call('preview_order')], 'Shall I place it?', 'Looking.']);
+    await turn(user.id, 'two mysore masala dosas', llm);
+    await turn(user.id, 'keep the whole order under 400 rupees', llm);
+    const sys = llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    expect(sys).toContain('above the new ₹400 limit');
+    expect(sys).toContain('search_dishes');
+  });
+
   it('earlier tool results reach the model in full on later turns', async () => {
     const user = evalUser();
     const llm = new ScriptedLlm([[call('get_menu', { restaurant_id: 'R001' })], 'Here is the menu.', 'Sure.']);

@@ -296,6 +296,12 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       if (r.ok && JSON.stringify(r.data.cart.constraints) !== before) {
         emit({ type: 'guardrail', rule: 'constraints', message: `Recorded from your message and now enforced by the server: ${JSON.stringify(r.data.cart.constraints)}` });
         if (r.data.removed?.length) hints.push(`These cart items were removed because they break the new constraints: ${r.data.removed.map((x: any) => x.name).join(', ')}. Tell the user.`);
+        const cartNow: cartSvc.CartView = r.data.cart;
+        const limit = cartNow.constraints?.max_total;
+        if (limit !== undefined && cartNow.items.length && cartNow.total > limit) {
+          // The cart's own restaurant is one data point, not the city: look before dropping what they asked for.
+          hints.push(`The cart (${cartNow.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}, ₹${cartNow.total}) is above the new ₹${limit} limit. Before removing anything, call search_dishes for these dishes with max_price ${limit} to find cheaper versions at other restaurants, and keep as much of what they asked for as fits (the same dishes from another place, or fewer of them). Only if that search finds nothing that fits, say so and offer the closest option.`);
+        }
       }
     }
 

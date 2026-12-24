@@ -341,7 +341,7 @@ async function runScenario(sc: Scenario): Promise<Result> {
   const latest = all[0] ?? null;
   const invented = inventedOptions(turns);
   if (!reasons.length) reasons.push(...sc.check({
-    order, latest, orders: all, said: turns.map((t) => t.user), replies: turns.map((t) => t.reply),
+    order, latest, orders: all, said: turns.map((t) => t.user), replies: turns.map((t) => t.reply), tools: turns.map((t) => t.tools),
     dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
   }));
   if (invented) reasons.push(invented);
