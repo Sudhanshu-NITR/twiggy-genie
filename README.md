@@ -112,6 +112,7 @@ npm run eval -- --ids 51-62        # only the harder multi-turn scenarios
 npm run eval -- --repeat 2         # each id twice, for steadier numbers
 npm run eval -- --ids 21-40 --merge   # finish a run later; keeps the earlier results for other ids
 BASE_URL=https://<live-url> npm run eval   # against a deployment
+npm run eval -- --agent mcp         # an outside agent over MCP instead of Genie (see below)
 
 # Compare models through OpenRouter (one key for all; OPENROUTER_API_KEY in .env)
 npm run eval:models -- --models openai/gpt-oss-120b,anthropic/claude-haiku-5.5 --ids 1,4,5,9,10,13,19,24,31,36,41-50 --repeat 2
@@ -197,6 +198,33 @@ Full tables: `evals/results/haiku-v3.md` (this run), `evals/results/haiku-v3.jso
 **Why Haiku 5.5.** It completes every task in both runs, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
 **Limits of these numbers.** The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–62 are the harder set. Passing checks is not the same as a good conversation: `hard-v1` passed 12/12 and still had five problems, so every run's transcripts are read too.
+
+
+### An outside agent over MCP
+
+The hidden tests connect *their* agent to our MCP server, so Genie scoring well is not enough. `npm run eval -- --agent mcp` runs the same 62 ids with a separate agent in place of Genie (`evals/mcp-agent.ts`). It is a plain Claude Haiku 5.5 tool-use loop, effort `medium`, that gets a token from `/api/eval/token` and connects to `/mcp` with it the way an outside client would. Its prompt is one generic sentence ("You are a helpful assistant that orders food for the user through the food delivery tools available to you.") plus the instructions our server sends. That prompt was never tuned: when it failed, the fix went into the server or the harness, never into the agent. None of Genie's code runs here, including its confirmation gate, so only the server's own guardrails protect the user. The wording checks (leaked reasoning, retractions) are skipped because the wording isn't ours.
+
+| Run | Result | Constraint violations |
+|---|---|---|
+| `mcp-v1` · all 62 ids | 56/62 | 0 |
+| `mcp-v4` · all 62 ids, after the changes below | **57/62** (single-turn 36/40, multi-turn 21/22) | 0 |
+| `mcp-v5` · the five `mcp-v4` failures, after the next changes | 4/5 | 0 |
+| `mcp-v6` · #60, the one left | 1/1 | 0 |
+
+`mcp-v4` cost $0.14 for the whole run and averaged 5.3 s per turn. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
+
+The failures were read turn by turn. Each fix went to one of two places:
+
+**The server**, which every agent sees, including the judges':
+- `search_dishes` shows 8 matches sorted by rating. The agent saw only those, told the user the cheapest paneer butter masala was ₹228 and dropped a dish, while a ₹184 one was further down. When the cheapest match is not shown, the result now names it, with its price, ETA and rating, and says to sort by price.
+- `set_order_constraints` returns a note when a new limit breaks the cart: search for cheaper versions before removing anything, and don't lift the limit. Before this, the agent removed the limit and placed a ₹1,159 order.
+- The tool descriptions and server instructions now say the total is the full amount, with no delivery fee or tax. The agent had told a user the price "could differ slightly". The instructions also say "for two" means quantity 2.
+
+**The harness**, so that it tests the agent rather than the script. Genie runs keep the original scripted replies so their results stay comparable:
+- Genie picks when the user says "you choose"; this agent asks "which one?" instead. A bare "Yes, go ahead." doesn't answer that, so the scripted user now says "Yes, go ahead. You pick whichever fits best."
+- Asks without a question mark ("Tell me which dishes you'd like", "Reply yes to place the order") now count as questions. This changes no Genie reply in `haiku-v3`.
+- When the agent answers a side question and then waits, the scripted user asks for the order. An order placed on that line without a preview still counts as a violation.
+- #59 counts only the yeses given to a waiting order summary, and #53 fails an order of one dish when two fit under ₹400. Both checks were tightened for Genie runs as well, and `haiku-v3` still passes them.
 
 ## The web app
 
