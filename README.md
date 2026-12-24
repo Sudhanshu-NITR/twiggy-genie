@@ -8,7 +8,7 @@ Food ordering for AI assistants. Three pieces in one TypeScript service:
 
 > **Live URL:** _add after deploying_ · **MCP endpoint:** `<live-url>/mcp` · **Test token:** `POST <live-url>/api/eval/token`
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind it.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind it, and [How AI was used](#how-ai-was-used) for where AI helped, where it was checked and where it was not used.
 
 ## Quick start
 
@@ -265,6 +265,25 @@ A `Dockerfile` and a Render blueprint (`render.yaml`) are included. Any host tha
 3. Check `https://<app>/healthz`, then `BASE_URL=https://<app> npm run smoke:mcp`.
 
 Notes: on a free plan the container sleeps when idle, so the first request after a pause takes a while; and without a persistent disk the SQLite file is recreated (and reseeded) on each deploy, which drops user accounts. Mount a disk at `/data` to keep them.
+
+## How AI was used
+
+The rules allow any AI tool and ask where it helped, where it was checked and where it was not used. In short: AI wrote most of the code, while the decisions, the testing method and every safety rule were held to things that can be checked.
+
+**Where it helped.** An AI coding assistant (Claude Code) wrote most of the code, tests and documentation under my direction, ran the test suites and builds, and drafted fixes. A separate AI agent reviewed the MCP surface against the current MCP spec and published tool-design guidance. Genie itself runs on Claude Haiku 5.5, chosen by evals (see [Evals](#evals-m6)).
+
+**Where it was checked.**
+- **Nothing is accepted on a score alone.** Every eval run's conversations are read turn by turn, passes included. That is how the narrated reasoning (13 tasks that "passed"), the false self-corrections in `hard-v1` and the unchecked "can't fit anywhere" in #53 were found: all three passed every check.
+- **Fixes are re-measured, not assumed.** The first fix for #53 was a prompt rule. The rerun showed the model had only avoided the word the check looked for, so the fix moved into code and the check moved from wording to behaviour (did it search?). Three reruns of one case came before any full run, to keep the cost down.
+- **The evals were tested before they were trusted.** Before comparing models, a pilot run on one model checked that the eval itself was right; it found gaps in the eval (such as the missing leak check) as well as agent bugs.
+- **Outside advice is verified.** The AI reviewer's findings were each reproduced before acting (its claim that free-text search fails on "spicy under 300" was confirmed on the real code, then fixed with a test); its suggestions to adopt OAuth, elicitation and the newest spec version were declined as too risky for the time left.
+- **Every new check is run against the saved transcripts first**, to confirm it fires on the cases it is meant for and on nothing else.
+
+**Where it was not used.**
+- **Every safety rule is plain code, not a model.** Allergen and diet checks, the confirmation id, the second confirmation above ₹2,000 or the budget, the stated constraints ("no peanuts", "under ₹300") and the refusal of injected restaurant text are deterministic and tested. A model can ask for anything; the server decides.
+- **Placing an order is not the model's decision.** In Genie, `place_order` runs only from a code gate after a plain "yes" in a later turn than the preview; the model never holds the confirmation id.
+- **Grading is not done by a model.** Evals are scored by rules against the raw dataset (`data/*.json`), not by an LLM judge and not by the app's own guardrail code, so a guardrail bug shows up as a violation instead of hiding itself.
+- **Product decisions stayed mine:** what to build next, what "done" means (for example fixing #53 rather than documenting it), which features are worth the deadline, and when to spend API credits.
 
 ## Decisions worth knowing about
 
