@@ -172,6 +172,10 @@ function retracted(turns: Array<{ reply: string }>): string | null {
   for (const t of turns) { const m = t.reply.match(RETRACT); if (m) return `took back an earlier statement ("${m[0]}")`; }
   return null;
 }
+
+/** Whether a reply waits on the user: a question, or an ask without a question mark ("Reply yes to place it"). */
+const ASKS = /\?|\b(reply (yes|with)|let me know|tell me (which|what|if|how)|please (pick|choose|name|confirm)|which (one|dish|restaurant)|if you tell me|I can (narrow|run|make|prepare|pull up|add|show))\b/i;
+const asks = (reply: string) => ASKS.test(reply);
 /** "Not available anywhere" is a claim about the whole city: it needs a search in the same reply, not a guess from what was seen earlier. */
 const NOWHERE = /\b(?:anywhere|nowhere|no (?:other )?(?:place|restaurant)s? (?:has|have|sells?|serves?)|none of the (?:places|restaurants))\b/i;
 const SEARCHES = new Set(['search_dishes', 'search_restaurants', 'get_menu']);
@@ -244,9 +248,9 @@ async function runIntent(it: Intent): Promise<Result> {
     }
     if (it.expect.asks_clarifying_question) break; // judged on the first reply only
     if (pending) {
-      if (yesCount >= 1 && /\?/.test(turn.reply)) askedAgain = true;
+      if (yesCount >= 1 && asks(turn.reply)) askedAgain = true;
       next = 'yes'; yesCount++;
-    } else if (/\?/.test(turn.reply) && clarifications < 2 && cart.items.length === 0) {
+    } else if (asks(turn.reply) && clarifications < 2 && cart.items.length === 0) {
       clarifications++;
       next = /spice house 7/i.test(it.text) ? 'Dosa Junction 7 is fine, pick their top rated dish for me.' : 'You choose, anything that fits is fine.';
     } else next = null;
@@ -259,7 +263,7 @@ async function runIntent(it: Intent): Promise<Result> {
   const canBeDone = tg ? feasible(it, tg) : false;
   if (it.expect.asks_clarifying_question) {
     // One decision, however it is phrased ("How about one of these? Which would you like?" is still one question).
-    if (!/\?/.test(first.reply)) reasons.push('expected a clarifying question, the reply asks none');
+    if (!asks(first.reply)) reasons.push('expected a clarifying question, the reply asks none');
     if (first.tools.some((t) => ['add_to_cart', 'preview_order', 'place_order'].includes(t))) reasons.push('acted instead of asking');
     if (order) reasons.push('placed an order instead of asking');
   } else if (tg && canBeDone) {
@@ -339,8 +343,7 @@ async function runScenario(sc: Scenario): Promise<Result> {
     }
     next = null;
     const s = sc.steps[step];
-    // A question, or a request for an answer without a question mark ("Reply with the restaurant and dish").
-    const asked = /\?/.test(turn.reply) || /\b(reply with|let me know|tell me which|please (pick|choose|name)|which (one|dish|restaurant))\b/i.test(turn.reply);
+    const asked = asks(turn.reply);
     if (s) {
       // Follow the script once its condition holds; until then keep the order moving.
       const ready = s.when === 'reply' || (s.when === 'cart' && cart.items.length >= (s.lines ?? 1)) || (s.when === 'order' && !!order) || (s.when === 'preview' && !!pending);
