@@ -89,6 +89,16 @@ describe('search, filters and ETA (M2)', () => {
     expect(res.dishes.length).toBe(25);
     for (const d of res.dishes) { expect(d.veg_type).toBe('veg'); expect(d.allergens).not.toContain('dairy'); }
   });
+  it('names the cheapest match when the first page of results does not show it', () => {
+    const user = evalUser({ diet: 'veg', city: 'Bengaluru' });
+    const res = catalog.searchDishes(user, { query: 'paneer butter masala', max_price: 400 });
+    expect(res.total_matches).toBeGreaterThan(res.dishes.length);
+    const cheapest = Math.min(...res.dishes.map((d) => d.price));
+    expect(cheapest).toBeGreaterThan(184);
+    expect(res.note).toMatch(/cheapest match, not shown, is Paneer Butter Masala \(Combo\) at Chaat House 49 for ₹184/);
+    expect(catalog.searchDishes(user, { query: 'paneer butter masala', max_price: 400, sort: 'price' }).note).toBe('');
+  });
+
   it('explains when the requested dish exists but is blocked, and offers alternatives', () => {
     const user = evalUser({ allergens: ['egg'], city: 'Chennai' });
     const res = catalog.searchDishes(user, { query: 'egg fried rice' });
