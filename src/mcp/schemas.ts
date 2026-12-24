@@ -168,6 +168,7 @@ export const tools = {
     output: {
       cart: cartOut,
       removed: z.array(z.object({ dish_id: z.string(), name: z.string(), reason: z.string() })).describe('Cart items removed because they break the new constraints'),
+      note: z.string().optional().describe('What to do next when the cart no longer fits the new constraints'),
     },
   },
   preview_order: {

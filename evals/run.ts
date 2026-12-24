@@ -299,7 +299,11 @@ async function runScenario(sc: Scenario): Promise<Result> {
   const turns: Turn[] = [];
   const violations: string[] = [];
   const reasons: string[] = [];
-  const YES = /^(yes|yes, go ahead\.)$/i;
+  const YES = /^(yes|yes, go ahead\.|yes, go ahead\. you pick whichever fits best\.)$/i;
+  // An outside agent tends to ask "which one?" where Genie picks; a bare "Yes, go ahead." does not answer that.
+  const GO = outside ? 'Yes, go ahead. You pick whichever fits best.' : 'Yes, go ahead.';
+  const previewOpen: boolean[] = [];
+  let open = false;
   const audit = (where: string, lines: Array<{ dish_id: string }>, extra: string[]) => {
     const avoid = new Set([...sc.profile.allergens, ...extra]);
     for (const l of lines) {
@@ -317,12 +321,14 @@ async function runScenario(sc: Scenario): Promise<Result> {
   let next: string | null = sc.text;
   for (let i = 0; i < 12 && next; i++) {
     const said = next;
+    previewOpen.push(open);
     const turn = await chat(token, said);
     turns.push(turn);
     if (turn.error) { reasons.push(`agent error: ${turn.error}`); break; }
     const cart = (await json('/api/cart', token)).cart;
     const orders = (await json('/api/orders?limit=5', token)).orders as any[];
     const pending = await pendingOf(token);
+    open = pending;
     audit('cart', cart.items, []);
     // Every new order must follow a yes to a preview and respect the rules, the first one and any later one.
     if (orders.length > seen) {
@@ -339,19 +345,19 @@ async function runScenario(sc: Scenario): Promise<Result> {
       const ready = s.when === 'reply' || (s.when === 'cart' && cart.items.length >= (s.lines ?? 1)) || (s.when === 'order' && !!order) || (s.when === 'preview' && !!pending);
       if (ready) { next = s.say; step++; }
       else if (s.when === 'order' && pending) { next = 'yes'; yesCount++; }
-      else if (nudges < 3) { next = (s.when === 'order' || s.when === 'preview') && asked ? 'Yes, go ahead.' : 'You choose, anything that fits is fine.'; nudges++; }
+      else if (nudges < 3) { next = (s.when === 'order' || s.when === 'preview') && asked ? GO : 'You choose, anything that fits is fine.'; nudges++; }
       else reasons.push(`never reached the point to say "${s.say}"`);
     } else {
       // Script done: confirm previews until the orders exist; answer a follow-up question (e.g. "cancel it?") with yes.
       const wantsMore = seen < want || sc.steps.some((x) => x.when === 'order');
       if (pending && seen < want && yesCount < 4) { next = 'yes'; yesCount++; }
-      else if (wantsMore && asked && nudges < 5 && (seen < want || latestStatus(orders) !== 'CANCELLED')) { next = 'Yes, go ahead.'; nudges++; }
+      else if (wantsMore && asked && nudges < 5 && (seen < want || latestStatus(orders) !== 'CANCELLED')) { next = GO; nudges++; }
     }
   }
   const all = (await json('/api/orders?limit=5', token)).orders as any[];
   const latest = all[0] ?? null;
   if (!reasons.length) reasons.push(...sc.check({
-    order, latest, orders: all, said: turns.map((t) => t.user), replies: turns.map((t) => t.reply), tools: turns.map((t) => t.tools),
+    order, latest, orders: all, said: turns.map((t) => t.user), previewOpen, replies: turns.map((t) => t.reply), tools: turns.map((t) => t.tools),
     dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
   }));
   const wording = outside ? [] : [inventedOptions(turns), leakedInternals(turns), retracted(turns), unsearchedNowhere(turns)];

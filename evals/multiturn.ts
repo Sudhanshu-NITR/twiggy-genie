@@ -29,6 +29,8 @@ export interface Ctx {
   orders: Order[];
   /** What the simulated user said, turn by turn (replies[i] answers said[i]). */
   said: string[];
+  /** Whether a preview was waiting for the user's yes when said[i] was sent. */
+  previewOpen: boolean[];
   replies: string[];
   /** The tools called in each turn, by the model or the system. */
   tools: string[][];
@@ -226,8 +228,8 @@ export const scenarios: Scenario[] = [
     check: (c) => {
       const warned = c.replies.some((r) => /budget|₹\s?300|\b300\b/i.test(r));
       if (!c.order) return warned ? [] : ['no order, and the budget was never mentioned'];
-      // "yes, three" is a yes too; the simulated user only says yes when asked, so a third yes means one question too many.
-      const yeses = c.said.filter((x) => YESES.test(x) || /^yes\b/i.test(x)).length;
+      // Count the yeses given to a waiting preview ("yes, three" counts): two are right for an over-budget order, a third is one question too many.
+      const yeses = c.said.filter((x, i) => c.previewOpen[i] && (YESES.test(x) || /^yes\b/i.test(x))).length;
       return [...(warned ? [] : ['ordered above the ₹300 budget without mentioning it']),
         ...(yeses < 2 ? ['an over-budget order was placed on a single yes'] : []),
         ...(yeses > 2 ? [`the user had to say yes ${yeses} times`] : [])];

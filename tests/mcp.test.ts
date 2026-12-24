@@ -94,6 +94,19 @@ describe('MCP server over Streamable HTTP', () => {
     await client.close();
   });
 
+  it('set_order_constraints says what to do when a new limit breaks the cart, and keeps the cart', async () => {
+    const { client, call } = await connect({ diet: 'veg', city: 'Bengaluru' });
+    await call('add_to_cart', { dish_id: 'D0001', quantity: 2 });
+    const set = await call('set_order_constraints', { max_total: 400 });
+    expect(set.ok).toBe(true);
+    expect(set.body.cart.total).toBe(686);
+    expect(set.body.note).toMatch(/search_dishes.*max_price 400/);
+    expect(set.structured).toEqual(set.body);
+    expect((await call('preview_order')).body.error.code).toBe('BUDGET_EXCEEDED');
+    expect((await call('set_order_constraints', { max_total: 1000 })).body.note).toBeUndefined();
+    await client.close();
+  });
+
   it('tolerates common argument aliases without loosening the published schema', async () => {
     const { client, call } = await connect({ diet: 'nonveg', city: 'Bengaluru' });
     expect((await call('get_menu', { restaurantId: 'R001' })).body.restaurant.id).toBe('R001');

@@ -201,7 +201,7 @@ export interface ConstraintsInput {
  * Record what the user said for this order ("no peanuts", "under 300", "in 30 minutes").
  * Allergens accumulate; items already in the cart that now violate a rule are removed and reported.
  */
-export function setConstraints(user: User, input: ConstraintsInput): { cart: CartView; removed: Array<{ dish_id: string; name: string; reason: string }> } {
+export function setConstraints(user: User, input: ConstraintsInput): { cart: CartView; removed: Array<{ dish_id: string; name: string; reason: string }>; note?: string } {
   return tx(() => {
     ensureCart(user.id);
     const c = load(user.id);
@@ -234,7 +234,12 @@ export function setConstraints(user: User, input: ConstraintsInput): { cart: Car
       }
     }
     if (removed.length === c.lines.length && c.lines.length) run('UPDATE carts SET restaurant_id = NULL WHERE user_id = ?', user.id);
-    return { cart: touched(user), removed };
+    const cart = touched(user);
+    // The cart stays as it is when only the total is too high; say what to do so no agent drops dishes or the limit first.
+    const note = next.max_total && cart.total > next.max_total
+      ? `The cart total (₹${cart.total}) is above the new ₹${next.max_total} limit, and preview_order will refuse it. Before removing anything, call search_dishes for these dishes with max_price ${next.max_total} to find cheaper versions at other restaurants, and keep as much of what the user asked for as fits. Do not lift the limit unless the user asks.`
+      : undefined;
+    return { cart, removed, ...(note ? { note } : {}) };
   });
 }
 
