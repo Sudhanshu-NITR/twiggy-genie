@@ -109,6 +109,15 @@ describe('Genie confirmation gate (in code)', () => {
     expect(sys).toContain('search_dishes');
   });
 
+  it('a plain yes to an either/or question tells the model to pick, not ask again', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm(['Two paneer combos, or one paneer and one dal?', 'Going with one of each.']);
+    await turn(user.id, 'something under 400', llm);
+    await turn(user.id, 'Yes, go ahead.', llm);
+    const sys = llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    expect(sys).toContain('Do not ask the question again');
+  });
+
   it('earlier tool results reach the model in full on later turns', async () => {
     const user = evalUser();
     const llm = new ScriptedLlm([[call('get_menu', { restaurant_id: 'R001' })], 'Here is the menu.', 'Sure.']);

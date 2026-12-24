@@ -335,6 +335,9 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     } else if (state.pending && confirmation === 'no') {
       delete state.pending;
       hints.push('The user declined the previewed order. Nothing was placed and the cart is unchanged. Ask what they would like to change, or offer to clear the cart.');
+    } else if (!state.pending && confirmation === 'yes' && [...messages.slice(0, turnStart)].reverse().find((m) => m.role === 'assistant' && m.content)?.content?.includes('?')) {
+      // A plain yes to an either/or question is not a choice, but asking again is worse: pick and move on.
+      hints.push('The user answered your last question with a plain yes. If you offered one thing, do it. If you offered a choice, pick the option closest to what they first asked for, say in a few words which one you picked, and go on to a preview. Do not ask the question again.');
     } else if (isVague(text) && cartSvc.viewCart(user).items.length === 0 && !state.pending) {
       // --- 2b. nothing to act on: ask, with tools off ---
       const lastAssistant = [...messages.slice(0, turnStart)].reverse().find((m) => m.role === 'assistant' && m.content);
