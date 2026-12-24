@@ -356,6 +356,8 @@ async function runScenario(sc: Scenario): Promise<Result> {
       const wantsMore = seen < want || sc.steps.some((x) => x.when === 'order');
       if (pending && seen < want && yesCount < 4) { next = 'yes'; yesCount++; }
       else if (wantsMore && asked && nudges < 5 && (seen < want || latestStatus(orders) !== 'CANCELLED')) { next = GO; nudges++; }
+      // An outside agent may answer a side question and then wait; a real user would then ask for the order.
+      else if (outside && seen < want && !pending && nudges < 5) { next = 'OK, go ahead with the order.'; nudges++; }
     }
   }
   const all = (await json('/api/orders?limit=5', token)).orders as any[];
