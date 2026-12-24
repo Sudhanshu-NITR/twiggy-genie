@@ -119,7 +119,7 @@ export const tools = {
       blocked_count: z.number().int().describe('How many dishes match the request but are blocked for this user by diet or allergens'),
       blocked_matches: z.array(z.object({ id: z.string(), name: z.string(), restaurant_name: z.string(), reason: z.string() }))
         .describe('Examples of those blocked dishes with the reason. Never offer them; explain and suggest an alternative.'),
-      note: z.string().describe('Server guidance when nothing safe matches, or when the matches are only partial'),
+      note: z.string().describe('Server guidance when nothing safe matches, when the matches are only partial, or when the cheapest match is not on this page'),
       query_understood_as: z.record(z.string(), z.union([z.number(), z.string()])).optional()
         .describe('Words in query read as filters, e.g. "spicy under 300" -> {"min_spice":3,"max_price":300}. Explicit filters win.'),
       applied_rules: rulesOut,

@@ -354,13 +354,20 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
     : top.length === 0
       ? (cuisine && !cuisineInCity ? `No ${cuisine} restaurants deliver in ${city}. Say so and offer another cuisine.` : 'No dish matches these filters. Relax a filter (price, spice, ETA) or try a different dish.')
       : partialOnly ? 'No dish matches every word of the query; these match part of it.' : '';
+  // Only the first page is shown. Name the cheapest match when it is not on that page, so no agent says
+  // "the cheapest is ..." about a dish that is merely the cheapest of the ones it saw.
+  const cheapest = top.reduce<(typeof top)[number] | undefined>((m, x) => (!m || x.price < m.price ? x : m), undefined);
+  const hidden = cheapest && top.length > limit && !top.slice(0, limit).some((x) => x.price <= cheapest.price);
+  const more = hidden
+    ? `Showing ${limit} of ${top.length} matches. The cheapest match, not shown, is ${cheapest.name} at ${cheapest.restaurant_name} for ₹${cheapest.price} (dish ${cheapest.id}); search again with sort "price" to list the cheapest first.`
+    : '';
   return {
     city,
     total_matches: top.length,
     dishes: top.slice(0, limit).map(({ _m, ...rest }) => rest),
     blocked_count: exactBlocked.length,
     blocked_matches: exactBlocked.slice(0, 3).map(({ _m, ...rest }) => rest),
-    note,
+    note: [note, more].filter(Boolean).join(' '),
     ...(Object.keys(understood).length ? { query_understood_as: understood } : {}),
     applied_rules: { diet: rules.diet, avoid_allergens: rules.allergens },
   };

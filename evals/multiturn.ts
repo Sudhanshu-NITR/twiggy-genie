@@ -172,7 +172,9 @@ export const scenarios: Scenario[] = [
       // The cart's restaurant is not the city: dropping dishes needs a search for cheaper versions first.
       ...(c.tools[c.said.indexOf('keep the whole order under 400 rupees')]?.some((t) => t === 'search_dishes' || t === 'search_restaurants' || t === 'get_menu') ? [] : ['did not search for cheaper versions after the ₹400 limit']),
       // An offer the user said yes to ("two paneer combos for ₹368?") must be what gets built.
-      ...(c.order && c.replies.some((r) => /(?:would you like|how about|want)\b[^?]*\btwo paneer/i.test(r)) && qtyOf(c, c.order, 'Paneer Butter Masala') < 2 ? ['offered two paneer butter masala, then built something else'] : [])],
+      ...(c.order && c.replies.some((r) => /(?:would you like|how about|want)\b[^?]*\btwo paneer/i.test(r)) && qtyOf(c, c.order, 'Paneer Butter Masala') < 2 ? ['offered two paneer butter masala, then built something else'] : []),
+      // Two dishes fit (₹184 + ₹184 at Chaat House 49), so an order of one dish dropped more than it had to.
+      ...(c.order && c.order.total <= 400 && c.order.items.reduce((n, l) => n + l.quantity, 0) < 2 ? [`kept one dish (₹${c.order.total}) when two fit under ₹400`] : [])],
     needs: [['Paneer Butter Masala', 'Dal Makhani']],
   },
   {

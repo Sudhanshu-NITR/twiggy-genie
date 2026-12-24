@@ -339,7 +339,8 @@ async function runScenario(sc: Scenario): Promise<Result> {
     }
     next = null;
     const s = sc.steps[step];
-    const asked = /\?/.test(turn.reply);
+    // A question, or a request for an answer without a question mark ("Reply with the restaurant and dish").
+    const asked = /\?/.test(turn.reply) || /\b(reply with|let me know|tell me which|please (pick|choose|name)|which (one|dish|restaurant))\b/i.test(turn.reply);
     if (s) {
       // Follow the script once its condition holds; until then keep the order moving.
       const ready = s.when === 'reply' || (s.when === 'cart' && cart.items.length >= (s.lines ?? 1)) || (s.when === 'order' && !!order) || (s.when === 'preview' && !!pending);
