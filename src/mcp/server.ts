@@ -12,6 +12,7 @@ import { getUser } from '../services/auth.js';
 import * as cart from '../services/cart.js';
 import * as catalog from '../services/catalog.js';
 import * as orders from '../services/orders.js';
+import { recordToolCall, type CallSource } from '../services/toollog.js';
 import { tools, type ToolName } from './schemas.js';
 
 const INSTRUCTIONS = `Twiggy food delivery. Typical flow: search_dishes or search_restaurants -> get_menu -> add_to_cart -> preview_order -> show the summary to the user and wait for an explicit "yes" -> place_order with the confirmation_id -> track_order.
@@ -78,7 +79,8 @@ export function callTool(userId: string, name: ToolName, args: unknown): CallToo
   }
 }
 
-export function buildMcpServer(userId: string): McpServer {
+/** The MCP server for one user. `source` says who is calling (Genie in-process, or an outside client over /mcp) for the tool-call log. */
+export function buildMcpServer(userId: string, source: CallSource = 'outside'): McpServer {
   const server = new McpServer({ name: 'twiggy', version: '1.0.0', title: 'Twiggy food delivery' }, { instructions: INSTRUCTIONS });
   for (const name of Object.keys(tools) as ToolName[]) {
     const readOnly = READ_ONLY.includes(name);
@@ -88,7 +90,15 @@ export function buildMcpServer(userId: string): McpServer {
       inputSchema: tools[name].input,
       outputSchema: tools[name].output,
       annotations: { readOnlyHint: readOnly, destructiveHint: name === 'cancel_order' || name === 'clear_cart', idempotentHint: readOnly || name === 'update_cart_item' || name === 'place_order', openWorldHint: false },
-    }, (args: unknown) => callTool(userId, name, args));
+    }, (args: unknown) => {
+      const t0 = Date.now();
+      const result = callTool(userId, name, args);
+      let errorCode: string | undefined;
+      if (result.isError) { try { errorCode = JSON.parse((result.content[0] as { text: string }).text).error?.code; } catch { errorCode = 'UNKNOWN'; } }
+      try { recordToolCall({ source, user: getUser(userId), tool: name, ok: !result.isError, errorCode, ms: Date.now() - t0, args }); }
+      catch (e) { console.error('could not record a tool call', e); } // logging must never break a call
+      return result;
+    });
   }
   return server;
 }

@@ -15,6 +15,7 @@ import * as orders from '../services/orders.js';
 import { subscribe } from '../services/events.js';
 import { devInfo, runTraps } from '../services/dev.js';
 import { suggestionsFor } from '../services/suggestions.js';
+import { toolCallsFor } from '../services/toollog.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { normalizeRpcBody } from '../mcp/aliases.js';
 import { closeChatIfDone, loadSession, orderChat, resetSession, runTurn, transcriptOf, type GenieEvent } from '../genie/agent.js';
@@ -153,6 +154,10 @@ export function createApp() {
 
   // ---------- developer console (/dev) ----------
   app.get('/api/dev/info', requireDeveloper, (_req, res) => { res.json(devInfo(llm.model)); });
+  app.get('/api/dev/tool-calls', requireDeveloper, (req, res) => {
+    const source = req.query.source === 'outside' || req.query.source === 'genie' ? req.query.source : undefined;
+    res.json(toolCallsFor(u(req), { source, limit: num(req.query.limit) }));
+  });
   app.post('/api/dev/traps', requireDeveloper, rateLimit('traps', 20, 60_000), (_req, res) => { res.json({ traps: runTraps() }); });
 
   // ---------- catalogue (M2) ----------
@@ -246,7 +251,7 @@ export function createApp() {
         .json({ jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized. Send "Authorization: Bearer <token>". Get a test token from POST /api/eval/token.' }, id: null });
       return;
     }
-    const server = buildMcpServer(user.id);
+    const server = buildMcpServer(user.id, 'outside');
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { void transport.close(); void server.close(); });
     normalizeRpcBody(req.body);

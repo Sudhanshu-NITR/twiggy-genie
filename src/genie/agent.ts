@@ -131,7 +131,7 @@ export function resetSession(user: User): void {
 
 async function connectMcp(userId: string): Promise<Client> {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await buildMcpServer(userId).connect(serverSide);
+  await buildMcpServer(userId, 'genie').connect(serverSide);
   const client = new Client({ name: 'genie', version: '1.0.0' });
   await client.connect(clientSide);
   return client;

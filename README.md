@@ -86,6 +86,10 @@ claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Autho
 
 Errors come back as `isError: true` with `{"error": {"code", "message", "hint"}}`. Codes include `DIET_VIOLATION`, `ALLERGEN_BLOCKED`, `RESTAURANT_CLOSED`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CART_CHANGED`, `RECONFIRMATION_REQUIRED`, `BUDGET_EXCEEDED`.
 
+Free text in `query` may describe the dish as well as name it: "spicy", "mild", "cheap", "under 300" and "in 30 minutes" become filters, and the result reports how it read them (`query_understood_as`). Outside agents often send the whole request as one query.
+
+**Every tool call is logged** (`src/services/toollog.ts`): tool, hashed user, time taken, and the error code when the server refused. The developer console's **Live traffic** tab shows the calls made with test tokens, so an evaluator's agent can be watched as it runs, including which rules it ran into. Anyone can create a developer account, so real customers' calls are never shown there; in production each call also writes one line, without arguments, to the server log.
+
 ## Guardrails (in code)
 
 | Rule | Where it is enforced |
@@ -208,7 +212,7 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) a
 | `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
 | `/orders` | Past orders, newest first: track live ones, reorder delivered ones, and read the Genie chat that led to each order (read-only; a new order starts a fresh chat, so no conversation grows without end). |
 | `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
-| `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, raw tool traces. Needs a developer account (see below). |
+| `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, live MCP traffic from test tokens, raw tool traces. Needs a developer account (see below). |
 
 The customer pages use plain language only. Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
 

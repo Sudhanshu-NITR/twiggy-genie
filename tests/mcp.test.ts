@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { initDb } from '../src/db/index.js';
 import { createApp } from '../src/http/app.js';
+import { signup } from '../src/services/auth.js';
 
 let server: Server;
 let base: string;
@@ -122,5 +123,32 @@ describe('MCP server over Streamable HTTP', () => {
     const body = (await res.json()) as any;
     expect(res.status).toBe(200);
     expect(body.restaurants.every((r: any) => r.city === 'Pune' && r.cuisine === 'Street Food' && r.eta_minutes <= 40)).toBe(true);
+  });
+});
+
+describe('tool-call log', () => {
+  it('records outside calls with their error codes, and shows developers only test users and their own', async () => {
+    const dev = signup({ name: 'Dev', email: 'log-dev@x.io', password: 'password1', role: 'developer' });
+    const outsider = await connect({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+    await outsider.call('search_dishes', { query: 'spicy under 300' });
+    await outsider.call('add_to_cart', { dish_id: 'D0002', quantity: 1 }); // non-veg for a veg user: refused
+    const res = await fetch(`${base}/api/dev/tool-calls?source=outside`, { headers: { authorization: `Bearer ${dev.token}` } });
+    expect(res.status).toBe(200);
+    const log = (await res.json()) as any;
+    const [refused, searched] = log.calls;
+    expect(refused).toMatchObject({ source: 'outside', test_user: true, tool: 'add_to_cart', ok: false, error_code: 'DIET_VIOLATION' });
+    expect(searched).toMatchObject({ tool: 'search_dishes', ok: true });
+    expect(searched.args).toContain('spicy under 300');
+    expect(log.last_24h.by_error.find((e: any) => e.code === 'DIET_VIOLATION').calls).toBeGreaterThanOrEqual(1);
+
+    // A real customer's calls are not visible to a developer account.
+    const customer = signup({ name: 'C', email: 'log-c@x.io', password: 'password1', diet: 'veg', city: 'Bengaluru' });
+    const c = new Client({ name: 'c', version: '1' });
+    await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${customer.token}` } } }));
+    await c.callTool({ name: 'view_cart', arguments: {} });
+    const after = (await (await fetch(`${base}/api/dev/tool-calls`, { headers: { authorization: `Bearer ${dev.token}` } })).json()) as any;
+    expect(after.calls.some((x: any) => x.tool === 'view_cart' && !x.test_user)).toBe(false);
+    // Customers cannot read the log at all.
+    expect((await fetch(`${base}/api/dev/tool-calls`, { headers: { authorization: `Bearer ${customer.token}` } })).status).toBe(403);
   });
 });

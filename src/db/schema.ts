@@ -131,6 +131,22 @@ CREATE TABLE IF NOT EXISTS order_chats (
   updated_at INTEGER NOT NULL
 );
 
+-- One row per MCP tool call (Genie's and outside agents'), for the developer console's live traffic view.
+-- No foreign key: the record outlives a deleted test user.
+CREATE TABLE IF NOT EXISTS tool_calls (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  at         INTEGER NOT NULL,
+  source     TEXT NOT NULL CHECK (source IN ('outside','genie')),
+  user_id    TEXT NOT NULL,
+  is_eval    INTEGER NOT NULL,
+  tool       TEXT NOT NULL,
+  ok         INTEGER NOT NULL,
+  error_code TEXT,
+  ms         INTEGER NOT NULL,
+  args       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS tool_calls_at ON tool_calls(at);
+
 -- Group orders: friends add items from a shared link, the host pulls them into their own cart.
 CREATE TABLE IF NOT EXISTS group_orders (
   code          TEXT PRIMARY KEY,

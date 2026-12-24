@@ -12,7 +12,73 @@ interface Info { mcp: { path: string; transport: string; tools: string[] }; llm:
 interface Trap { id: string; name: string; expectation: string; held: boolean; outcome: string; steps: Array<{ tool: string; args: unknown; ok: boolean; result: unknown }> }
 interface Trace { at: number; text: string; steps: RawStep[]; stats: { tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number } | null }
 
-const TABS = ['Evals', 'MCP connect', 'Traces'] as const;
+interface ToolCall { at: number; source: 'outside' | 'genie'; user: string; test_user: boolean; tool: string; ok: boolean; error_code: string | null; ms: number; args: string }
+interface ToolLog { calls: ToolCall[]; last_24h: { calls: number; errors: number; users: number; avg_ms: number; by_tool: Array<{ tool: string; calls: number; errors: number }>; by_error: Array<{ code: string; calls: number }> } }
+
+const TABS = ['Evals', 'MCP connect', 'Live traffic', 'Traces'] as const;
+
+/** Every MCP tool call on this server by test users (and you), newest first. Refreshes while open. */
+function LiveTraffic() {
+  const [source, setSource] = useState<'outside' | 'genie' | 'all'>('outside');
+  const [log, setLog] = useState<ToolLog | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    const load = () => api<ToolLog>(`/api/dev/tool-calls?limit=200${source === 'all' ? '' : `&source=${source}`}`)
+      .then((l) => { if (alive) { setLog(l); setError(''); } }).catch((e) => { if (alive) setError((e as Error).message); });
+    load();
+    const t = setInterval(load, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [source]);
+  const d = log?.last_24h;
+  const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+      <Tile span="col-span-2 lg:col-span-12">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[15px] font-bold">Live MCP traffic</p>
+            <p className="text-[13px] text-mute mt-1">Every tool call made with a test token from <span className="dev">/api/eval/token</span> (and your own), newest first, refreshed every 5 seconds. "Outside" is any MCP client over <span className="dev">/mcp</span>, such as an evaluator's agent; "Genie" is our own agent. Real customers' calls are never shown here.</p>
+          </div>
+          <div className="segmented flex gap-1 text-[13px] font-semibold" role="tablist" aria-label="Source">
+            {(['outside', 'genie', 'all'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={source === x} onClick={() => setSource(x)} className={cx('rounded-full px-4 py-1.5', source === x ? 'text-ink' : 'text-mute hover:text-ink')}>{x === 'outside' ? 'Outside agents' : x === 'genie' ? 'Genie' : 'All'}</button>)}
+          </div>
+        </div>
+        {error && <p role="alert" className="text-[13px] text-chilli-ink font-semibold mt-3 dev">{error}</p>}
+      </Tile>
+      <Big label="Calls, last 24 h">{d ? d.calls : '…'}</Big>
+      <Big label="Refused by the server" tone={d && d.errors ? 'chilli' : undefined}>{d ? d.errors : '…'}</Big>
+      <Big label="Test users">{d ? d.users : '…'}</Big>
+      <Big label="Avg time per call">{d ? d.avg_ms : '…'}<Small>ms</Small></Big>
+      {d && d.by_error.length > 0 && (
+        <Tile span="col-span-2 lg:col-span-12">
+          <p className="text-[12px] font-semibold text-mute">Why calls were refused (last 24 h)</p>
+          <div className="mt-2 flex flex-wrap gap-2">{d.by_error.map((e) => <span key={e.code} className="dev text-[12px] rounded-full bg-chilli/10 text-chilli-ink font-bold px-2.5 py-1">{e.code} × {e.calls}</span>)}</div>
+        </Tile>
+      )}
+      <Tile span="col-span-2 lg:col-span-12" className="overflow-x-auto">
+        {!log ? <p className="text-[13px] text-mute">Loading…</p> : log.calls.length === 0 ? (
+          <p className="text-[13px] text-mute">No calls yet. Get a test token on the MCP connect tab and point any MCP client at this server; its calls appear here.</p>
+        ) : (
+          <div className="text-[12.5px] min-w-[760px]">
+            <div className="grid grid-cols-[76px_72px_84px_140px_150px_56px_minmax(0,1fr)] gap-3 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-mute border-b border-line"><span>Time</span><span>Source</span><span>User</span><span>Tool</span><span>Result</span><span>ms</span><span>Arguments</span></div>
+            {log.calls.map((c, i) => (
+              <div key={`${c.at}-${i}`} className={cx('grid grid-cols-[76px_72px_84px_140px_150px_56px_minmax(0,1fr)] gap-3 px-3 py-2 border-b border-line', !c.ok && 'bg-chilli/5')}>
+                <span className="dev text-mute">{time(c.at)}</span>
+                <span className="font-semibold">{c.source === 'outside' ? 'Outside' : 'Genie'}</span>
+                <span className="dev text-mute">{c.user}{c.test_user ? '' : ' (you)'}</span>
+                <span className="dev font-bold">{c.tool}</span>
+                <span className={cx('dev font-bold', c.ok ? 'text-leaf-ink' : 'text-chilli-ink')}>{c.ok ? 'ok' : c.error_code ?? 'error'}</span>
+                <span className="dev text-mute">{c.ms}</span>
+                <span className="dev text-mute [overflow-wrap:anywhere]">{c.args}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Tile>
+    </div>
+  );
+}
 
 function Big({ label, children, tone, span = 'col-span-1 lg:col-span-3' }: { label: string; children: React.ReactNode; tone?: 'leaf' | 'chilli'; span?: string }) {
   return <section className={cx('tile p-5 min-h-[150px] flex flex-col justify-between', span)}><p className="text-[12px] font-semibold text-mute">{label}</p><p className={cx('text-[44px] lg:text-[52px] font-extrabold leading-none tracking-tight', tone === 'leaf' && 'text-leaf-ink', tone === 'chilli' && 'text-chilli-ink')}>{children}</p></section>;
@@ -80,7 +146,7 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
             <Tile span="col-span-2 lg:col-span-12">
               <p className="text-[15px] font-bold">No eval run on this server yet</p>
               <p className="text-[13px] text-mute mt-1">Evals need a model key and cost tokens, so they run from the terminal, not from this page. Results land in <span className="dev">evals/results/latest.json</span> and show up here.</p>
-              <pre className="mt-3 rounded-inner bg-ink text-cream dark:bg-tile-2 dark:text-ink dark:border dark:border-line dev text-[12px] leading-5 p-3 overflow-x-auto">npm run eval                 # all 50 (40 intents + 10 multi-turn){'\n'}npm run eval -- --ids 1-10   # a subset</pre>
+              <pre className="mt-3 rounded-inner bg-ink text-cream dark:bg-tile-2 dark:text-ink dark:border dark:border-line dev text-[12px] leading-5 p-3 overflow-x-auto">npm run eval                 # all 62 (40 intents + 22 multi-turn){'\n'}npm run eval -- --agent mcp  # an outside agent over MCP{'\n'}npm run eval -- --ids 1-10   # a subset</pre>
             </Tile>
           )}
 
@@ -169,6 +235,8 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
           </Tile>
         </div>
       )}
+
+      {tab === 'Live traffic' && <LiveTraffic />}
 
       {tab === 'Traces' && (
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
