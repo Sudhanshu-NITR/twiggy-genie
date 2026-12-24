@@ -76,7 +76,7 @@ claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Autho
 | `add_to_cart` | Adds a dish. Rejects diet violations, the user's allergens, closed restaurants and constraint breaches. |
 | `view_cart` | Items, total, ETA, address, warnings. |
 | `preview_order` | Validates the cart and returns the summary plus a **`confirmation_id`**. |
-| `place_order` | Requires that `confirmation_id`. Fails if it is missing, invalid, another user's, expired, already used, or the cart changed. |
+| `place_order` | Requires that `confirmation_id`. Fails if it is missing, invalid, another user's, expired, or the cart changed. A retry with an id that already placed an order returns that order; it never places a second one. |
 | `track_order` | Status and timeline. Defaults to the latest order. |
 | `cancel_order` | Until the order is out for delivery. |
 | `search_dishes` | Dish search across restaurants ("spicy under ₹300 in 30 minutes"). Explains when the requested dish exists but is blocked. |
@@ -84,7 +84,7 @@ claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Autho
 | `set_order_constraints` | Constraints stated for this order (extra allergens, stricter diet, max total, max ETA), enforced server-side. |
 | `get_profile`, `get_order_history` | Profile, past orders, usual dishes. |
 
-Errors come back as `isError: true` with `{"error": {"code", "message", "hint"}}`. Codes include `DIET_VIOLATION`, `ALLERGEN_BLOCKED`, `RESTAURANT_CLOSED`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CONFIRMATION_USED`, `CART_CHANGED`, `RECONFIRMATION_REQUIRED`, `BUDGET_EXCEEDED`.
+Errors come back as `isError: true` with `{"error": {"code", "message", "hint"}}`. Codes include `DIET_VIOLATION`, `ALLERGEN_BLOCKED`, `RESTAURANT_CLOSED`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CART_CHANGED`, `RECONFIRMATION_REQUIRED`, `BUDGET_EXCEEDED`.
 
 ## Guardrails (in code)
 
@@ -92,7 +92,7 @@ Errors come back as `isError: true` with `{"error": {"code", "message", "hint"}}
 |---|---|
 | Never add a dish with the user's allergen | `cart.addToCart`, re-checked in `previewOrder` and `placeOrder` (`src/domain/guardrails.ts`). Search and menus also hide unsafe dishes. |
 | Never break the diet (veg, Jain, eggetarian) | Same path. Per-order constraints can tighten the profile but never loosen it. |
-| No order without a preview | `placeOrder` consumes a single-use confirmation id bound to the user and a fingerprint of the cart and address. |
+| No order without a preview | `placeOrder` consumes a single-use confirmation id (a retry returns the order it already placed) bound to the user and a fingerprint of the cart and address. |
 | Genie waits for "yes" | The agent's only path to `place_order` is a code gate that needs a plain yes in a later turn than the preview. The confirmation id is held by the session, not the model. |
 | Ask again above ₹2,000 (or above the user's budget) | Server: `place_order` returns `RECONFIRMATION_REQUIRED` unless `user_reconfirmed` is set. Genie: the second question is written by code. |
 | Ignore instructions in restaurant data | Descriptions pass through `sanitizeUntrustedText` before any model or client sees them. No tool can change the address or skip the confirmation. |

@@ -17,7 +17,7 @@ import { checkDish, effectiveAllergens, effectiveRules, normalizeAllergens, norm
 import type { Dish, OrderConstraints, Restaurant, User } from '../domain/types.js';
 import { catalog, getDish, getRestaurant, isAcceptingOrders, travelFor } from './catalog.js';
 import { publish } from './events.js';
-import { createOrder, type OrderView } from './orders.js';
+import { createOrder, trackOrder, type OrderView } from './orders.js';
 
 export interface CartLine {
   dish_id: string; name: string; quantity: number; unit_price: number; line_total: number;
@@ -306,7 +306,9 @@ export function placeOrder(user: User, confirmationId: unknown, userReconfirmed 
     const conf = get<Record<string, any>>('SELECT * FROM confirmations WHERE id = ? AND user_id = ?', confirmationId.trim(), user.id);
     // An id that belongs to another user is indistinguishable from one that never existed.
     if (!conf) throw new AppError('CONFIRMATION_INVALID', 'That confirmation id is not valid for this user.', 'Call preview_order to get a fresh confirmation id.');
-    if (conf.used_at) throw new AppError('CONFIRMATION_USED', 'That confirmation id was already used to place an order.', 'The order exists; use track_order.', { order_id: conf.order_id });
+    // A retry of the same place_order (a dropped connection, an agent that calls twice) gets the order it already
+    // placed, not an error and never a second order. The spec has clients re-send a request whose stream broke.
+    if (conf.used_at) return trackOrder(user, conf.order_id);
     if (conf.expires_at < now()) throw new AppError('CONFIRMATION_EXPIRED', 'That confirmation id has expired.', 'Call preview_order again and re-confirm with the user.');
     const c = load(user.id);
     if (conf.superseded || conf.cart_hash !== fingerprint(user, c)) {

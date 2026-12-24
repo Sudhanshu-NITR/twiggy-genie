@@ -33,7 +33,7 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   view_cart: "Show the user's current cart: items, total, ETA, delivery address and any warnings.",
   set_order_constraints: 'Record constraints the user stated for this order so the server enforces them: extra allergens to avoid, a stricter diet, a maximum total, a maximum delivery time. Call this before searching whenever the user mentions one.',
   preview_order: 'Validate the cart and return the order summary plus a confirmation_id. Always show the summary (items, total, ETA, address) to the user and wait for an explicit yes. This does NOT place the order.',
-  place_order: 'Place the order. Requires the confirmation_id from the latest preview_order; fails if it is missing, invalid, expired, already used, or the cart changed since the preview. Only call after the user explicitly confirmed the preview.',
+  place_order: 'Place the order. Requires the confirmation_id from the latest preview_order; fails if it is missing, invalid, expired, or the cart changed since the preview. Calling it again with an id that already placed an order returns that same order (safe to retry); it never places a second one. Only call after the user explicitly confirmed the preview.',
   track_order: 'Get the live status of an order (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED) with its timeline. Defaults to the most recent order.',
   cancel_order: 'Cancel an order. Possible while it is PLACED, ACCEPTED or PREPARING; not once it is OUT_FOR_DELIVERY or DELIVERED.',
   get_profile: "The user's saved diet, allergens, default budget, city and delivery address.",
@@ -87,7 +87,7 @@ export function buildMcpServer(userId: string): McpServer {
       description: DESCRIPTIONS[name],
       inputSchema: tools[name].input,
       outputSchema: tools[name].output,
-      annotations: { readOnlyHint: readOnly, destructiveHint: name === 'cancel_order' || name === 'clear_cart', idempotentHint: readOnly, openWorldHint: false },
+      annotations: { readOnlyHint: readOnly, destructiveHint: name === 'cancel_order' || name === 'clear_cart', idempotentHint: readOnly || name === 'update_cart_item' || name === 'place_order', openWorldHint: false },
     }, (args: unknown) => callTool(userId, name, args));
   }
   return server;

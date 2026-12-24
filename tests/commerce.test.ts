@@ -201,13 +201,13 @@ describe('confirmation id (M3)', () => {
     const moved = auth.updateProfile(user.id, { address: 'Somewhere else' });
     expect(code(() => cart.placeOrder(moved, p3.confirmation_id))).toBe('CART_CHANGED');
   });
-  it('is single use', () => {
+  it('is single use: a retry returns the same order, never a second one', () => {
     const user = evalUser();
     cart.addToCart(user, 'D0001');
     const p = cart.previewOrder(user);
     const order = cart.placeOrder(user, p.confirmation_id);
     expect(order.status).toBe('PLACED');
-    expect(code(() => cart.placeOrder(user, p.confirmation_id))).toBe('CONFIRMATION_USED');
+    expect(cart.placeOrder(user, p.confirmation_id).order_id).toBe(order.order_id);
     expect(orders.listOrders(user).length).toBe(1);
     expect(cart.viewCart(user).items).toEqual([]);
   });
@@ -287,5 +287,26 @@ describe('order lifecycle and isolation', () => {
     const user = evalUser();
     place(user); place(user);
     expect(orders.usuals(user).usual_dishes[0]).toMatchObject({ dish_id: 'D0001', times_ordered: 2, restaurant_id: 'R001' });
+  });
+});
+
+describe('free-text queries that describe a dish', () => {
+  it('reads spicy, mild, cheap, prices and minutes as filters', async () => {
+    const { interpretQuery } = await import('../src/services/catalog.js');
+    expect(interpretQuery({ query: 'spicy under 300 in 30 minutes' })).toEqual({ f: { query: undefined, min_spice: 3, max_price: 300, max_eta_minutes: 30 }, understood: { min_spice: 3, max_price: 300, max_eta_minutes: 30 } });
+    expect(interpretQuery({ query: 'something not too spicy' }).f.max_spice).toBe(2);
+    expect(interpretQuery({ query: 'cheap paneer' }).f).toMatchObject({ query: 'paneer', sort: 'price' });
+    expect(interpretQuery({ query: 'biryani ₹250' }).f).toMatchObject({ query: 'biryani', max_price: 250 });
+    expect(interpretQuery({ query: 'Spice Junction 13' }).understood).toEqual({});
+    expect(interpretQuery({ query: 'paneer biryani' }).understood).toEqual({});
+    expect(interpretQuery({ query: 'spicy', min_spice: 4 }).f.min_spice).toBe(4); // explicit filters win
+  });
+  it('the brief\'s headline request typed as one query finds safe dishes', () => {
+    const user = evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+    const r = catalog.searchDishes(user, { query: 'something spicy under 300 that arrives in 30 minutes' });
+    expect(r.total_matches).toBeGreaterThan(0);
+    expect(r.query_understood_as).toEqual({ min_spice: 3, max_price: 300, max_eta_minutes: 30 });
+    for (const d of r.dishes) { expect(d.spice_level).toBeGreaterThanOrEqual(3); expect(d.price).toBeLessThanOrEqual(300); expect(d.eta_minutes).toBeLessThanOrEqual(30); expect(d.allergens).not.toContain('peanut'); }
+    expect(catalog.searchRestaurants(user, { query: 'spicy under 300' }).total_matches).toBeGreaterThan(0);
   });
 });

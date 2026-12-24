@@ -83,7 +83,9 @@ describe('MCP server over Streamable HTTP', () => {
     const placed = await call('place_order', { confirmation_id: preview.body.confirmation_id });
     expect(placed.ok).toBe(true);
     expect(placed.body.order).toMatchObject({ status: 'PLACED', total: 343 });
-    expect((await call('place_order', { confirmation_id: preview.body.confirmation_id })).body.error.code).toBe('CONFIRMATION_USED');
+    const retried = await call('place_order', { confirmation_id: preview.body.confirmation_id });
+    expect(retried.ok).toBe(true); // a retry returns the same order, it does not place a second one
+    expect(retried.body.order.order_id).toBe(placed.body.order.order_id);
 
     const tracked = await call('track_order', {});
     expect(tracked.body.order.order_id).toBe(placed.body.order.order_id);

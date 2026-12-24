@@ -69,7 +69,9 @@ const first = await a.call('place_order', { confirmation_id: preview2.body.confi
 check('place_order asks again when over budget', !first.ok && first.body.error.code === 'RECONFIRMATION_REQUIRED');
 const placed = await a.call('place_order', { confirmation_id: preview2.body.confirmation_id, user_reconfirmed: true });
 check('place_order succeeds with a valid confirmation id', placed.ok && placed.body.order.status === 'PLACED', placed.body.order?.order_id);
-check('confirmation id is single use', !(await a.call('place_order', { confirmation_id: preview2.body.confirmation_id, user_reconfirmed: true })).ok);
+const again = await a.call('place_order', { confirmation_id: preview2.body.confirmation_id, user_reconfirmed: true });
+const history = await a.call('get_order_history', {});
+check('a retried place_order returns the same order, never a second one', again.ok && again.body.order.order_id === placed.body.order.order_id && history.body.orders.length === 1);
 const track = await a.call('track_order', { order_id: placed.body.order.order_id });
 check('track_order', track.ok && ['PLACED', 'ACCEPTED'].includes(track.body.order.status), track.body.order.status);
 check("another user cannot track this user's order", !(await b.call('track_order', { order_id: placed.body.order.order_id })).ok);

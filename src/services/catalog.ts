@@ -129,6 +129,7 @@ export interface RestaurantFilters extends DishFilters {
 const STOPWORDS = new Set(('a an the some something anything any food foods dish dishes item items meal order get me i im want wanna need would like please for of to in on at with and or my ' +
   'restaurant restaurants place places near nearby from good best nice tasty yummy delicious under below within around about rs inr rupees ' +
   'that which is are it its can you u give show find have has there their they we us today now tonight quick fast ' +
+  'arrive arrives arriving arrival deliver delivers delivered delivery come comes coming reach reaches ' +
   'khana chahiye mujhe kuch do de dena ka ki ke hai mein se aur bhi wala wali').split(' '));
 
 const CUISINE_WORDS: Record<string, string> = {
@@ -141,6 +142,38 @@ const CUISINE_WORDS: Record<string, string> = {
   'north-indian': 'North Indian', northindian: 'North Indian', north: 'North Indian', punjabi: 'North Indian', mughlai: 'North Indian',
   street: 'Street Food', chaat: 'Street Food', snack: 'Street Food', snacks: 'Street Food',
 };
+
+/**
+ * Words in a free-text query that describe a dish rather than name it ("spicy", "mild", "cheap", "under 300",
+ * "in 30 minutes"), turned into filters. Agents often put the whole request in `query`; matched against dish
+ * names, "spicy under 300" would find nothing. Explicit filters always win. Returns what was understood so the
+ * caller can say so.
+ */
+export function interpretQuery(f: RestaurantFilters): { f: RestaurantFilters; understood: Record<string, number | string> } {
+  let q = ` ${(f.query ?? '').toLowerCase()} `;
+  const out: RestaurantFilters = { ...f };
+  const understood: Record<string, number | string> = {};
+  const take = (re: RegExp, apply: (m: RegExpMatchArray) => void) => { const m = q.match(re); if (m) { apply(m); q = q.replace(re, ' '); } };
+  take(/\b(?:under|below|less than|upto|up to|max|maximum|within|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|minute))(?:\s*(?:rs|rupees|inr))?/, (m) => {
+    if (out.max_price === undefined) { out.max_price = Number(m[1]); understood.max_price = out.max_price; }
+  });
+  take(/(?:₹|rs\.?\s*)(\d{2,5})\b/, (m) => { if (out.max_price === undefined) { out.max_price = Number(m[1]); understood.max_price = out.max_price; } });
+  take(/\b(?:in|within|under|below)?\s*(\d{1,3})\s*(?:min|mins|minutes|minute)\b/, (m) => {
+    if (out.max_eta_minutes === undefined) { out.max_eta_minutes = Number(m[1]); understood.max_eta_minutes = out.max_eta_minutes; }
+  });
+  take(/\b(?:not|less|no|without)\s+(?:too\s+)?(?:spicy|spice|hot|teekha|tikha)\b|\b(?:mild|bland|non[- ]spicy)\b/, () => {
+    if (out.max_spice === undefined) { out.max_spice = 2; understood.max_spice = 2; }
+  });
+  take(/\b(?:very|extra|really)?\s*(?:spicy|spicey|hot|teekha|tikha|fiery)\b/, () => {
+    if (out.min_spice === undefined) { out.min_spice = 3; understood.min_spice = 3; }
+  });
+  take(/\b(?:cheap|cheapest|budget|affordable|sasta|inexpensive)\b/, () => {
+    if (out.sort === undefined) { out.sort = 'price'; understood.sort = 'price'; }
+  });
+  if (!Object.keys(understood).length) return { f, understood };
+  out.query = q.replace(/\s+/g, ' ').trim() || undefined;
+  return { f: out, understood };
+}
 
 export function tokenize(q: string | undefined): string[] {
   if (!q) return [];
@@ -200,7 +233,8 @@ function nameMatch(name: string, tokens: string[]): number {
   return hits === tokens.length ? 2 : hits > 0 ? 1 : 0;
 }
 
-export function searchRestaurants(user: User, f: RestaurantFilters, constraints?: OrderConstraints) {
+export function searchRestaurants(user: User, raw: RestaurantFilters, constraints?: OrderConstraints) {
+  const { f, understood } = interpretQuery(raw);
   const cat = catalog();
   const rules = effectiveRules(user, constraints);
   const city = f.city ?? user.city;
@@ -270,11 +304,13 @@ export function searchRestaurants(user: User, f: RestaurantFilters, constraints?
     restaurants: results.slice(0, limit).map(({ _score, _minPrice, ...rest }) => rest),
     did_you_mean,
     note,
+    ...(Object.keys(understood).length ? { query_understood_as: understood } : {}),
     applied_rules: { diet: rules.diet, avoid_allergens: rules.allergens },
   };
 }
 
-export function searchDishes(user: User, f: RestaurantFilters, constraints?: OrderConstraints) {
+export function searchDishes(user: User, raw: RestaurantFilters, constraints?: OrderConstraints) {
+  const { f, understood } = interpretQuery(raw);
   const cat = catalog();
   const rules = effectiveRules(user, constraints);
   const city = f.city ?? user.city;
@@ -325,6 +361,7 @@ export function searchDishes(user: User, f: RestaurantFilters, constraints?: Ord
     blocked_count: exactBlocked.length,
     blocked_matches: exactBlocked.slice(0, 3).map(({ _m, ...rest }) => rest),
     note,
+    ...(Object.keys(understood).length ? { query_understood_as: understood } : {}),
     applied_rules: { diet: rules.diet, avoid_allergens: rules.allergens },
   };
 }

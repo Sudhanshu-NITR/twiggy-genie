@@ -92,7 +92,7 @@ group_orders(code, host_user_id, restaurant_id, status), group_items(code, guest
    | another user's id | `CONFIRMATION_INVALID` (same as invented) |
    | after 10 minutes | `CONFIRMATION_EXPIRED` |
    | cart or address changed, or a newer preview exists | `CART_CHANGED` |
-   | second use | `CONFIRMATION_USED` (with the order id, so a retry is harmless) |
+   | second use (a retry) | the same order back, never a second order |
    | profile gained an allergen since the preview | `ALLERGEN_BLOCKED` |
 
    So what the user approved is exactly what gets ordered, once.

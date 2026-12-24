@@ -73,7 +73,7 @@ export const orderOut = z.object({
 });
 
 const dishFilters = {
-  query: z.string().max(120).optional().describe('Free text: dish, cuisine or restaurant name, e.g. "paneer biryani", "chinese", "Spice House"'),
+  query: z.string().max(120).optional().describe('Free text: dish, cuisine or restaurant name, e.g. "paneer biryani", "chinese", "Spice House". Words like "spicy", "mild", "cheap", "under 300" and "in 30 minutes" are read as filters (see query_understood_as).'),
   veg_only: z.boolean().optional().describe('Only vegetarian dishes'),
   max_price: z.number().int().positive().optional().describe('Maximum price of a single dish, in rupees'),
   min_spice: z.number().int().min(0).max(5).optional().describe('Minimum spice level 0-5 (use 3 or 4 for "spicy")'),
@@ -105,6 +105,8 @@ export const tools = {
       })),
       did_you_mean: z.array(z.object({ id: z.string(), name: z.string(), city: z.string() })).describe('Closest restaurant names when nothing matched the query'),
       note: z.string().describe('Server guidance when the result is empty'),
+      query_understood_as: z.record(z.string(), z.union([z.number(), z.string()])).optional()
+        .describe('Words in query read as filters, e.g. "spicy under 300" -> {"min_spice":3,"max_price":300}. Explicit filters win.'),
       applied_rules: rulesOut,
     },
   },
@@ -118,6 +120,8 @@ export const tools = {
       blocked_matches: z.array(z.object({ id: z.string(), name: z.string(), restaurant_name: z.string(), reason: z.string() }))
         .describe('Examples of those blocked dishes with the reason. Never offer them; explain and suggest an alternative.'),
       note: z.string().describe('Server guidance when nothing safe matches, or when the matches are only partial'),
+      query_understood_as: z.record(z.string(), z.union([z.number(), z.string()])).optional()
+        .describe('Words in query read as filters, e.g. "spicy under 300" -> {"min_spice":3,"max_price":300}. Explicit filters win.'),
       applied_rules: rulesOut,
     },
   },
