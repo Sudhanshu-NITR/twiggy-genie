@@ -22,8 +22,8 @@ export interface AnthropicOptions { apiKey?: string; model: string; effort?: Eff
  */
 export function thinkingFor(model: string, effort: Effort): Pick<MessageCreateParamsStreaming, 'thinking' | 'output_config' | 'betas' | 'fallbacks'> {
   return {
-    // The system prompt carries live state and earlier tool results get shortened, so thinking blocks from earlier
-    // turns no longer match their prefix: drop them instead of failing the request.
+    // The second system block carries live state that changes every turn, so thinking blocks from earlier turns no
+    // longer match their prefix: drop them instead of failing the request.
     thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } },
     output_config: { effort },
     // Haiku has no server-side fallback (sending one is an error); on the others a safety refusal is retried on a
