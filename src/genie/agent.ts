@@ -353,7 +353,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     // --- 3. model loop ---
     if (!skipModel) {
       const fresh = getUser(user.id);
-      const liveState = stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary, latestOrder: listOrders(fresh, 1)[0] });
+      const liveState = stateBlock({ user: fresh, cart: cartSvc.viewCart(fresh), usuals: usuals(fresh), pending: state.pending, hints, weather: peekWeather(fresh.city)?.summary, recentOrders: listOrders(fresh, 3) });
       const defs = await toolDefs(client);
       for (let step = 0; step < MAX_STEPS; step++) {
         const lastStep = step === MAX_STEPS - 1;

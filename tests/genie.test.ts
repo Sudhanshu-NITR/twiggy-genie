@@ -16,6 +16,23 @@ async function turn(userId: string, text: string, llm: ScriptedLlm) {
   return { events, stats, reply, types: events.map((e) => e.type) };
 }
 
+describe('Genie sees every recent order live', () => {
+  it('lists a delivered first order and a cancellable second one, so it does not call the first one active', async () => {
+    const user = evalUser();
+    const order = () => { cart.addToCart(getUser(user.id), 'D0001'); return cart.placeOrder(getUser(user.id), cart.previewOrder(getUser(user.id)).confirmation_id); };
+    const first = order();
+    advanceClock(3 * 3600_000); // the first order is long delivered
+    const second = order();
+    const llm = new ScriptedLlm(['Which one?']);
+    await turn(user.id, 'cancel my order', llm);
+    const sys = llm.requests[0]!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    const line = (id: string) => sys.split('\n').find((l) => l.includes(id)) ?? '';
+    expect(line(second.order_id)).toMatch(/status PLACED.*can be cancelled/);
+    expect(line(first.order_id)).toMatch(/status DELIVERED.*can no longer be cancelled/);
+    expect(sys.indexOf(second.order_id)).toBeLessThan(sys.indexOf(first.order_id)); // newest first
+  });
+});
+
 describe('Genie confirmation gate (in code)', () => {
   it('holds back place_order in the same reply as the preview, then places it on "yes"', async () => {
     const user = evalUser();
@@ -40,7 +57,7 @@ describe('Genie confirmation gate (in code)', () => {
     // Later turns see the order's live status in STATE, so the model never repeats a stale one from the history.
     await turn(user.id, 'where is my order?', llm);
     const sys = llm.requests[llm.requests.length - 1]!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
-    expect(sys).toContain(`Latest order (live`);
+    expect(sys).toContain('Orders (live');
     expect(sys).toContain(t2.stats.order_id!);
 
     // The conversation is kept with the order, read-only, and outlives a fresh chat.
