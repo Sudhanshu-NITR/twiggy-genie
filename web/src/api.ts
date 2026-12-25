@@ -12,8 +12,10 @@ export interface Order {
 }
 export interface Preview { confirmation_id: string; expires_at: string; expires_in_seconds: number; cart: Cart; total: number; eta_minutes: number; requires_reconfirmation: boolean; reconfirmation_reasons: string[] }
 export interface Group {
-  code: string; status: string; host_name: string; restaurant: { id: string; name: string; cuisine: string; city: string; rating: number };
-  items: Array<{ id: number; guest_name: string; dish_id: string; name: string; quantity: number; line_total: number }>; total: number;
+  code: string; status: string; host_name: string; host_rules: string; restaurant: { id: string; name: string; cuisine: string; city: string; rating: number };
+  /** blocked: why the dish no longer fits the host's food rules ("not vegetarian"); such lines are left out of the total and the cart. */
+  items: Array<{ id: number; guest_name: string; dish_id: string; name: string; quantity: number; line_total: number; blocked?: string }>; total: number;
+  hidden_count?: number;
   menu?: Array<{ id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number; rating: number }>;
 }
 

@@ -4,14 +4,15 @@ import { api, go, rupees, type Cart, type Group, type User } from './api';
 import { allergen, friendlyError, plural } from './copy';
 import { Avatar, HelpTip, Logo, PillButton, Spice, StatTile, ThemeToggle, Tick, Tile, VegMark, cx } from './ui';
 
-interface Person { name: string; you: boolean; lines: Array<{ label: string; amount: number }>; amount: number }
+interface Person { name: string; you: boolean; lines: Array<{ label: string; amount: number }>; amount: number; blocked: number }
 
 function people(group: Group, cart: Cart | null): Person[] {
   const mine = cart?.restaurant?.id === group.restaurant.id ? cart.items : [];
-  const out: Person[] = [{ name: 'You', you: true, lines: mine.map((i) => ({ label: `${i.name} ×${i.quantity}`, amount: i.line_total })), amount: mine.reduce((s, i) => s + i.line_total, 0) }];
+  const out: Person[] = [{ name: 'You', you: true, lines: mine.map((i) => ({ label: `${i.name} ×${i.quantity}`, amount: i.line_total })), amount: mine.reduce((s, i) => s + i.line_total, 0), blocked: 0 }];
   for (const i of group.items) {
     let p = out.find((x) => !x.you && x.name === i.guest_name);
-    if (!p) out.push((p = { name: i.guest_name, you: false, lines: [], amount: 0 }));
+    if (!p) out.push((p = { name: i.guest_name, you: false, lines: [], amount: 0, blocked: 0 }));
+    if (i.blocked) { p.blocked++; continue; } // listed separately as "won't be added"
     p.lines.push({ label: `${i.name} ×${i.quantity}`, amount: i.line_total }); p.amount += i.line_total;
   }
   return out;
@@ -24,6 +25,7 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
   if (!group) return <Tile span=""><h1 className="text-[22px] font-extrabold">This group order is finished</h1><p className="text-mute mt-2">Everything has moved to your cart.</p><PillButton className="mt-4" onClick={() => go('/')}>Back to Genie</PillButton></Tile>;
   const link = `${location.origin}/g/${group.code}`;
   const ps = people(group, cart);
+  const blocked = group.items.filter((i) => i.blocked);
   const total = ps.reduce((s, p) => s + p.amount, 0);
   const eaters = ps.filter((p) => p.amount > 0).length || 1;
   const bring = async () => {
@@ -48,7 +50,7 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
               <li key={p.name} className="flex items-center gap-4 py-4 border-b border-line last:border-0">
                 <Avatar name={p.name} size={44} dim={!p.amount} />
                 <div className="flex-1 min-w-0"><div className="font-bold text-[15px]">{p.name}</div>
-                  <div className="text-[13.5px] text-mute">{p.lines.length ? p.lines.map((l) => l.label).join(', ') : p.you ? 'Nothing in your cart from here yet' : 'still choosing…'}</div></div>
+                  <div className="text-[13.5px] text-mute">{p.lines.length ? p.lines.map((l) => l.label).join(', ') : p.you ? 'Nothing in your cart from here yet' : p.blocked ? `${plural(p.blocked, 'dish')} that can't be added (see below)` : 'still choosing…'}</div></div>
                 <span className={cx('text-[15px] font-bold', !p.amount && 'text-mute')}>{rupees(p.amount)}</span>
               </li>
             ))}
@@ -79,9 +81,16 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
         <Tile className="flex flex-col gap-2">
           <div className="label">Genie</div>
           <p className="text-[14px] font-bold flex items-center gap-2"><Tick /> Your food rules still apply</p>
-          <p className="text-[13px] text-mute">When you review, anything that breaks your diet or allergies is left out and Genie tells you which.</p>
+          <p className="text-[13px] text-mute">Friends only see dishes that fit your diet and allergies{group.host_rules ? ` (${group.host_rules})` : ''}. If your rules change after they add something, it's marked here before you review.</p>
         </Tile>
-        <div className="col-span-2 lg:col-span-4 flex justify-end items-end"><PillButton kind="primary" size="lg" disabled={!group.items.length} onClick={bring}>Review group order</PillButton></div>
+        {blocked.length > 0 && (
+          <div role="alert" className="col-span-2 lg:col-span-8 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13.5px]">
+            <p className="font-bold">{blocked.length === 1 ? "This dish won't be added" : `These ${blocked.length} dishes won't be added`}, because of your food rules ({group.host_rules}):</p>
+            <ul className="mt-1">{blocked.map((i) => <li key={i.id}>{i.name} ×{i.quantity}, added by {i.guest_name}: {i.blocked}</li>)}</ul>
+            <p className="mt-1">Ask them to pick something else from the link, or review without it.</p>
+          </div>
+        )}
+        <div className="col-span-2 lg:col-span-4 flex justify-end items-end"><PillButton kind="primary" size="lg" disabled={!group.items.some((i) => !i.blocked)} onClick={bring}>Review group order</PillButton></div>
       </div>
       {error && <p role="alert" className="mt-4 text-chilli-ink font-semibold">{error}</p>}
     </div>
@@ -122,6 +131,7 @@ export function GuestPage({ code }: { code: string }) {
         <Tile span="col-span-2 lg:col-span-8">
           <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{group.host_name} is ordering from {group.restaurant.name}</h1>
           <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}. Add what you'd like. {group.host_name} checks the order and places it.</p>
+          {group.host_rules && !closed && <p className="mt-3 bg-leaf-bg text-leaf-ink rounded-inner px-4 py-3 text-[13px] font-semibold">This order follows {group.host_name}'s food rules: {group.host_rules}. {group.hidden_count ? `${plural(group.hidden_count, 'dish that doesn\'t fit is', 'dishes that don\'t fit are')} not shown.` : 'Every dish here fits.'}</p>}
           {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">This group order is closed. {group.host_name} has taken it from here.</p> : (
             <div className="grid sm:grid-cols-2 gap-3 mt-4">
               <label className="text-[12px] font-semibold text-mute">Your name<input id="guest-name" className="input field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
@@ -157,8 +167,9 @@ export function GuestPage({ code }: { code: string }) {
               {group.items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 py-3 border-b border-line last:border-0 text-[14px]">
                   <Avatar name={i.guest_name} size={32} />
-                  <div className="flex-1 min-w-0"><div className="font-semibold">{i.name} ×{i.quantity}</div><div className="text-[12px] text-mute">{i.guest_name}</div></div>
-                  <span className="font-semibold">{rupees(i.line_total)}</span>
+                  <div className="flex-1 min-w-0"><div className={cx('font-semibold', i.blocked && 'line-through text-mute')}>{i.name} ×{i.quantity}</div>
+                    <div className="text-[12px] text-mute">{i.guest_name}{i.blocked && <span className="text-chilli-ink font-semibold"> · won't be added: {i.blocked}</span>}</div></div>
+                  <span className={cx('font-semibold', i.blocked && 'line-through text-mute')}>{rupees(i.line_total)}</span>
                   {!closed && i.guest_name === name.trim() && <button type="button" className="text-[12px] font-bold text-chilli-ink" onClick={() => remove(i.id)}>Remove</button>}
                 </li>
               ))}

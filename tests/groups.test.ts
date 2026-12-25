@@ -12,17 +12,41 @@ describe('group orders', () => {
     const g = groups.createGroup(host, 'R001');
     groups.addGroupItem(g.code, 'Ravi', 'D0001', 2);     // veg, safe
     groups.addGroupItem(g.code, 'Meera', 'D0001', 1);
-    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);     // chicken: breaks the host's diet
-    groups.addGroupItem(g.code, 'Zoya', 'D0003', 1);     // tree nut: the host's allergen
-    expect(groups.groupView(g.code).items.length).toBe(4);
-
+    expect(groups.groupView(g.code).items.length).toBe(2);
     const res = groups.importGroup(host, g.code);
     expect(res.cart.items).toMatchObject([{ dish_id: 'D0001', quantity: 3, note: 'for Ravi, Meera' }]);
-    expect(res.skipped.map((s) => s.name).sort()).toEqual(['Chettinad Chicken', 'Rava Upma']);
+    expect(res.skipped).toEqual([]);
     expect(groups.groupView(g.code).status).toBe('CLOSED');
     // The order still needs a preview and a confirmation id like any other.
     expect(() => cart.placeOrder(host, undefined)).toThrow(AppError);
     expect(cart.placeOrder(host, cart.previewOrder(host).confirmation_id, true).total).toBe(1029);
+  });
+
+  it("friends only see and add dishes that fit the host's food rules", () => {
+    const host = evalUser({ diet: 'veg', allergens: ['tree_nut'] });
+    const g = groups.createGroup(host, 'R001');
+    const view = groups.groupView(g.code, { withMenu: true });
+    expect(view.host_rules).toBe('vegetarian, no tree nut');
+    expect(view.menu!.map((d) => d.id)).toContain('D0001');
+    expect(view.menu!.map((d) => d.id)).not.toContain('D0002'); // chicken
+    expect(view.menu!.map((d) => d.id)).not.toContain('D0003'); // tree nut
+    expect(view.hidden_count).toBeGreaterThanOrEqual(2);
+    expect(() => groups.addGroupItem(g.code, 'Ravi', 'D0002', 1)).toThrow(/can't go in .*order: it's not vegetarian/);
+    expect(() => groups.addGroupItem(g.code, 'Zoya', 'D0003', 1)).toThrow(/it contains tree nut/);
+    expect(groups.groupView(g.code).items).toEqual([]);
+  });
+
+  it("marks dishes that stopped fitting after the host's rules changed, and leaves them out of the total and the cart", () => {
+    const host = evalUser({ diet: 'nonveg' });
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0001', 1);
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);     // chicken, fine for a non-veg host
+    cart.setConstraints(host, { diet: 'veg' });          // "I'm vegetarian today"
+    const view = groups.groupView(g.code);
+    expect(view.items.find((i) => i.dish_id === 'D0002')).toMatchObject({ blocked: 'not vegetarian' });
+    expect(view.items.find((i) => i.dish_id === 'D0001')!.blocked).toBeUndefined();
+    expect(view.total).toBe(view.items.find((i) => i.dish_id === 'D0001')!.line_total);
+    expect(groups.importGroup(host, g.code).skipped.map((s) => s.name)).toEqual(['Chettinad Chicken']);
   });
 
   it('validates guests and keeps the import host-only', () => {
