@@ -76,7 +76,7 @@ export function groupView(code: string, opts: { withMenu?: boolean; forHost?: bo
     total: lines.reduce((s, l) => s + l.line_total, 0),
     ...(opts.forHost ? { order_limit: viewCart(getUser(g.host_user_id)).constraints.max_total ?? null } : {}),
     // The whole menu, with dishes outside the host's rules marked so friends know those need the host's OK.
-    ...(opts.withMenu ? { menu: dishes.map((d) => { const { eta_minutes, ...v } = dishView(d, 0); const outside = whyNot(d, rules); return outside ? { ...v, outside_rules: outside } : v; }) } : {}),
+    ...(opts.withMenu ? { menu: dishes.map((d): Omit<ReturnType<typeof dishView>, 'eta_minutes'> & { outside_rules?: string } => { const { eta_minutes, ...v } = dishView(d, 0); const outside = whyNot(d, rules); return outside ? { ...v, outside_rules: outside } : v; }) } : {}),
   };
 }
 
