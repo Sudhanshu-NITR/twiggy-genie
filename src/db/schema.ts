@@ -156,7 +156,9 @@ CREATE TABLE IF NOT EXISTS group_orders (
   host_user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   restaurant_id TEXT NOT NULL REFERENCES restaurants(id),
   status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','CLOSED')),
-  created_at    INTEGER NOT NULL
+  created_at    INTEGER NOT NULL,
+  -- Set when the host called the group off before ordering (status is then CLOSED too).
+  cancelled_at  INTEGER
 );
 CREATE TABLE IF NOT EXISTS group_items (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

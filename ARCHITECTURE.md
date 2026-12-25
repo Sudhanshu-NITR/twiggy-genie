@@ -62,7 +62,7 @@ orders(id, user_id, restaurant_id, status, total, eta_minutes, address snapshot,
 order_items(order_id, dish_id, name, unit_price, quantity)        price and name snapshots
 order_events(order_id, status, at)                                the timeline
 genie_sessions(user_id PK, messages[], state{})
-group_orders(code, host_user_id, restaurant_id, status), group_items(code, guest_name, dish_id, quantity)
+group_orders(code, host_user_id, restaurant_id, status, cancelled_at), group_items(code, guest_name, dish_id, quantity)
 ```
 
 **Isolation.** Every user-owned table has `user_id`, and every service function takes the authenticated `User` and filters on it. Lookups by id (`orders`, `confirmations`) are `WHERE id = ? AND user_id = ?`, so another user's id is indistinguishable from a missing one; there is no "forbidden" answer to probe.

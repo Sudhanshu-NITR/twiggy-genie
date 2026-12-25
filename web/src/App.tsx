@@ -114,6 +114,11 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
         setCart(c); setGroups((g) => g.filter((x) => x.code !== groupRoute[1]!.toUpperCase()));
         setNotice(skipped.length ? `Not added to your cart: ${skipped.join('; ')}.` : '');
         if (c.items.length) ask('Review group order'); else go('/');
+      }}
+      onCancelled={() => {
+        setGroups((g) => g.filter((x) => x.code !== groupRoute[1]!.toUpperCase()));
+        setNotice('Group order cancelled. Your friends can no longer add to it, and your own cart is unchanged.');
+        go('/');
       }} />
     : null;
 

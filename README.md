@@ -302,7 +302,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 | `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Orders |
 | `GET /api/events` | SSE: cart, order status and group updates |
 | `POST /api/genie/chat` (SSE), `GET /api/genie/session`, `POST /api/genie/reset`, `GET /api/genie/suggestions` | Genie |
-| `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/items`, `POST /api/groups/:code/import` | Group orders |
+| `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/items`, `POST /api/groups/:code/leave`, `POST /api/groups/:code/import`, `DELETE /api/groups/:code` | Group orders (`leave`: a friend takes all their dishes out; `DELETE`: the host cancels before ordering) |
 
 `POST /api/auth/signup` takes `role: "developer"`, `POST /api/auth/login` takes `as: "developer"` (customer accounts get 403), and `POST /api/auth/developer-guest` creates a guest developer. `GET /api/dev/info` and `POST /api/dev/traps` back the developer console and need a developer session. The trap demo runs the real MCP tool handlers for throwaway users and involves no model.
 
@@ -313,7 +313,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 - **G3 live tracking**: order status changes are pushed over SSE into the chat and the order tracker.
 - **Voice**: speech in (Web Speech API) and replies read aloud, English (India) or Hindi. Works in Chrome and Edge.
 - **Hinglish**: Genie replies in the user's language; the code-level guards understand "haan", "nahi", "bina", "se allergy", "ke andar".
-- **Group orders**: the host shares a link, friends add dishes without an account, the host pulls them into the cart and confirms as usual. Before the host reviews, their page warns about any dish outside their food rules (include it or leave it out) and about going over a limit they set for the order (raise it or keep it).
+- **Group orders**: the host shares a link, friends add dishes without an account, the host pulls them into the cart and confirms as usual. Before the host reviews, their page warns about any dish outside their food rules (include it or leave it out) and about going over a limit they set for the order (raise it or keep it). Until then, a friend can leave (all their dishes come out) and the host can cancel the group (the link stops taking dishes, friends see it was cancelled, the host's own cart is untouched).
 - **Time of day and weather**: suggestion chips and the agent's context use IST meal periods and Open-Meteo weather for the user's city.
 
 ## Deployment

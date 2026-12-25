@@ -113,4 +113,45 @@ describe('group orders', () => {
     expect(() => groups.importGroup(stranger, g.code)).toThrow(/not valid/);
     expect(cart.viewCart(stranger).items).toEqual([]);
   });
+
+  it('a friend can leave before the host orders: all their dishes come out, nobody else\'s', () => {
+    const host = evalUser();
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0001', 2);
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    groups.addGroupItem(g.code, 'Meera', 'D0001', 1);
+    const after = groups.leaveGroup(g.code, 'Ravi');
+    expect(after.items.map((i) => i.guest_name)).toEqual(['Meera']);
+    expect(() => groups.leaveGroup(g.code, ' ')).toThrow(/name/);
+    // Ravi can still change his mind and add again while the group is open.
+    expect(groups.addGroupItem(g.code, 'Ravi', 'D0001', 1).items.length).toBe(2);
+  });
+
+  it('the host can cancel before ordering: the link stops taking dishes and the host\'s cart is untouched', () => {
+    const host = evalUser({ name: 'Priya Sharma' });
+    const stranger = evalUser();
+    cart.addToCart(host, 'D0001', 1);
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    expect(() => groups.cancelGroup(stranger, g.code)).toThrow(/not valid/);
+    expect(groups.cancelGroup(host, g.code).status).toBe('CANCELLED');
+    expect(groups.cancelGroup(host, g.code).status).toBe('CANCELLED'); // twice is fine
+    expect(groups.groupView(g.code).status).toBe('CANCELLED');
+    expect(groups.listGroups(host)).toEqual([]);
+    expect(() => groups.addGroupItem(g.code, 'Meera', 'D0001', 1)).toThrow(/cancelled this group order/);
+    expect(() => groups.leaveGroup(g.code, 'Ravi')).toThrow(/cancelled/);
+    expect(() => groups.importGroup(host, g.code)).toThrow(/cancelled/);
+    expect(cart.viewCart(host).items.map((i) => i.dish_id)).toEqual(['D0001']);
+  });
+
+  it('a group already in the cart cannot be cancelled or imported again', () => {
+    const host = evalUser();
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0001', 1);
+    groups.importGroup(host, g.code);
+    expect(() => groups.importGroup(host, g.code)).toThrow(/already in your cart/);
+    expect(() => groups.cancelGroup(host, g.code)).toThrow(/already in your cart/);
+    expect(() => groups.addGroupItem(g.code, 'Meera', 'D0001', 1)).toThrow(/already closed/);
+    expect(cart.viewCart(host).items[0]!.quantity).toBe(1);
+  });
 });

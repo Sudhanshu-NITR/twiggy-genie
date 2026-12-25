@@ -17,10 +17,11 @@ function people(group: Group, cart: Cart | null): Person[] {
   return out;
 }
 
-export function GroupPage({ group, cart, onImported }: { group: Group | null; user: User; cart: Cart | null; onImported: (c: Cart, skipped: string[]) => void }) {
+export function GroupPage({ group, cart, onImported, onCancelled }: { group: Group | null; user: User; cart: Cart | null; onImported: (c: Cart, skipped: string[]) => void; onCancelled: () => void }) {
   const [split, setSplit] = useState<'items' | 'equal'>('items');
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   if (!group) return <Tile span=""><h1 className="text-[22px] font-extrabold">This group order is finished</h1><p className="text-mute mt-2">Everything has moved to your cart.</p><PillButton className="mt-4" onClick={() => go('/')}>Back to Genie</PillButton></Tile>;
   const link = `${location.origin}/g/${group.code}`;
   const ps = people(group, cart);
@@ -39,6 +40,12 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
       onImported(r.cart, r.skipped.map((s) => `${s.name} (for ${s.for}): ${s.reason.replace(/\.$/, '')}`));
     } catch (e) { setError(friendlyError((e as Error).message)); }
   };
+  const cancel = async () => {
+    setError('');
+    try { await api(`/api/groups/${group.code}`, { method: 'DELETE' }); onCancelled(); }
+    catch (e) { setError(friendlyError((e as Error).message)); setConfirmCancel(false); }
+  };
+  const friends = ps.filter((p) => !p.you).length;
   return (
     <div className="pb-8">
       <div className="flex items-center justify-between mb-5 gap-3">
@@ -60,6 +67,15 @@ export function GroupPage({ group, cart, onImported }: { group: Group | null; us
             ))}
           </ul>
           {ps.length === 1 && <p className="text-[13px] text-mute mt-2">Share the link and your friends' picks show up here as they add them.</p>}
+          <div className="mt-auto pt-4">
+            {confirmCancel ? (
+              <div role="alert" className="bg-chilli/10 text-chilli-ink rounded-inner px-4 py-3 text-[13.5px] flex flex-wrap items-center gap-3">
+                <p className="flex-1 min-w-[220px] font-semibold">Cancel this group order?{friends ? ` ${friends === 1 ? 'Your friend\'s picks are' : `${friends} friends' picks are`} dropped and` : ''} the link stops taking orders. Your own cart stays as it is.</p>
+                <PillButton size="sm" onClick={() => setConfirmCancel(false)}>Keep it</PillButton>
+                <PillButton size="sm" kind="danger" onClick={cancel}>Yes, cancel it</PillButton>
+              </div>
+            ) : <button type="button" className="text-[13px] font-semibold text-mute hover:text-chilli-ink" onClick={() => setConfirmCancel(true)}>Cancel group order</button>}
+          </div>
         </Tile>
 
         <Tile className="flex flex-col gap-3">
@@ -119,6 +135,8 @@ export function GuestPage({ code }: { code: string }) {
   const [name, setName] = useState(() => localStorage.getItem('twiggy_guest') ?? '');
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [left, setLeft] = useState(false);
 
   useEffect(() => {
     const load = () => api<{ group: Group }>(`/api/groups/${code}`).then((r) => setGroup(r.group)).catch((e) => setError(friendlyError((e as Error).message)));
@@ -136,7 +154,14 @@ export function GuestPage({ code }: { code: string }) {
     catch (e) { setError(friendlyError((e as Error).message)); }
   };
   const remove = async (id: number) => { try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/items/${id}`, { method: 'DELETE' })).group, menu: group.menu }); } catch (e) { setError(friendlyError((e as Error).message)); } };
+  const leave = async () => {
+    setError('');
+    try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/leave`, { body: { guest_name: name.trim() } })).group, menu: group.menu }); setLeft(true); }
+    catch (e) { setError(friendlyError((e as Error).message)); }
+    setConfirmLeave(false);
+  };
   const closed = group.status !== 'OPEN';
+  const cancelled = group.status === 'CANCELLED';
   const menu = (group.menu ?? []).filter((d) => d.name.toLowerCase().includes(filter.toLowerCase()));
   const mine = group.items.filter((i) => i.guest_name === name.trim());
 
@@ -145,19 +170,20 @@ export function GuestPage({ code }: { code: string }) {
       <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-tile text-[12px] font-semibold">Group order</span><span className="ml-auto"><ThemeToggle /></span></header>
       <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
         <Tile span="col-span-2 lg:col-span-8">
-          <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{group.host_name} is ordering from {group.restaurant.name}</h1>
-          <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}. Add what you'd like. {group.host_name} checks the order and places it.</p>
+          <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{cancelled ? `${group.host_name}'s group order from ${group.restaurant.name} was cancelled` : `${group.host_name} is ordering from ${group.restaurant.name}`}</h1>
+          <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}.{!closed && ` Add what you'd like. ${group.host_name} checks the order and places it.`}</p>
           {group.host_rules && !closed && <p className="mt-3 bg-leaf-bg text-leaf-ink rounded-inner px-4 py-3 text-[13px] font-semibold">{group.host_name}'s food rules: {group.host_rules}. You can add anything; dishes outside these rules are marked, and {group.host_name} decides whether to include them.</p>}
-          {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">This group order is closed. {group.host_name} has taken it from here.</p> : (
+          {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">{cancelled ? `${group.host_name} cancelled this group order. Nothing will be ordered from it.` : `This group order is closed. ${group.host_name} has taken it from here.`}</p> : (
             <div className="grid sm:grid-cols-2 gap-3 mt-4">
               <label className="text-[12px] font-semibold text-mute">Your name<input id="guest-name" className="input field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
               <label className="text-[12px] font-semibold text-mute">Find a dish<input className="input field mt-1 text-ink" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="paneer, dosa…" /></label>
             </div>
           )}
+          {left && !mine.length && !closed && <p role="status" className="mt-3 text-[13px] font-semibold">You've left this group order and your dishes are out. Changed your mind? Just add something again.</p>}
           {error && <p role="alert" className="mt-3 text-chilli-ink font-semibold text-[13px]">{error}</p>}
         </Tile>
-        <StatTile label="Group total" value={rupees(group.total)} span="col-span-1 lg:col-span-2" />
-        <StatTile label="Your share" value={rupees(mine.reduce((s, i) => s + i.line_total, 0))} span="col-span-1 lg:col-span-2" note={mine.length ? plural(mine.length, 'dish', 'dishes') : 'nothing yet'} />
+        <StatTile label="Group total" value={rupees(cancelled ? 0 : group.total)} span="col-span-1 lg:col-span-2" note={cancelled ? 'nothing ordered' : undefined} />
+        <StatTile label="Your share" value={rupees(cancelled ? 0 : mine.reduce((s, i) => s + i.line_total, 0))} span="col-span-1 lg:col-span-2" note={cancelled ? 'nothing to pay' : mine.length ? plural(mine.length, 'dish', 'dishes') : 'nothing yet'} />
 
         {!closed && (
           <Tile span="col-span-2 lg:col-span-8">
@@ -177,20 +203,30 @@ export function GuestPage({ code }: { code: string }) {
           </Tile>
         )}
         <Tile span={cx('col-span-2', closed ? 'lg:col-span-12' : 'lg:col-span-4')} className="self-start">
-          <h2 className="font-extrabold text-[17px] mb-2">Everyone's picks</h2>
+          <h2 className="font-extrabold text-[17px] mb-2">{cancelled ? 'What was picked (not ordered)' : "Everyone's picks"}</h2>
           {group.items.length ? (
             <ul aria-live="polite">
               {group.items.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 py-3 border-b border-line last:border-0 text-[14px]">
                   <Avatar name={i.guest_name} size={32} />
                   <div className="flex-1 min-w-0"><div className="font-semibold">{i.name} ×{i.quantity}</div>
-                    <div className="text-[12px] text-mute">{i.guest_name}{i.outside_rules && <span className="text-amber-fg font-semibold"> · needs {group.host_name}'s OK: {i.outside_rules}</span>}</div></div>
+                    <div className="text-[12px] text-mute">{i.guest_name}{i.outside_rules && !closed && <span className="text-amber-fg font-semibold"> · needs {group.host_name}'s OK: {i.outside_rules}</span>}</div></div>
                   <span className="font-semibold">{rupees(i.line_total)}</span>
                   {!closed && i.guest_name === name.trim() && <button type="button" className="text-[12px] font-bold text-chilli-ink" onClick={() => remove(i.id)}>Remove</button>}
                 </li>
               ))}
             </ul>
-          ) : <p className="text-mute">Nothing yet. Be the first.</p>}
+          ) : <p className="text-mute">{closed ? 'Nobody added anything.' : 'Nothing yet. Be the first.'}</p>}
+          {!closed && mine.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-line">
+              {confirmLeave ? (
+                <div role="alert" className="text-[13px]">
+                  <p className="font-semibold">Leave the group order? Your {plural(mine.length, 'dish', 'dishes')} ({rupees(mine.reduce((s, i) => s + i.line_total, 0))}) will be taken out.</p>
+                  <div className="flex gap-2 mt-2"><PillButton size="sm" onClick={() => setConfirmLeave(false)}>Stay</PillButton><PillButton size="sm" kind="danger" onClick={leave}>Yes, leave</PillButton></div>
+                </div>
+              ) : <button type="button" className="text-[13px] font-semibold text-mute hover:text-chilli-ink" onClick={() => setConfirmLeave(true)}>Leave this group order</button>}
+            </div>
+          )}
         </Tile>
       </div>
     </div>

@@ -22,6 +22,8 @@ function migrate(h: DatabaseSync): void {
   if (!cols.includes('role')) h.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'customer'");
   const cartCols = (h.prepare('PRAGMA table_info(cart_items)').all() as Array<{ name: string }>).map((c) => c.name);
   if (!cartCols.includes('for_guest')) h.exec('ALTER TABLE cart_items ADD COLUMN for_guest TEXT');
+  const groupCols = (h.prepare('PRAGMA table_info(group_orders)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!groupCols.includes('cancelled_at')) h.exec('ALTER TABLE group_orders ADD COLUMN cancelled_at INTEGER');
 }
 
 export function db(): DatabaseSync {
