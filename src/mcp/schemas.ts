@@ -46,6 +46,7 @@ export const cartOut = z.object({
   items: z.array(z.object({
     dish_id: z.string(), name: z.string(), quantity: z.number().int(), unit_price: z.number().int(), line_total: z.number().int(),
     veg_type: z.string(), spice_level: z.number().int(), allergens: z.array(z.string()), prep_minutes: z.number().int(), note: z.string().nullable(),
+    for_guest: z.string().nullable().describe("Set when the user approved a friend's dish from a group order that is outside the user's own food rules. Leave such lines as they are."),
   })),
   item_count: z.number().int(),
   total: z.number().int().describe('Rupees. There are no delivery fees or taxes; this is what the user pays.'),

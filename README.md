@@ -313,7 +313,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 - **G3 live tracking**: order status changes are pushed over SSE into the chat and the order tracker.
 - **Voice**: speech in (Web Speech API) and replies read aloud, English (India) or Hindi. Works in Chrome and Edge.
 - **Hinglish**: Genie replies in the user's language; the code-level guards understand "haan", "nahi", "bina", "se allergy", "ke andar".
-- **Group orders**: the host shares a link, friends add dishes without an account (only dishes that fit the host's food rules are shown), the host pulls them into the cart and confirms as usual.
+- **Group orders**: the host shares a link, friends add dishes without an account, the host pulls them into the cart and confirms as usual. Before the host reviews, their page warns about any dish outside their food rules (include it or leave it out) and about going over a limit they set for the order (raise it or keep it).
 - **Time of day and weather**: suggestion chips and the agent's context use IST meal periods and Open-Meteo weather for the user's city.
 
 ## Deployment
@@ -361,5 +361,5 @@ The rules allow any AI tool and ask where it helped, where it was checked and wh
 
 - SQLite in one process: fine for this scale, not horizontally scalable. The service layer is the only code that touches SQL.
 - Allergen safety depends on the dataset's tags plus a small list of ingredients implied by dish names. Unknown allergens ("sesame") are matched by name only.
-- Group orders follow the host's diet and allergens, because the cart is the host's. Friends only see dishes that fit, and the server refuses any other. If the host's rules change after friends have added dishes, the host's page lists what won't be added before they review. Friends' own allergies are not checked.
+- Group orders check dishes against the host's diet and allergens. A friend's dish outside them is flagged on both pages and only goes in if the host includes it; that cart line is marked as the friend's (`for_guest`) and is the one case where the diet and allergen check is skipped, because the host isn't eating it. Only the group import can create such a line: Genie and MCP can't, and the host can't add more of it. Friends' own allergies are not checked.
 - Voice uses the browser's speech APIs; there is no server-side speech model.

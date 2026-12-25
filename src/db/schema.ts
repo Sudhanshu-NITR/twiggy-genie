@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS cart_items (
   dish_id  TEXT NOT NULL REFERENCES dishes(id),
   quantity INTEGER NOT NULL CHECK (quantity > 0),
   note     TEXT,
+  -- A friend's dish from a group order that the host approved although it is outside the host's diet or
+  -- allergens. Only importGroup sets it; such a line skips the host's food rules and nothing else.
+  for_guest TEXT,
   PRIMARY KEY (user_id, dish_id)
 );
 

@@ -236,7 +236,7 @@ export function createApp() {
   // ---------- group orders (bonus) ----------
   app.post('/api/groups', requireUser, (req, res) => { res.status(201).json({ group: groups.createGroup(u(req), String(req.body?.restaurant_id ?? '')) }); });
   app.get('/api/groups', requireUser, (req, res) => { res.json({ groups: groups.listGroups(u(req)) }); });
-  app.post('/api/groups/:code/import', requireUser, (req, res) => { res.json(groups.importGroup(u(req), String(req.params.code))); });
+  app.post('/api/groups/:code/import', requireUser, (req, res) => { res.json(groups.importGroup(u(req), String(req.params.code), { includeOutsideRules: req.body?.include_outside_rules === true, raiseLimit: req.body?.raise_limit === true })); });
   const groupLimit = rateLimit('group', 120, 60_000);
   app.get('/api/groups/:code', groupLimit, (req, res) => { res.json({ group: groups.groupView(String(req.params.code), { withMenu: true }) }); });
   app.post('/api/groups/:code/items', groupLimit, (req, res) => { res.status(201).json({ group: groups.addGroupItem(String(req.params.code), req.body?.guest_name, req.body?.dish_id, req.body?.quantity) }); });

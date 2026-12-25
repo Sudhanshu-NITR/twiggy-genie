@@ -56,7 +56,7 @@ auth_tokens(token_hash PK, user_id → users, kind session|api|eval, expires_at,
 restaurants(id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)
 dishes(id, restaurant_id → restaurants, name, veg_type, jain_friendly, spice_level, allergens[], price, prep_minutes, rating)
 carts(user_id PK → users, restaurant_id?, constraints{})          one open cart per user, one restaurant per cart
-cart_items(user_id, dish_id, quantity, note)
+cart_items(user_id, dish_id, quantity, note, for_guest)   -- for_guest: a friend's group-order dish the host approved
 confirmations(id, user_id, cart_hash, total, reconfirm_reasons[], expires_at, used_at?, superseded, order_id?)
 orders(id, user_id, restaurant_id, status, total, eta_minutes, address snapshot, placed_at, schedule{}, confirmation_id UNIQUE)
 order_items(order_id, dish_id, name, unit_price, quantity)        price and name snapshots
@@ -140,6 +140,8 @@ Layer 2 is a heuristic and can be beaten by a creative sentence. Layer 1 is why 
 ## Diet and allergens
 
 `checkDish(dish, rules)` is the single decision point. Rules are the profile tightened by per-order constraints (the stricter diet wins; allergens are a union). Diet: veg needs `veg_type = veg`; Jain also needs `jain_friendly`; eggetarian allows egg; non-veg allows all. Allergens: the dataset tags, plus ingredients implied by the dish type and name (`egg` for egg dishes, `fish` for "Fish Fry", which the dataset leaves untagged, shellfish for prawn and crab, dairy for paneer). Free-text allergens are normalised ("peanuts", "milk", "nuts" → peanut and tree_nut, "seafood" → shellfish and fish). It is called from search (to hide), from `add_to_cart` (to reject), and from `preview_order` and `place_order` (to re-check, in case the profile changed).
+
+One narrow exception: in a group order, a friend may add a dish outside the host's rules. The host's page flags it and the host chooses to include it or leave it out. If included, `importGroup` adds it with `for_guest` set, and only that line skips `checkDish` (the rules protect the person eating, and that's the friend). Restaurant hours, the order limit, the high-value double confirmation and the confirmation id still apply. `forGuest` is an internal argument of `addToCart`: no route or MCP tool can set it, adding more of the dish as the host is refused, and the line's quantity can only go down.
 
 ## Evals
 

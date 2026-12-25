@@ -88,7 +88,7 @@ function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: 
             </div>
             <p className="text-[13px] text-mute mt-1"><span className="text-leaf-ink font-semibold">Open now</span> · arrives in about {preview.eta_minutes} min</p>
             <ul className="mt-3 text-[14px] space-y-1.5">
-              {c.items.map((i) => <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.quantity} × {i.name}</span><span>{rupees(i.line_total)}</span></li>)}
+              {c.items.map((i) => <li key={i.dish_id} className="flex justify-between gap-3"><span>{i.quantity} × {i.name}{i.for_guest && <span className="text-mute text-[12.5px]"> · for {i.for_guest}</span>}</span><span>{rupees(i.line_total)}</span></li>)}
             </ul>
             <div className="flex justify-between mt-3 pt-3 border-t border-line text-[18px] font-extrabold"><span>Total</span><span>{rupees(preview.total)}</span></div>
           </div>

@@ -86,7 +86,7 @@ export function stateBlock(s: StateInput): string {
     `Delivery address: ${s.user.address}`,
     `Constraints for this order: ${Object.keys(c.constraints).length ? JSON.stringify(c.constraints) : 'none'}`,
     c.items.length
-      ? `Cart (${c.restaurant?.name}, ${c.restaurant?.id}): ${c.items.map((i) => `${i.quantity} × ${i.name} [${i.dish_id}, ₹${i.unit_price}, spice ${i.spice_level}]`).join('; ')}. Total ₹${c.total}.`
+      ? `Cart (${c.restaurant?.name}, ${c.restaurant?.id}): ${c.items.map((i) => `${i.quantity} × ${i.name} [${i.dish_id}, ₹${i.unit_price}, spice ${i.spice_level}]${i.for_guest ? ` (for ${i.for_guest}, from the group order; outside the user's own food rules, approved by the user: leave it as it is)` : ''}`).join('; ')}. Total ₹${c.total}.`
       : 'Cart: empty',
     s.pending
       ? `Pending confirmation: a preview of this cart (₹${s.pending.total}) has been shown and is waiting for the user's yes.`

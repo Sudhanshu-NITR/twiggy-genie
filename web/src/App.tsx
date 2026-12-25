@@ -112,7 +112,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
     : groupRoute ? <GroupPage group={groups.find((g) => g.code === groupRoute[1]!.toUpperCase()) ?? null} user={user} cart={cart}
       onImported={(c, skipped) => {
         setCart(c); setGroups((g) => g.filter((x) => x.code !== groupRoute[1]!.toUpperCase()));
-        setNotice(skipped.length ? `Left out because of your food rules: ${skipped.join(', ')}.` : '');
+        setNotice(skipped.length ? `Not added to your cart: ${skipped.join('; ')}.` : '');
         if (c.items.length) ask('Review group order'); else go('/');
       }} />
     : null;

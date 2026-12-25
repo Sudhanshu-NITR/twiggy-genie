@@ -22,31 +22,83 @@ describe('group orders', () => {
     expect(cart.placeOrder(host, cart.previewOrder(host).confirmation_id, true).total).toBe(1029);
   });
 
-  it("friends only see and add dishes that fit the host's food rules", () => {
+  it("friends can add any dish; dishes outside the host's rules are marked on the menu and the shared cart", () => {
     const host = evalUser({ diet: 'veg', allergens: ['tree_nut'] });
     const g = groups.createGroup(host, 'R001');
     const view = groups.groupView(g.code, { withMenu: true });
     expect(view.host_rules).toBe('vegetarian, no tree nut');
-    expect(view.menu!.map((d) => d.id)).toContain('D0001');
-    expect(view.menu!.map((d) => d.id)).not.toContain('D0002'); // chicken
-    expect(view.menu!.map((d) => d.id)).not.toContain('D0003'); // tree nut
-    expect(view.hidden_count).toBeGreaterThanOrEqual(2);
-    expect(() => groups.addGroupItem(g.code, 'Ravi', 'D0002', 1)).toThrow(/can't go in .*order: it's not vegetarian/);
-    expect(() => groups.addGroupItem(g.code, 'Zoya', 'D0003', 1)).toThrow(/it contains tree nut/);
-    expect(groups.groupView(g.code).items).toEqual([]);
+    const menu = new Map(view.menu!.map((d) => [d.id, d]));
+    expect(menu.get('D0001')!.outside_rules).toBeUndefined();
+    expect(menu.get('D0002')!.outside_rules).toBe('not vegetarian'); // chicken
+    expect(menu.get('D0003')!.outside_rules).toBe('contains tree nut');
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    groups.addGroupItem(g.code, 'Zoya', 'D0001', 1);
+    const after = groups.groupView(g.code);
+    expect(after.items.find((i) => i.dish_id === 'D0002')).toMatchObject({ guest_name: 'Ravi', outside_rules: 'not vegetarian' });
+    expect(after.total).toBe(after.items.reduce((s, i) => s + i.line_total, 0));
   });
 
-  it("marks dishes that stopped fitting after the host's rules changed, and leaves them out of the total and the cart", () => {
-    const host = evalUser({ diet: 'nonveg' });
+  it("leaves a dish outside the host's rules out of the cart unless the host includes it", () => {
+    const host = evalUser({ diet: 'veg' });
     const g = groups.createGroup(host, 'R001');
-    groups.addGroupItem(g.code, 'Ravi', 'D0001', 1);
-    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);     // chicken, fine for a non-veg host
-    cart.setConstraints(host, { diet: 'veg' });          // "I'm vegetarian today"
-    const view = groups.groupView(g.code);
-    expect(view.items.find((i) => i.dish_id === 'D0002')).toMatchObject({ blocked: 'not vegetarian' });
-    expect(view.items.find((i) => i.dish_id === 'D0001')!.blocked).toBeUndefined();
-    expect(view.total).toBe(view.items.find((i) => i.dish_id === 'D0001')!.line_total);
-    expect(groups.importGroup(host, g.code).skipped.map((s) => s.name)).toEqual(['Chettinad Chicken']);
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    groups.addGroupItem(g.code, 'Zoya', 'D0001', 1);
+    const res = groups.importGroup(host, g.code);
+    expect(res.cart.items.map((i) => i.dish_id)).toEqual(['D0001']);
+    expect(res.skipped).toMatchObject([{ name: 'Chettinad Chicken', for: 'Ravi', reason: expect.stringMatching(/not vegetarian/) }]);
+  });
+
+  it("includes it when the host says so, as the friend's line, and the order still goes through preview and confirm", () => {
+    const host = evalUser({ diet: 'veg', budget: 2000 });
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    groups.addGroupItem(g.code, 'Zoya', 'D0001', 1);
+    const res = groups.importGroup(host, g.code, { includeOutsideRules: true });
+    expect(res.skipped).toEqual([]);
+    expect(res.cart.items.find((i) => i.dish_id === 'D0002')).toMatchObject({ for_guest: 'Ravi', note: 'for Ravi' });
+    expect(res.cart.items.find((i) => i.dish_id === 'D0001')!.for_guest).toBeNull();
+    // The host's own rules still hold for the host: more of it, or the same dish added directly, is refused.
+    expect(() => cart.addToCart(host, 'D0002', 1)).toThrow(/vegetarian/i);
+    expect(() => cart.updateCartItem(host, 'D0002', 2)).toThrow(/group order/);
+    // Changing the order's rules does not drop the friend's line.
+    cart.setConstraints(host, { avoid_allergens: ['peanut'] });
+    expect(cart.viewCart(host).items.some((i) => i.dish_id === 'D0002')).toBe(true);
+    expect(() => cart.placeOrder(host, undefined)).toThrow(AppError);
+    const order = cart.placeOrder(host, cart.previewOrder(host).confirmation_id, true);
+    expect(order.items.map((i) => i.dish_id).sort()).toEqual(['D0001', 'D0002']);
+  });
+
+  it('the flag only affects dishes outside the rules; a closed restaurant or a budget still stops a line', () => {
+    const host = evalUser({ diet: 'veg' });
+    cart.setConstraints(host, { max_total: 100 });
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    const res = groups.importGroup(host, g.code, { includeOutsideRules: true });
+    expect(res.cart.items).toEqual([]);
+    expect(res.skipped[0]!.reason).toMatch(/limit/);
+  });
+
+  it("warns the host about their order limit instead of only dropping a friend's dish, and raises it if the host says so", () => {
+    // The case from manual testing: a ₹400 limit, ₹228 already in the cart, a friend adds another ₹228 dish.
+    const setup = () => {
+      const host = evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Pune' });
+      cart.setConstraints(host, { max_total: 400 });
+      cart.addToCart(host, 'D0270', 1);
+      const g = groups.createGroup(host, 'R011');
+      groups.addGroupItem(g.code, 'Sudhanshu', 'D0251', 1);
+      return { host, g };
+    };
+    const a = setup();
+    expect(groups.listGroups(a.host)[0]).toMatchObject({ order_limit: 400 });
+    expect(groups.groupView(a.g.code, { withMenu: true })).not.toHaveProperty('order_limit'); // friends don't see it
+    const kept = groups.importGroup(a.host, a.g.code);
+    expect(kept.cart.items.map((i) => i.dish_id)).toEqual(['D0270']);
+    expect(kept.skipped[0]!.reason).toBe('Adding 1 × Veg Manchurian would make the total ₹456, above the ₹400 limit you set for this order.');
+    const b = setup();
+    const raised = groups.importGroup(b.host, b.g.code, { raiseLimit: true });
+    expect(raised.skipped).toEqual([]);
+    expect(raised.cart.items.map((i) => i.dish_id).sort()).toEqual(['D0251', 'D0270']);
+    expect(raised.cart.constraints.max_total).toBe(456);
   });
 
   it('validates guests and keeps the import host-only', () => {

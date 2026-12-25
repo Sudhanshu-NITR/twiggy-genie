@@ -20,6 +20,8 @@ export function initDb(path: string = config.dbPath): DatabaseSync {
 function migrate(h: DatabaseSync): void {
   const cols = (h.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name);
   if (!cols.includes('role')) h.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'customer'");
+  const cartCols = (h.prepare('PRAGMA table_info(cart_items)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!cartCols.includes('for_guest')) h.exec('ALTER TABLE cart_items ADD COLUMN for_guest TEXT');
 }
 
 export function db(): DatabaseSync {

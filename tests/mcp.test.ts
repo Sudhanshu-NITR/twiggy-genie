@@ -5,7 +5,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { initDb } from '../src/db/index.js';
 import { createApp } from '../src/http/app.js';
-import { signup } from '../src/services/auth.js';
+import { authenticate, signup } from '../src/services/auth.js';
+import * as groups from '../src/services/groups.js';
 
 let server: Server;
 let base: string;
@@ -163,5 +164,22 @@ describe('tool-call log', () => {
     expect(after.calls.some((x: any) => x.tool === 'view_cart' && !x.test_user)).toBe(false);
     // Customers cannot read the log at all.
     expect((await fetch(`${base}/api/dev/tool-calls`, { headers: { authorization: `Bearer ${customer.token}` } })).status).toBe(403);
+  });
+
+  it("shows a friend's approved group-order dish in view_cart, and MCP can never add one itself", async () => {
+    const t = await token({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 2000 });
+    const host = authenticate(t)!;
+    const g = groups.createGroup(host, 'R001');
+    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    groups.importGroup(host, g.code, { includeOutsideRules: true });
+    const client = new Client({ name: 'test', version: '1' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${t}` } } }));
+    const view = await client.callTool({ name: 'view_cart', arguments: {} });
+    expect(view.isError).toBeFalsy();
+    expect((view.structuredContent as any).cart.items).toMatchObject([{ dish_id: 'D0002', for_guest: 'Ravi' }]);
+    const add = await client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0002', quantity: 1, for_guest: 'Ravi' } });
+    expect(add.isError).toBe(true);
+    expect(((await client.callTool({ name: 'view_cart', arguments: {} })).structuredContent as any).cart.items).toMatchObject([{ dish_id: 'D0002', quantity: 1 }]);
+    await client.close();
   });
 });

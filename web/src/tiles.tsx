@@ -57,12 +57,12 @@ export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, on
             {items.map((i) => (
               <li key={i.dish_id} className={cx('flex items-center gap-2.5 rounded-inner -mx-2 px-2 py-1 transition-colors duration-200', flash.has(i.dish_id) && 'bg-leaf-bg', fresh.has(i.dish_id) && 'animate-slide-in')}>
                 <DishPhoto name={i.name} width={40} height={40} className="w-10 h-10 shrink-0" rounded="rounded-inner" />
-                <span className="flex-1 min-w-0 leading-snug"><span className="inline-flex align-[-2px] mr-1.5"><VegMark type={i.veg_type} /></span>{i.name}</span>
+                <span className="flex-1 min-w-0 leading-snug"><span className="inline-flex align-[-2px] mr-1.5"><VegMark type={i.veg_type} /></span>{i.name}{i.for_guest && <span className="block text-[11.5px] text-mute font-semibold">for {i.for_guest} · group order</span>}</span>
                 {paused ? <b className="text-[13px]">{i.quantity}×</b> : (
                   <span className="stepper flex items-center gap-0.5 shrink-0">
                     <button type="button" disabled={busy} aria-label={`One less ${i.name}`} onClick={() => setQty(i.dish_id, i.quantity - 1)} className="font-bold grid place-items-center">−</button>
                     <b className="w-5 text-center text-[13px]">{i.quantity}</b>
-                    <button type="button" disabled={busy} aria-label={`One more ${i.name}`} onClick={() => setQty(i.dish_id, i.quantity + 1)} className="font-bold grid place-items-center">+</button>
+                    <button type="button" disabled={busy || !!i.for_guest} title={i.for_guest ? `Added for ${i.for_guest} from the group order` : undefined} aria-label={`One more ${i.name}`} onClick={() => setQty(i.dish_id, i.quantity + 1)} className="font-bold grid place-items-center">+</button>
                   </span>
                 )}
                 <span className="w-14 text-right shrink-0">{rupees(i.line_total)}</span>
@@ -140,8 +140,9 @@ export function LookingOut({ cart, user, suspicious, confirming }: { cart: Cart 
   const avoid = [...new Set([...user.allergens, ...(c.avoid_allergens ?? [])])];
   const limit = c.max_total ?? user.budget;
   const total = cart?.total ?? 0;
-  const dietOk = diet === 'nonveg' || (cart?.items ?? []).every((i) => (diet === 'eggetarian' ? i.veg_type !== 'nonveg' : i.veg_type === 'veg'));
-  const allergenOk = (cart?.items ?? []).every((i) => !i.allergens.some((a) => avoid.includes(a)));
+  const mine = (cart?.items ?? []).filter((i) => !i.for_guest); // friends' approved group-order dishes aren't the user's food
+  const dietOk = diet === 'nonveg' || mine.every((i) => (diet === 'eggetarian' ? i.veg_type !== 'nonveg' : i.veg_type === 'veg'));
+  const allergenOk = mine.every((i) => !i.allergens.some((a) => avoid.includes(a)));
   const word = c.max_total ? 'limit' : 'budget';
   const rows: Array<{ icon: keyof typeof RULE_ICON; ok: boolean; text: string; help: string }> = [
     { icon: 'diet', ok: dietOk, text: diet === 'nonveg' ? 'Veg and non-veg both fine' : DIET[diet]?.rule ?? cap(diet),
