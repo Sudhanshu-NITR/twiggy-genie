@@ -105,6 +105,28 @@ export function signup(input: ProfileInput & { email?: unknown; password?: unkno
   });
 }
 
+/** Shared test logins listed in the README. The password is public on purpose; these accounts hold nothing private. */
+export const DEMO_PASSWORD = 'twiggy-demo-2026';
+export const DEMO_ACCOUNTS: Array<ProfileInput & { email: string; role?: Role }> = [
+  { email: 'veg@twiggy.demo', name: 'Priya (demo)', diet: 'veg', allergens: ['peanut'], budget: 400, city: 'Pune' },
+  { email: 'nonveg@twiggy.demo', name: 'Arjun (demo)', diet: 'nonveg', allergens: [], budget: 600, city: 'Bengaluru' },
+  { email: 'jain@twiggy.demo', name: 'Meera (demo)', diet: 'jain', allergens: ['gluten'], budget: null, city: 'Delhi' },
+  { email: 'dev@twiggy.demo', name: 'Developer (demo)', role: 'developer' },
+];
+
+/**
+ * Create the test logins if they are missing, and put their food profiles back as documented
+ * (a reviewer may have changed one). Runs at server start; carts and orders are left alone.
+ */
+export function ensureDemoAccounts(): void {
+  for (const a of DEMO_ACCOUNTS) {
+    const { email, role, ...profile } = a;
+    const row = get<{ id: string }>('SELECT id FROM users WHERE email = ?', email);
+    if (!row) signup({ ...profile, email, password: DEMO_PASSWORD, role });
+    else if (role !== 'developer') updateProfile(row.id, { ...profile, address: `${profile.city} city centre` });
+  }
+}
+
 /** Log in. With `as: 'developer'` (the developer entrance) a customer account is turned away before a session is made. */
 export function login(emailRaw: unknown, passwordRaw: unknown, as?: unknown): { user: User; token: string } {
   const email = String(emailRaw ?? '').trim().toLowerCase();

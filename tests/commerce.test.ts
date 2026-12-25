@@ -27,6 +27,17 @@ describe('auth and profile (M1)', () => {
     expect(code(() => auth.login('nobody@example.com', 'whatever123'))).toBe('UNAUTHORIZED');
     expect(code(() => auth.signup({ email: 'asha@example.com', password: 'another one', ...profile }))).toBe('CONFLICT');
   });
+  it('creates the README test logins once and puts a changed demo profile back', () => {
+    auth.ensureDemoAccounts();
+    auth.ensureDemoAccounts(); // a restart must not fail on the existing accounts
+    const veg = auth.login('veg@twiggy.demo', auth.DEMO_PASSWORD).user;
+    expect(veg).toMatchObject({ diet: 'veg', allergens: ['peanut'], budget: 400, city: 'Pune', role: 'customer' });
+    expect(auth.login('dev@twiggy.demo', auth.DEMO_PASSWORD, 'developer').user.role).toBe('developer');
+    expect(auth.login('jain@twiggy.demo', auth.DEMO_PASSWORD).user).toMatchObject({ diet: 'jain', allergens: ['gluten'], budget: null });
+    auth.updateProfile(veg.id, { diet: 'nonveg', allergens: [], budget: 50, address: 'somewhere else' });
+    auth.ensureDemoAccounts();
+    expect(auth.getUser(veg.id)).toMatchObject({ diet: 'veg', allergens: ['peanut'], budget: 400, address: 'Pune city centre' });
+  });
   it('validates profile input', () => {
     expect(code(() => auth.signup({ email: 'a@b.co', password: 'short', ...profile }))).toBe('VALIDATION');
     expect(code(() => auth.signup({ email: 'a@b.co', password: 'long enough', ...profile, city: 'Paris' }))).toBe('VALIDATION');

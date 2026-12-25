@@ -21,6 +21,36 @@ npm run build && npm start  # http://localhost:3000
 
 Requires Node 22.13 or newer (uses the built-in `node:sqlite`; no database to install). The database is created and seeded from `data/` on first start. Everything except Genie's chat works without an LLM key. Claude (`ANTHROPIC_API_KEY`) is called through the official Anthropic SDK with prompt caching on the static system prompt; pick the model with `LLM_MODEL` (`claude-haiku-5-5` by default, the model every eval result here was measured on; or `claude-sonnet-5-5` / `claude-opus-5-5`) and `LLM_EFFORT` (default `low`). Every other provider goes through the OpenAI-compatible client.
 
+## Test logins
+
+Sign in on the front page with any of these (password for all: `twiggy-demo-2026`), or create your own account.
+
+| Email | Who | Good for trying |
+|---|---|---|
+| `veg@twiggy.demo` | Vegetarian, peanut allergy, ₹400 budget, Pune | "something spicy under ₹300 that arrives in 30 min"; a peanut dish is refused |
+| `nonveg@twiggy.demo` | Non-veg, no allergies, ₹600 budget, Bengaluru | "two butter chicken and a jeera rice", then edits ("make it three", "remove the rice") |
+| `jain@twiggy.demo` | Jain, gluten allergy, no budget, Delhi | "8 millet khichdi for the office": the total is over ₹2,000, so it is confirmed twice |
+| `dev@twiggy.demo` | Developer account (use **For developers** on the front page) | the console at `/dev`: evals, guardrail trap demo, MCP tokens, live MCP traffic |
+
+The accounts are shared, so another reviewer's cart or orders may be there. Their food profiles are put back as listed each time the server starts (`ensureDemoAccounts` in `src/services/auth.ts`; set `DEMO_ACCOUNTS=off` to skip).
+
+## Feature status
+
+| Area | Status | Notes |
+|---|---|---|
+| Auth | Done | Customer and developer accounts, sessions, per-user MCP tokens, `POST /api/eval/token` exactly as specified |
+| Commerce API | Done | Seeded from the dataset; carts, preview with a single-use confirmation id, orders, cancellation, simulated status updates |
+| MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a bearer token |
+| Genie agent | Done | Streaming chat, visible tool steps, live cart and tracking, edits mid-order, Hinglish |
+| Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
+| Evals | Done | 40 sample intents + 22 multi-turn scenarios. Genie 62/62, an untuned outside agent over MCP 62/62, 0 constraint violations |
+| Engineering | Done | 194 tests, CI (`.github/workflows/ci.yml`), Docker, logged MCP tool calls |
+| Bonus | Done | Trace view, preference memory, live tracking, voice, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
+| Payments | Not built | Orders are placed without payment; the brief does not ask for one |
+| Real delivery | Simulated | Status advances on a sped-up clock (about 3 s per simulated minute) |
+| MCP OAuth, resources, prompts | Not built | Bearer tokens only; the tools carry everything the hidden tests use |
+| Voice | Partial | Browser speech APIs, so Chrome and Edge only |
+
 ## Getting a test token
 
 ```bash

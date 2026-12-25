@@ -1,10 +1,12 @@
 import { config } from './config.js';
 import { db, initDb } from './db/index.js';
 import { createApp } from './http/app.js';
+import { ensureDemoAccounts } from './services/auth.js';
 import { catalog } from './services/catalog.js';
 import { startSimulator } from './services/orders.js';
 
 initDb();
+if (process.env.DEMO_ACCOUNTS !== 'off') ensureDemoAccounts();
 const cat = catalog();
 startSimulator();
 const server = createApp().listen(config.port, () => {

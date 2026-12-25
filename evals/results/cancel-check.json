@@ -1,0 +1,229 @@
+{
+  "summary": {
+    "date": "2026-12-25T09:20:29.095Z",
+    "base": "in-process",
+    "model": "anthropic:claude-haiku-5-5",
+    "intents": 2,
+    "not_run": [],
+    "runs": 1,
+    "task_success": "2/2 (100.0%)",
+    "single_turn_success": "0/0",
+    "multi_turn_success": "2/2 (100.0%)",
+    "agent_errors": 0,
+    "constraint_violations": 0,
+    "intents_with_violations": 0,
+    "avg_tool_calls_per_task": 7,
+    "avg_turns_per_task": 3.5,
+    "latency_per_turn_ms": {
+      "avg": 6664,
+      "p50": 5132,
+      "p95": 19014
+    },
+    "avg_latency_per_task_ms": 23326,
+    "tokens": {
+      "prompt": 136649,
+      "completion": 1915
+    },
+    "cost_usd": {
+      "total": 0.0066,
+      "per_task": 0.00329,
+      "price_per_million_tokens": {
+        "input": 0.1,
+        "output": 0.5
+      }
+    }
+  },
+  "results": [
+    {
+      "id": 48,
+      "kind": "multi",
+      "run": 1,
+      "text": "order a gulab jamun → cancel that order please",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "order placed, then cancelled"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "cancelled 1× Gulab Jamun (Regular) (₹148)",
+      "turns": [
+        {
+          "user": "order a gulab jamun",
+          "reply": "Dosa Junction 7 has a 4.8-rated Gulab Jamun (Regular) for ₹148, arriving in about 24 minutes. I'll add it.\n\nHere's one Gulab Jamun (Regular) from Dosa Junction 7: ₹148, arriving in about 24 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 24959,
+            "completion_tokens": 349,
+            "cached_tokens": 13736,
+            "latency_ms": 18999,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 19014
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_G25DkEMgemXv: one Gulab Jamun (Regular) from Dosa Junction 7, ₹148, arriving in about 24 minutes at your Bengaluru city centre address.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 9885,
+            "completion_tokens": 144,
+            "cached_tokens": 6868,
+            "latency_ms": 2106,
+            "asked_reconfirmation": false,
+            "order_id": "ord_G25DkEMgemXv",
+            "preview_shown": false
+          },
+          "ms": 2112
+        },
+        {
+          "user": "cancel that order please",
+          "reply": "Your order ord_G25DkEMgemXv from Dosa Junction 7 has been cancelled. You won't be charged for the Gulab Jamun.",
+          "tools": [
+            "cancel_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 20289,
+            "completion_tokens": 116,
+            "cached_tokens": 13736,
+            "latency_ms": 3075,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3079
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 6,
+      "latency_ms": 24205,
+      "prompt_tokens": 55133,
+      "completion_tokens": 609,
+      "cost_usd": 0.0027272000000000004
+    },
+    {
+      "id": 62,
+      "kind": "multi",
+      "run": 1,
+      "text": "order a gulab jamun → cancel that and get me a rasmalai instead",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "cancel, then a new order in the same chat: Rasmalai"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Rasmalai (Large) (₹124)",
+      "turns": [
+        {
+          "user": "order a gulab jamun",
+          "reply": "I've picked the Gulab Jamun (Regular) from Dosa Junction 7. It's the best rated one I found at ₹148, arriving in about 24 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 24898,
+            "completion_tokens": 438,
+            "cached_tokens": 20604,
+            "latency_ms": 5807,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5810
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_xoLgKJIFhXJJ: one Gulab Jamun (Regular) from Dosa Junction 7, ₹148, arriving in about 24 minutes at your Bengaluru city centre address.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 9765,
+            "completion_tokens": 84,
+            "cached_tokens": 6868,
+            "latency_ms": 2079,
+            "asked_reconfirmation": false,
+            "order_id": "ord_xoLgKJIFhXJJ",
+            "preview_shown": false
+          },
+          "ms": 2081
+        },
+        {
+          "user": "cancel that and get me a rasmalai instead",
+          "reply": "I cancelled the Gulab Jamun order. It was already at ACCEPTED, but the cancellation went through and it's now marked CANCELLED.\n\nFor the rasmalai, I've picked the Rasmalai (Large) from Biryani Express 31. It's rated 4.9 and is the cheapest of the top-rated options I found, at ₹124, arriving in about 39 minutes. Shall I place it?",
+          "tools": [
+            "cancel_order",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 33958,
+            "completion_tokens": 574,
+            "cached_tokens": 20604,
+            "latency_ms": 9419,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 9423
+        },
+        {
+          "user": "yes",
+          "reply": "Your Rasmalai (Large) from Biryani Express 31 is placed. Order ID ord_lsM8vuDWvO_6, ₹124, arriving in about 39 minutes at your Bengaluru city centre address.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12895,
+            "completion_tokens": 210,
+            "cached_tokens": 6868,
+            "latency_ms": 5129,
+            "asked_reconfirmation": false,
+            "order_id": "ord_lsM8vuDWvO_6",
+            "preview_shown": false
+          },
+          "ms": 5132
+        }
+      ],
+      "tool_calls": 9,
+      "llm_calls": 8,
+      "latency_ms": 22446,
+      "prompt_tokens": 81516,
+      "completion_tokens": 1306,
+      "cost_usd": 0.00385964
+    }
+  ]
+}
