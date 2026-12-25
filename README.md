@@ -6,7 +6,9 @@ Food ordering for AI assistants. Three pieces in one TypeScript service:
 2. **Twiggy MCP server**: remote (Streamable HTTP) at `/mcp`, bearer token per user, typed input and output schemas.
 3. **Genie**: Twiggy's own web agent. Streaming chat, visible tool calls, live cart, live order tracking. It drives the *same* MCP tools through a real MCP client.
 
-> **Live URL:** _add after deploying_ · **MCP endpoint:** `<live-url>/mcp` · **Test token:** `POST <live-url>/api/eval/token`
+> **Live URL:** https://twiggy-genie-jn1g.onrender.com · **MCP endpoint:** `https://twiggy-genie-jn1g.onrender.com/mcp` · **Test token:** `POST https://twiggy-genie-jn1g.onrender.com/api/eval/token`
+>
+> Hosted on Render's free plan: if nobody has used it for a while, the first request can take up to a minute while it wakes up.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind it, and [How AI was used](#how-ai-was-used) for where AI helped, where it was checked and where it was not used.
 
@@ -80,22 +82,22 @@ or run `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, enter th
 **Claude Code**
 
 ```bash
-claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Authorization: Bearer $TOKEN"
+claude mcp add --transport http twiggy https://twiggy-genie-jn1g.onrender.com/mcp --header "Authorization: Bearer $TOKEN"
 ```
 
 **Cursor** (`.cursor/mcp.json`) and other clients that accept a URL plus headers
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://<live-url>/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-jn1g.onrender.com/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
 **Claude Desktop** (through the `mcp-remote` bridge, since Desktop config launches local commands)
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://<live-url>/mcp", "--header", "Authorization: Bearer <token>"] } } }
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-jn1g.onrender.com/mcp", "--header", "Authorization: Bearer <token>"] } } }
 ```
 
-`npm run smoke:mcp` (optionally `BASE_URL=https://<live-url>`) runs 29 contract checks with the official MCP client: auth, schemas, the full order flow, the confirmation id rules and user isolation.
+`npm run smoke:mcp` (optionally `BASE_URL=https://twiggy-genie-jn1g.onrender.com`) runs 29 contract checks with the official MCP client: auth, schemas, the full order flow, the confirmation id rules and user isolation.
 
 ## MCP tools
 
@@ -141,7 +143,7 @@ npm run eval -- --ids 41-50        # only the multi-turn edit scenarios
 npm run eval -- --ids 51-62        # only the harder multi-turn scenarios
 npm run eval -- --repeat 2         # each id twice, for steadier numbers
 npm run eval -- --ids 21-40 --merge   # finish a run later; keeps the earlier results for other ids
-BASE_URL=https://<live-url> npm run eval   # against a deployment
+BASE_URL=https://twiggy-genie-jn1g.onrender.com npm run eval   # against a deployment
 npm run eval -- --agent mcp         # an outside agent over MCP instead of Genie (see below)
 
 # Compare models through OpenRouter (one key for all; OPENROUTER_API_KEY in .env)
