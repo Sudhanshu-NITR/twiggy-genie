@@ -35,7 +35,7 @@ export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, on
   const notes = cart && items.length ? cartNotes(cart, user, meta.high_value_threshold) : [];
 
   return (
-    <Tile label="Your cart" className="flex flex-col max-lg:order-4 lg:flex-1 lg:min-h-0 lg:overflow-y-auto scroll-thin" id="cart">
+    <Tile label="Your cart" className="flex flex-col max-lg:order-4 lg:flex-1 lg:min-h-0" id="cart">
       {paused ? (
         <>
           <div className="w-10 h-10 rounded-full bg-tile-2 grid place-items-center" aria-hidden><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="8" width="12" height="8" rx="2" /><path d="M6 8V5a3 3 0 016 0v3" /></svg></div>
@@ -53,6 +53,8 @@ export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, on
       ) : (
         <>
           {!paused && cart?.restaurant && <p className="text-[12px] text-mute font-semibold mt-1">{cart.restaurant.name}</p>}
+          {/* Only the dishes scroll, so the total and Review order stay in view however long the cart gets. */}
+          <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto scroll-thin -mx-2 px-2">
           <ul className={cx('mt-4 space-y-3 text-[14px]', paused && 'opacity-45')}>
             {items.map((i) => (
               <li key={i.dish_id} className={cx('flex items-center gap-2.5 rounded-inner -mx-2 px-2 py-1 transition-colors duration-200', flash.has(i.dish_id) && 'bg-leaf-bg', fresh.has(i.dish_id) && 'animate-slide-in')}>
@@ -71,7 +73,8 @@ export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, on
             {ghosts.map((g) => <li key={g.dish_id} className="flex justify-between gap-2 text-mute line-through px-0 py-1"><span>{g.name}</span><span>{rupees(g.line_total)}</span></li>)}
           </ul>
           {!paused && notes.map((n) => <p key={n} className="mt-3 bg-amber-bg text-amber-fg rounded-inner px-3 py-2 text-[12px] font-semibold">{n}</p>)}
-          <div className="mt-auto pt-4">
+          </div>
+          <div className="mt-auto pt-4 shrink-0">
             <div className="pt-4 border-t border-line flex justify-between items-baseline"><span className="text-mute text-[13px]">Total</span><b className="text-[26px] leading-none">{rupees(cart?.total ?? 0)}</b></div>
             {!paused && items.length > 0 && (
               <>
@@ -256,7 +259,7 @@ export function ProgressTile({ order, onCancel }: { order: Order; onCancel: () =
   const cancelled = order.status === 'CANCELLED';
   const real = (s: string) => order.timeline.find((t) => t.status === s);
   return (
-    <Tile label="Order progress" className="flex flex-col max-lg:order-3 lg:flex-1 lg:min-h-0 lg:overflow-y-auto scroll-thin">
+    <Tile label="Order progress" className="flex flex-col max-lg:order-3 lg:flex-1 lg:min-h-0">
       <div className="flex items-center justify-between gap-3"><div className="label">Order progress</div><PhotoStack names={order.items.map((i) => i.name)} size={32} /></div>
       <ol className="mt-5 flex flex-col" aria-live="polite">
         {ORDER_STEPS.map((s, i) => {
@@ -276,11 +279,12 @@ export function ProgressTile({ order, onCancel }: { order: Order; onCancel: () =
         })}
       </ol>
       {cancelled && <p className="mt-2 text-chilli-ink font-bold text-[14px]">Cancelled. Nothing will be delivered.</p>}
-      <div className="mt-5 text-[13.5px]">
+      {/* The dishes scroll on their own so the total and Cancel stay in view on shorter screens. */}
+      <div className="mt-5 text-[13.5px] lg:flex-1 lg:min-h-[44px] lg:overflow-y-auto scroll-thin">
         {order.items.map((i) => <div key={i.name} className="flex justify-between gap-3 py-2.5 border-b border-line"><span>{i.name} ×{i.quantity}</span><span className="font-semibold">{rupees(i.line_total)}</span></div>)}
-        <div className="flex justify-between pt-3 text-[14px] font-bold"><span>Total</span><span>{rupees(order.total)}</span></div>
       </div>
-      <div className="mt-auto pt-4 flex items-center justify-between gap-3">
+      <div className="flex justify-between pt-3 text-[14px] font-bold shrink-0"><span>Total</span><span>{rupees(order.total)}</span></div>
+      <div className="mt-auto pt-4 flex items-center justify-between gap-3 shrink-0">
         <p className="text-[12px] text-mute font-medium">{order.can_cancel ? "You can cancel until it's on the way" : order.status === 'OUT_FOR_DELIVERY' ? "It's on the way, so it can't be cancelled now" : ''}</p>
         {order.can_cancel && <PillButton kind="danger" size="sm" onClick={onCancel}>Cancel</PillButton>}
       </div>

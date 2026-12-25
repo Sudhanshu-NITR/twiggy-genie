@@ -146,11 +146,11 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
         <Chat ref={chat} user={user} cart={cart} meta={meta} suggest={suggest} activeOrder={mode === 'tracking' ? focus : active} orderFeed={orderFeed}
           preview={preview} setPreview={setPreview} onCart={setCart} onOrder={upsertOrder} onSuspicious={() => setSuspicious(true)} onTurnEnd={refresh} onNewOrder={newOrder} />
 
-        <div className="max-lg:contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4 lg:h-[calc(100vh-104px)] lg:min-h-[600px]">
+        <div className="max-lg:contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4 lg:h-[calc(100vh-340px)] lg:min-h-[540px]">
           {mode === 'tracking' && focus ? <ProgressTile order={focus} onCancel={() => cancel(focus)} /> : (
             <>
               <CartTile cart={cart} user={user} meta={meta} paused={mode === 'confirm'} busy={busy} hasGroup={!!group} setCart={setCart} onReview={() => ask('Review my order')} onGroup={startGroup} />
-              <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4 max-lg:[&>*]:order-5">
+              <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4 lg:min-h-[34%] max-lg:[&>*]:order-5">
                 {preview ? <HeldStat preview={preview} meta={meta} /> : <BudgetStat cart={cart} user={user} />}
                 <EtaStat cart={cart} />
               </div>

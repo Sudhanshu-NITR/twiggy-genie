@@ -274,7 +274,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const subtitle = activeOrder ? `Order from ${activeOrder.restaurant.name}` : suggest ? `${cap(suggest.meal)} time in ${user.city}${suggest.weather ? ` · ${suggest.weather}` : ''}` : user.city;
 
   return (
-    <section aria-label="Chat with Genie" className="tile min-w-0 flex flex-col col-span-2 lg:col-span-8 lg:h-[calc(100vh-104px)] lg:min-h-[600px] max-lg:order-2 p-4 lg:p-6">
+    <section aria-label="Chat with Genie" className="tile min-w-0 flex flex-col col-span-2 lg:col-span-8 lg:h-[calc(100vh-340px)] lg:min-h-[540px] max-lg:order-2 p-4 lg:p-6">
       <header className="flex items-center justify-between pb-4 border-b border-line">
         <div className="flex items-center gap-3 min-w-0">
           <Logo size={36} />
