@@ -60,6 +60,7 @@ export type GenieEvent =
   | { type: 'cart'; cart: Cart }
   | { type: 'preview'; preview: Preview }
   | { type: 'order'; order: Order }
+  | { type: 'featured'; dishes: DishCard[] }
   | { type: 'done'; stats: { tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number } }
   | { type: 'error'; message: string; ref?: string; code?: string };
 

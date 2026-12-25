@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runTurn, type GenieEvent } from '../src/genie/agent.js';
 import { isReviewRequest } from '../src/genie/nlu.js';
-import { understoodChips } from '../src/genie/ui.js';
+import { featuredCards, understoodChips, type DishCard } from '../src/genie/ui.js';
 import { getUser } from '../src/services/auth.js';
 import * as cart from '../src/services/cart.js';
 import { runTraps } from '../src/services/dev.js';
@@ -174,5 +174,41 @@ describe('failed turns are traceable', () => {
       expect(logged.join('\n')).toContain(`ref=${err.ref}`);
       expect(logged.join('\n')).toContain('429 rate limit');
     } finally { console.warn = warn; server.close(); }
+  });
+});
+
+describe('cards match what Genie says', () => {
+  const d = (id: string, name: string, restaurant_name: string, rating = 4.5): DishCard => ({ id, name, restaurant_id: `R_${restaurant_name}`, restaurant_name, price: 200, eta_minutes: 30, prep_minutes: 10, spice_level: 3, veg_type: 'veg', jain_friendly: false, rating, allergens: [] });
+  const results = [
+    d('A', 'Chilli Paneer (Regular)', 'Dosa Point 35', 4.9),
+    d('B', 'Schezwan Fried Rice (Combo)', 'Grill Cafe 59'),
+    d('C', 'Vada Pav (Special)', 'Dosa Cafe 53'),
+    d('D', 'Chilli Paneer (Large)', 'Masala Express 107', 4.8),
+    d('E', 'Chilli Paneer (Regular)', 'Masala Express 107', 4.8),
+    d('F', 'Dabeli (Large)', 'Dosa Darbar 101', 4.8),
+    d('G', 'Dabeli', 'Dosa Darbar 101', 4.6),
+  ];
+  // The reply from a real turn, whose cards used to be the top three search results instead.
+  const reply = 'For a spicy chai-time bite, the Chilli Paneer (Large) from Masala Express 107 is a good pick: ₹286, arriving in about 33 minutes, rated 4.8. If you want something lighter and quicker, the Dabeli (Large) from Dosa Darbar 101 is ₹115, arriving in about 30 minutes, rated 4.8, with medium-high spice.\n\nWhich one should I add?';
+
+  it('shows the dishes the reply names, in its order, with the size and restaurant it named', () => {
+    expect(featuredCards(reply, results).map((c) => c.id)).toEqual(['D', 'F']);
+  });
+  it('needs the restaurant when a dish is sold at several places, and ignores names inside other words', () => {
+    expect(featuredCards('Chilli Paneer is popular.', results)).toEqual([]);
+    expect(featuredCards('Try the Vada Pav at Dosa Cafe 53.', results).map((c) => c.id)).toEqual(['C']);
+    expect(featuredCards('A pavlova? No.', [d('X', 'Pav', 'Somewhere')])).toEqual([]);
+  });
+  it('sends the matching cards with the reply', async () => {
+    const user = evalUser({ diet: 'veg', city: 'Bengaluru' });
+    let named = '';
+    const events = await turn(user.id, 'paneer please', new ScriptedLlm([[call('search_dishes', { query: 'paneer' })], (req) => {
+      const res = JSON.parse(String(req.messages.at(-1)!.content));
+      const second = res.dishes[1];
+      named = second.id;
+      return `I'd go for the ${second.name} from ${second.restaurant_name}.`;
+    }]));
+    const featured = events.find((e) => e.type === 'featured') as Extract<GenieEvent, { type: 'featured' }>;
+    expect(featured.dishes.map((x) => x.id)).toEqual([named]);
   });
 });

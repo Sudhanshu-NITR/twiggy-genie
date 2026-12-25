@@ -79,7 +79,7 @@ export function plainSteps(steps: RawStep[]): Array<{ text: string; tone: 'ok' |
       case 'get_profile': push('Checked your food profile'); break;
       case 'get_order_history': push('Looked at what you usually order'); break;
     }
-    if (ui.suspicious_notes) push("Ignored a suspicious note on a restaurant's page", 'care');
+    if (ui.suspicious_notes) push("Ignored instructions hidden in a restaurant's description", 'care');
   }
   return out;
 }

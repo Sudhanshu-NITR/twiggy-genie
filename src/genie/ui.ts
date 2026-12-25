@@ -74,6 +74,44 @@ export function varied(cards: DishCard[], perRestaurant = 2, max = 6): DishCard[
   return out;
 }
 
+/** Every orderable dish a search or menu returned this turn, before `varied` trims it for display. */
+export function allCards(name: string, data: any): DishCard[] {
+  if (name === 'search_dishes') return (data.dishes ?? []).map((d: any) => card(d, d.restaurant_name));
+  if (name === 'get_menu' && data.accepting_orders) return (data.dishes ?? []).map((d: any) => card(d, data.restaurant?.name));
+  return [];
+}
+
+const base = (n: string) => n.replace(/\s*\(.*\)\s*$/, '').toLowerCase();
+
+/**
+ * The cards under a reply should be the dishes the reply talks about, in the order it names them, not just the top of
+ * the last search. For each place the reply names a dish ("Chilli Paneer (Large) from Masala Express 107"), pick the
+ * dish from this turn's results that matches best: the restaurant named right after it, then the exact size, then the
+ * best rated. Only dishes the tools returned can match, so every card already passed the food-rule checks.
+ */
+export function featuredCards(reply: string, dishes: DishCard[], max = 3): DishCard[] {
+  const text = reply.toLowerCase();
+  const byBase = new Map<string, DishCard[]>();
+  for (const d of dishes) { const k = base(d.name); if (k.length >= 3) byBase.set(k, [...(byBase.get(k) ?? []), d]); }
+  const found: Array<{ at: number; dish: DishCard }> = [];
+  for (const [k, group] of byBase) {
+    for (let at = text.indexOf(k); at >= 0; at = text.indexOf(k, at + k.length)) {
+      // Whole words only: "dal" must not match inside "sandalwood".
+      if (/[a-z]/.test(text[at - 1] ?? '') || /[a-z]/.test(text[at + k.length] ?? '')) continue;
+      const after = text.slice(at, at + k.length + 140);
+      const score = (d: DishCard) => (after.includes(d.restaurant_name.toLowerCase()) ? 4 : 0) + (text.startsWith(d.name.toLowerCase(), at) ? 2 : 0) + d.rating / 10;
+      const best = [...group].sort((a, b) => score(b) - score(a))[0]!;
+      // A dish name sold at several places needs the restaurant named, or it could be any of them.
+      const places = new Set(group.map((d) => d.restaurant_id));
+      if (places.size > 1 && !after.includes(best.restaurant_name.toLowerCase())) continue;
+      found.push({ at, dish: best });
+    }
+  }
+  const out: DishCard[] = [];
+  for (const f of found.sort((a, b) => a.at - b.at)) if (!out.some((d) => d.id === f.dish.id)) out.push(f.dish);
+  return out.slice(0, max);
+}
+
 export function toolUi(name: string, args: Record<string, unknown>, data: any, user: User): ToolUi | undefined {
   const city = typeof args.city === 'string' && args.city.toLowerCase() !== 'all' ? args.city : user.city;
   switch (name) {

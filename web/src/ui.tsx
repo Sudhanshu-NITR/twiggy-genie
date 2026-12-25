@@ -263,11 +263,12 @@ export function PhotoStack({ names, size = 36, max = 4 }: { names: string[]; siz
 }
 
 export interface WhyLine { ok: boolean; text: string }
-export function DishCardView({ dish, inCart, disabled, onAdd, onRemove, why, className }: { dish: Dish; inCart: number; disabled?: boolean; onAdd: () => void; onRemove?: () => void; why: WhyLine[]; className?: string }) {
+export function DishCardView({ dish, inCart, disabled, onAdd, onRemove, why, className, badge }: { dish: Dish; inCart: number; disabled?: boolean; onAdd: () => void; onRemove?: () => void; why: WhyLine[]; className?: string; badge?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <article className={cx('dish-card flex flex-col min-w-0', className)}>
-      <div className="overflow-hidden aspect-[4/3]"><DishPhoto name={dish.name} width={400} height={300} className="w-full h-full" /></div>
+      <div className="relative overflow-hidden aspect-[4/3]"><DishPhoto name={dish.name} width={400} height={300} className="w-full h-full" />
+        {badge && <span className="absolute top-2 left-2 rounded-full bg-tile/95 text-ink text-[11px] font-bold px-2.5 py-1 shadow-sm">{badge}</span>}</div>
       <div className="p-3 flex flex-col flex-1">
         <div className="flex items-start gap-1.5"><span className="mt-[3px]"><VegMark type={dish.veg_type} /></span><b className="text-[14px] leading-snug">{dish.name}</b></div>
         <p className="text-[12px] text-mute truncate">{dish.restaurant_name}</p>

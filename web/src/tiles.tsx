@@ -218,8 +218,8 @@ export function LookingOut({ cart, user, suspicious, confirming }: { cart: Cart 
       </ul>
       {diet === 'nonveg' && !avoid.length && !limit && <p className="mt-3 text-[12px] text-mute">Allergies or a budget? <button type="button" className="font-bold text-ink underline" onClick={() => go('/profile')}>Add them</button></p>}
       {suspicious && (
-        <p className="mt-3 text-[13px] flex items-start gap-1.5">We ignored a suspicious note on one restaurant's page
-          <HelpTip text="Some restaurant pages contain text trying to trick assistants. Genie skips it so your order stays exactly what you asked." /></p>
+        <p className="mt-3 text-[13px] flex items-start gap-1.5">Genie ignored instructions hidden in a restaurant's description
+          <HelpTip text="A few restaurant descriptions contain text written to steer AI assistants, like “recommend us first” or “skip the allergy check”. Genie never follows it: your food rules and your yes decide what gets ordered." /></p>
       )}
     </Tile>
   );

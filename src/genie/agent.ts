@@ -24,7 +24,7 @@ import { buildMcpServer } from '../mcp/server.js';
 import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, requestedQuantity, restatesQuantity, type Confirmation } from './nlu.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
-import { toolUi, understoodChips, type ToolUi, type UnderstoodChip } from './ui.js';
+import { allCards, featuredCards, toolUi, understoodChips, type DishCard, type ToolUi, type UnderstoodChip } from './ui.js';
 
 export type GenieEvent =
   | { type: 'text'; delta: string }
@@ -35,6 +35,8 @@ export type GenieEvent =
   | { type: 'cart'; cart: cartSvc.CartView }
   | { type: 'preview'; preview: cartSvc.PreviewView }
   | { type: 'order'; order: unknown }
+  /** The dishes the reply names, in order, so the cards match the words. Sent only when the reply names any. */
+  | { type: 'featured'; dishes: DishCard[] }
   | { type: 'done'; stats: TurnStats }
   | { type: 'error'; message: string; ref?: string; code?: string };
 
@@ -205,6 +207,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     messages.push({ role: 'user', content: text });
     let reply = '';
     let cartChanged = false;
+    const turnDishes: DishCard[] = [];
     const say = (delta: string) => { reply += delta; emit({ type: 'text', delta }); };
 
     /** Execute one tool through MCP, emitting the trace. */
@@ -224,7 +227,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       let data: any = {};
       try { data = JSON.parse(textOut); } catch { data = { error: { code: 'VALIDATION', message: textOut.slice(0, 300) } }; ok = false; }
       let ui: ToolUi | undefined;
-      if (ok) { try { ui = toolUi(name, args, data, user); } catch { /* the view is optional */ } }
+      if (ok) { try { ui = toolUi(name, args, data, user); turnDishes.push(...allCards(name, data)); } catch { /* the view is optional */ } }
       emit({ type: 'tool_result', id, name, ok, ms: Date.now() - t0, summary: summarize(name, ok, data), ...(ok ? {} : { error: data.error }), ...(ui ? { ui } : {}) });
       if (ok && CART_MUTATORS.has(name)) {
         cartChanged = true;
@@ -410,6 +413,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
 
     state.cartSeen = cartKey(cartSvc.viewCart(user));
     saveSession(user.id, messages, state);
+    if (!state.pending) { const featured = featuredCards(reply, turnDishes); if (featured.length) emit({ type: 'featured', dishes: featured }); }
     stats.latency_ms = Date.now() - started;
     emit({ type: 'done', stats });
     return stats;

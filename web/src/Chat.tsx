@@ -6,7 +6,7 @@ import { Chip, DishCardView, DishPhoto, Dots, HelpTip, Logo, PhotoStack, PillBut
 
 type Item =
   | { kind: 'user'; key: string; text: string; chips?: UnderstoodChip[] }
-  | { kind: 'assistant'; key: string; text: string; steps: RawStep[]; preview?: Preview; streaming: boolean; error?: string; errorRef?: string; asked?: boolean }
+  | { kind: 'assistant'; key: string; text: string; steps: RawStep[]; preview?: Preview; streaming: boolean; error?: string; errorRef?: string; asked?: boolean; /** The dishes the reply names, so the cards match it. */ featured?: DishCard[] }
   | { kind: 'order'; key: string; order: Order; at: number };
 
 export interface ChatHandle { send: (text: string) => void; reset: () => Promise<void> }
@@ -43,6 +43,21 @@ function whyFor(d: DishCard, user: User, cart: Cart | null): WhyLine[] {
   if (avoid.length) out.push({ ok: true, text: `No ${avoid.map(allergen).join(', no ')}` });
   if (limit) out.push(d.price <= limit ? { ok: true, text: `${rupees(d.price)} fits your ${rupees(limit)} limit` } : { ok: false, text: `${rupees(d.price)} is over your ${rupees(limit)} limit` });
   out.push({ ok: !c.max_eta_minutes || d.eta_minutes <= c.max_eta_minutes, text: `Arrives in ${d.eta_minutes} min (cooking ${d.prep_minutes} + ride ${d.eta_minutes - d.prep_minutes})` });
+  return out;
+}
+
+/** One label per card when the choice differs: the quickest, the best rated, the cheapest. Nothing for a single card. */
+function cardBadges(cards: DishCard[]): Map<string, string> {
+  const out = new Map<string, string>();
+  if (cards.length < 2) return out;
+  const pick = (label: string, value: (d: DishCard) => number) => {
+    const best = Math.min(...cards.map(value));
+    const winners = cards.filter((d) => value(d) === best);
+    if (winners.length === 1 && !out.has(winners[0]!.id)) out.set(winners[0]!.id, label);
+  };
+  pick('Quickest', (d) => d.eta_minutes);
+  pick('Best rated', (d) => -d.rating);
+  pick('Cheapest', (d) => d.price);
   return out;
 }
 
@@ -212,6 +227,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
         case 'cart': onCart(e.cart); break;
         case 'preview': patch((a) => ({ ...a, preview: e.preview })); setPreview(e.preview); break;
         case 'order': setPreview(null); onOrder(e.order); break;
+        case 'featured': patch((a) => ({ ...a, featured: e.dishes })); break;
         case 'done': stats = e.stats; break;
         case 'error': patch((a) => ({ ...a, error: e.message, errorRef: e.ref })); steps = [...steps, { kind: 'guard', rule: 'error', message: `${e.code ? `${e.code}: ` : ''}${e.message}${e.ref ? ` (ref ${e.ref})` : ''}` }]; break;
       }
@@ -368,7 +384,9 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
           }
           const running = it.streaming ? it.steps.find((s) => s.kind === 'tool' && s.status === 'running') : undefined;
           const lastResult = [...it.steps].reverse().find((s): s is Extract<RawStep, { kind: 'tool' }> => s.kind === 'tool' && s.status === 'ok' && !!(s.ui?.dishes?.length || s.ui?.restaurants?.length));
-          const cards = lastResult?.ui?.dishes ?? [];
+          // The dishes Genie's reply names, in its order; otherwise the top of the last search.
+          const cards = it.featured?.length ? it.featured : lastResult?.ui?.dishes ?? [];
+          const badges = cardBadges(cards.slice(0, 3));
           const places = lastResult?.ui?.restaurants ?? [];
           const isLast = it === lastAssistant;
           const answers = isLast && !it.streaming && !it.preview && !busy && it.text.includes('?') ? (quickAnswers(it.text).length ? quickAnswers(it.text) : it.asked ? (suggest?.suggestions.slice(0, 3) ?? []) : []) : [];
@@ -386,7 +404,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
                 <>
                   <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
                     {cards.map((d, i) => (
-                      <DishCardView key={d.id} dish={d} className={cx('w-[210px] shrink-0 lg:w-auto', i > 2 && 'lg:hidden')} why={whyFor(d, user, cart)} disabled={busy || !!preview}
+                      <DishCardView key={d.id} dish={d} badge={badges.get(d.id)} className={cx('w-[210px] shrink-0 lg:w-auto', i > 2 && 'lg:hidden')} why={whyFor(d, user, cart)} disabled={busy || !!preview}
                         inCart={cart?.items.find((x) => x.dish_id === d.id)?.quantity ?? 0} onAdd={() => addDish(d)} onRemove={() => removeDish(d)} />
                     ))}
                   </div>
