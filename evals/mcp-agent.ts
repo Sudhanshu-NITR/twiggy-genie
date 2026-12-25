@@ -48,6 +48,9 @@ export class McpAgent {
     const turn: AgentTurn = { user: message, reply: '', tools: [], guardrails: [], stats: { llm_calls: 0, prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0 }, ms: 0 };
     try {
       const s = await this.session(token);
+      // Anything but a yes (an edit, a question) means the user is no longer answering the last preview,
+      // so the harness must not keep saying "yes" to it. A new preview_order sets it again.
+      if (!/^(yes|ok|haan)\b/i.test(message.trim())) s.pending = false;
       s.messages.push({ role: 'user', content: message });
       for (let step = 0; step < MAX_STEPS; step++) {
         const res = await this.anthropic.beta.messages.create({

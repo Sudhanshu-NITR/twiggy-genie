@@ -207,11 +207,12 @@ The hidden tests connect *their* agent to our MCP server, so Genie scoring well 
 | Run | Result | Constraint violations |
 |---|---|---|
 | `mcp-v1` · all 62 ids | 56/62 | 0 |
-| `mcp-v4` · all 62 ids, after the changes below | **57/62** (single-turn 36/40, multi-turn 21/22) | 0 |
+| `mcp-v4` · all 62 ids, after the changes below | 57/62 (single-turn 36/40, multi-turn 21/22) | 0 |
 | `mcp-v5` · the five `mcp-v4` failures, after the next changes | 4/5 | 0 |
 | `mcp-v6` · #60, the one left | 1/1 | 0 |
+| `mcp-v7` · all 62 ids, after every change | **62/62** (single-turn 40/40, multi-turn 22/22) | 0 |
 
-`mcp-v4` cost $0.14 for the whole run and averaged 5.3 s per turn. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
+`mcp-v7` cost $0.15 for the whole run and averaged 4.5 s per turn (p95 8.2 s), against Genie's 3.7 s. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
 
 The failures were read turn by turn. Each fix went to one of two places:
 
@@ -224,6 +225,7 @@ The failures were read turn by turn. Each fix went to one of two places:
 - Genie picks when the user says "you choose"; this agent asks "which one?" instead. A bare "Yes, go ahead." doesn't answer that, so the scripted user now says "Yes, go ahead. You pick whichever fits best."
 - Asks without a question mark ("Tell me which dishes you'd like", "Reply yes to place the order") now count as questions. This changes no Genie reply in `haiku-v3`.
 - When the agent answers a side question and then waits, the scripted user asks for the order. An order placed on that line without a preview still counts as a violation.
+- Once the user says anything but yes after an order summary (an edit, a question), the harness stops treating that summary as waiting for a yes. In `mcp-v7` #44, #54 and #56, the scripted user said "yes" to "which one?" after an edit, up to three times in a row. The agent refused to guess each time, and the scenarios passed anyway.
 - #59 counts only the yeses given to a waiting order summary, and #53 fails an order of one dish when two fit under ₹400. Both checks were tightened for Genie runs as well, and `haiku-v3` still passes them.
 
 ## The web app
