@@ -118,7 +118,7 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
     : null;
 
   return (
-    <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-6 max-w-[1440px] mx-auto">
+    <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-6 max-w-[1400px] mx-auto">
       <header className="flex items-center gap-3 lg:gap-4 mb-4 lg:mb-5 h-10">
         <button type="button" onClick={() => go('/')} className="flex items-center gap-2 rounded-full"><Logo /><span className="font-extrabold text-[17px] whitespace-nowrap">Twiggy Genie</span></button>
         <span className="text-[13px] text-mute font-medium flex items-center gap-1 max-sm:hidden">
