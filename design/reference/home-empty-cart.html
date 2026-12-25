@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1280" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://assets.lovable.dev/chat-visuals/photos/ data:; form-action 'none'; base-uri 'none'" />
+<title>Home — empty cart, improved</title>
+<script src="https://cdn.gpteng.co/npm/tailwindcss/browser/4.2.4/dist/index.global.js" integrity="sha384-v5YF9xS+gLRWdvrQ0u/WRbCkjSIH0NjHIPe8tBL1ZRrmI7PiSH6LLdzs0aAIMCuh" crossorigin="anonymous"></script>
+<script type="application/json" id="lovable-screen">{"screen_id":"tg-home-empty-v2","screen_name":"Home — empty cart, improved","version":1,"target_device":"desktop","fidelity":"detailed","width":1280,"height":832,"summary":"A warm bento grid of white tiles on cream: a tall Genie chat tile holds the focus, with an inviting cart and a combined budget and timing tile beside it, and three supporting tiles below; real overhead food photos, veg marks, saffron used only for actions, and leaf green for the safe guarantees.","html":"","direction_id":"warm-bento","direction_name":"Warm Bento","kit_version":102,"tab_ids":["genie","orders","favourites","profile"],"set":{"id":"c_nqyzfskj:agent#00000000001396#tcb:SQI4FHGP","intent":"Improved Twiggy Genie screens: home, order placed, friend's menu","position":1}}</script>
+<style>html, body { margin: 0; padding: 0 } body { width: 1280px; min-height: 832px; margin: 0 auto }</style>
+</head>
+<body>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+:root{--bg:#f7f1e6;--tile:#fff;--r:20px}body{background:var(--bg);font-family:'Plus Jakarta Sans',sans-serif;color:#2a2622}.t{background:var(--tile);border-radius:var(--r);box-shadow:0 1px 2px #2a262210,0 8px 24px -12px #2a262222}
+kit-part{display:contents}
+:root{--kit-dock-bottom:0px}
+</style>
+<style type="text/tailwindcss">
+@theme{--color-cream:#f7f1e6;--color-ink:#2a2622;--color-mute:#8a8178;--color-saffron:#f2a024;--color-chilli:#d8432f;--color-leaf:#3f8f4a;--color-line:#ece4d6;--font-sans:'Plus Jakarta Sans',sans-serif;}
+</style>
+<div data-kit-shell class="flex min-h-full w-full flex-col" style="min-height:100vh;position:relative">
+<main data-kit-content class="flex min-h-0 flex-1 flex-col"><div class="px-8 pt-6 pb-24 grid grid-cols-12 gap-5 text-ink">
+<section class="t col-span-8 row-span-2 p-7 flex flex-col min-h-[540px]">
+<div class="flex items-center gap-3"><div data-kit="avatar" class="w-9 h-9 rounded-full bg-saffron text-white grid place-items-center font-extrabold text-[14px]" data-kit-tag=""><!--kit-slot-->G<!--/kit-slot--></div><div><div class="font-extrabold text-[15px]">Genie</div><div class="text-[12px] text-mute font-medium">Evening snacks time in Pune · 29°C, pleasant</div></div></div>
+<div class="flex-1 flex flex-col items-center justify-center text-center gap-3 py-8">
+<h1 class="text-[38px] leading-[1.05] font-extrabold tracking-[-0.03em] max-w-[520px]">Hi Priya, what are you hungry for?</h1>
+<p class="text-[14.5px] text-mute max-w-[440px]">Tell me like you&#39;d tell a waiter. I&#39;ll find it, and I never order until you say yes.</p>
+<div class="flex flex-wrap justify-center gap-2.5 mt-4">
+<button class="flex items-center gap-2 pl-1.5 pr-4 h-11 rounded-full bg-cream border border-line text-[13px] font-semibold hover:border-saffron"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1543352634-a1c51d9f1fa7.jpg" class="w-8 h-8 rounded-full object-cover"/>Pani puri or bhel</button>
+<button class="flex items-center gap-2 pl-1.5 pr-4 h-11 rounded-full bg-cream border border-line text-[13px] font-semibold hover:border-saffron"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1623695540355-0f4193b51441.jpg" class="w-8 h-8 rounded-full object-cover"/>Vada pav under ₹150</button>
+<button class="flex items-center gap-2 pl-1.5 pr-4 h-11 rounded-full bg-cream border border-line text-[13px] font-semibold hover:border-saffron"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1634812165658-b2cafc6e1f04.jpg" class="w-8 h-8 rounded-full object-cover"/>Something spicy for chai time</button>
+</div></div>
+<div class="flex items-center gap-3 h-14 pl-6 pr-2 rounded-full bg-cream border border-line shadow-[inset_0_2px_4px_#2a262214]">
+<span class="flex-1 text-[14px] text-mute">Ask Genie for anything…</span>
+<button class="w-10 h-10 rounded-full bg-saffron text-white grid place-items-center shadow-[0_3px_0_#c97d10]"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0014 0M12 18v3"></path></svg></button></div>
+</section>
+<section class="t col-span-4 p-5 flex flex-col gap-3">
+<div class="flex justify-between items-center"><div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Your cart</div></div>
+<div class="grid grid-cols-3 gap-2"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1512621776951-a57141f2eefd.jpg" class="h-14 w-full rounded-xl object-cover"/><img src="https://assets.lovable.dev/chat-visuals/photos/400/1467453678174-768ec283a940.jpg" class="h-14 w-full rounded-xl object-cover"/><img src="https://assets.lovable.dev/chat-visuals/photos/400/1550335430-182e6165c01c.jpg" class="h-14 w-full rounded-xl object-cover"/></div>
+<div><div class="font-extrabold text-[17px] tracking-[-0.02em]">Nothing here yet</div><div class="text-[12.5px] text-mute">Ask Genie, or start from a favourite:</div></div>
+<div class="flex items-center gap-3"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1623695540355-0f4193b51441.jpg" class="w-10 h-10 rounded-xl object-cover"/><span class="w-3 h-3 border border-leaf grid place-items-center"><span class="w-1.5 h-1.5 rounded-full bg-leaf"></span></span><span class="flex-1 text-[13.5px] font-semibold">Vada Pav</span><span class="text-[13px] font-semibold">₹60</span><button class="w-8 h-8 rounded-full bg-saffron text-white font-bold shadow-[0_2px_0_#c97d10]">+</button></div>
+<div class="flex items-center gap-3"><img src="https://assets.lovable.dev/chat-visuals/photos/400/1568600916869-2ecedc31f41c.jpg" class="w-10 h-10 rounded-xl object-cover"/><span class="w-3 h-3 border border-leaf grid place-items-center"><span class="w-1.5 h-1.5 rounded-full bg-leaf"></span></span><span class="flex-1 text-[13.5px] font-semibold">Masala Dosa</span><span class="text-[13px] font-semibold">₹120</span><button class="w-8 h-8 rounded-full bg-saffron text-white font-bold shadow-[0_2px_0_#c97d10]">+</button></div>
+</section>
+<section class="t col-span-4 p-5 flex flex-col gap-3">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Budget &amp; timing</div>
+<div class="flex items-end justify-between"><div class="text-[30px] font-extrabold tracking-[-0.03em] leading-none">₹400<span class="text-[13px] font-semibold text-mute tracking-normal"> per order</span></div></div>
+<div class="flex items-center gap-2 text-[13px] font-medium"><svg width="16" height="16" fill="none" stroke="#3f8f4a" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Most picks here arrive in 20–30 min</div>
+</section>
+<section class="t col-span-4 p-5 flex flex-col">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute mb-2">Looking out for you</div>
+<div class="flex items-center gap-3 py-2.5 border-b border-line text-[13.5px] font-semibold"><span class="w-3.5 h-3.5 border border-leaf grid place-items-center"><span class="w-1.5 h-1.5 rounded-full bg-leaf"></span></span><span class="flex-1">Only veg</span><span title="Every dish Genie shows is fully vegetarian." class="w-4 h-4 rounded-full border border-line grid place-items-center text-[10px] text-mute cursor-help">?</span></div>
+<div class="flex items-center gap-3 py-2.5 border-b border-line text-[13.5px] font-semibold"><svg width="14" height="14" fill="none" stroke="#d8432f" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M6 6l12 12"></path></svg><span class="flex-1">No peanuts</span><span title="Genie skips any dish made with peanuts." class="w-4 h-4 rounded-full border border-line grid place-items-center text-[10px] text-mute cursor-help">?</span></div>
+<div class="flex items-center gap-3 py-2.5 border-b border-line text-[13.5px] font-semibold"><span class="w-3.5 text-center text-leaf font-extrabold">₹</span><span class="flex-1">Within ₹400</span><span title="Your total, delivery included, stays under ₹400." class="w-4 h-4 rounded-full border border-line grid place-items-center text-[10px] text-mute cursor-help">?</span></div>
+<div class="flex items-center gap-3 py-2.5 text-[13.5px] font-semibold"><svg width="14" height="14" fill="none" stroke="#3f8f4a" stroke-width="2.4" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"></path></svg><span class="flex-1">Never orders without your yes</span><span title="Nothing is placed until you tap to confirm." class="w-4 h-4 rounded-full border border-line grid place-items-center text-[10px] text-mute cursor-help">?</span></div>
+</section>
+<section class="t col-span-4 overflow-hidden grid grid-cols-2">
+<img src="https://assets.lovable.dev/chat-visuals/photos/400/1535473895227-bdecb20fb157.jpg" class="w-full h-full min-h-[200px] object-cover"/>
+<div class="p-5 flex flex-col gap-2"><div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Your usual</div><p class="text-[15px] font-bold leading-snug">Order once and Genie remembers it.</p><p class="text-[13px] text-mute">Next time, just say “my usual”.</p></div>
+</section>
+<section class="t col-span-4 p-5 flex flex-col gap-3">
+<div class="text-[11px] font-bold uppercase tracking-[0.14em] text-mute">Evening snacks picks</div>
+<div class="grid grid-cols-3 gap-2.5">
+<div><img src="https://assets.lovable.dev/chat-visuals/photos/400/1543352634-a1c51d9f1fa7.jpg" class="aspect-square w-full rounded-xl object-cover"/><div class="text-[12.5px] font-semibold mt-1.5">Bhel Puri</div><div class="text-[12px] text-mute">₹80</div></div>
+<div><img src="https://assets.lovable.dev/chat-visuals/photos/400/1502301103665-0b95cc738daf.jpg" class="aspect-square w-full rounded-xl object-cover"/><div class="text-[12.5px] font-semibold mt-1.5">Paneer Roll</div><div class="text-[12px] text-mute">₹140</div></div>
+<div><img src="https://assets.lovable.dev/chat-visuals/photos/400/1490474418585-ba9bad8fd0ea.jpg" class="aspect-square w-full rounded-xl object-cover"/><div class="text-[12.5px] font-semibold mt-1.5">Fruit Chaat</div><div class="text-[12px] text-mute">₹90</div></div>
+</div></section>
+</div></main><!--/kit-content-->
+</div>
+</body>
+</html>
