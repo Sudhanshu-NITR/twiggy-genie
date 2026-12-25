@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ALLERGENS, ApiError, api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, cap, friendlyError } from './copy';
-import { HelpTip, Logo, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
+import { HelpTip, Logo, PhotoStack, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
 
 export interface Food { diet: string; allergens: string[]; budget: number | null; city: string; address: string; coords: { lat: number; lng: number } | null }
 
@@ -90,12 +90,12 @@ const startFood = (u?: User): Food => ({ diet: u?.diet ?? 'veg', allergens: u?.a
 export function Onboarding({ meta, side, onAuthed }: { meta: Meta; side: 'customer' | 'developer'; onAuthed: (u: User) => void }) {
   return (
     <div className="min-h-screen px-4 lg:px-10 pt-5 pb-10 max-w-[1280px] mx-auto">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2"><Logo /><span className="font-extrabold text-[17px] tracking-tight whitespace-nowrap">Twiggy Genie</span></div>
-        <div className="flex items-center gap-2">
-        <div className="segmented flex text-[13px] font-bold" role="tablist" aria-label="Who are you?">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 min-w-0"><Logo /><span className="font-extrabold text-[16px] sm:text-[17px] tracking-tight whitespace-nowrap max-[399px]:hidden">Twiggy Genie</span></div>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="segmented flex text-[12px] sm:text-[13px] font-bold" role="tablist" aria-label="Who are you?">
           {([['customer', 'Order food', '/'], ['developer', 'For developers', '/dev']] as const).map(([k, label, path]) => (
-            <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => go(path)} className={cx('px-4 py-1.5 rounded-full transition-[color,background-color,box-shadow] duration-150', side === k ? 'text-ink' : 'text-mute hover:text-ink')}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => go(path)} className={cx('px-3 sm:px-4 py-1.5 rounded-full whitespace-nowrap transition-[color,background-color,box-shadow] duration-150', side === k ? 'text-ink' : 'text-mute hover:text-ink')}>{k === 'developer' ? <><span className="max-sm:hidden">For developers</span><span className="sm:hidden">Developers</span></> : label}</button>
           ))}
         </div>
         <ThemeToggle />
@@ -135,7 +135,7 @@ function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
       <Tile span="lg:col-span-7" className="flex flex-col justify-between gap-6 min-h-[260px] lg:min-h-[440px]">
         <div className="label">For developers</div>
         <div>
-          <h1 className="text-[34px] lg:text-[48px] font-extrabold tracking-tight leading-[1.05]">Plug Twiggy into your AI assistant.</h1>
+          <h1 className="text-balance text-[30px] sm:text-[34px] lg:text-[48px] font-extrabold tracking-tight leading-[1.05]">Plug Twiggy into your AI assistant.</h1>
           <p className="text-[15px] text-mute mt-4 max-w-[480px]">The same tools Genie uses, with the same food rules and the same rule that nothing is ordered without a fresh preview.</p>
         </div>
         <ul className="grid sm:grid-cols-2 gap-3">
@@ -200,14 +200,16 @@ function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) 
           </div>
         </>
       ) : (
-        <div className="grid lg:grid-cols-12 gap-4 mt-8 lg:mt-14 items-stretch">
+        <div className="grid lg:grid-cols-12 gap-4 mt-5 lg:mt-14 items-stretch">
           <Tile span="lg:col-span-7" className="relative overflow-hidden flex flex-col lg:min-h-[420px]">
-            {/* Food on the right, text over the empty plaster on the left. On phones the photo sits below the text instead. */}
+            {/* Food on the right, text over the empty plaster on the left. The photo is composed for that, so on
+                smaller screens it is left out and a few dish photos sit beside the label instead, keeping the form in view. */}
             <img src="/hero-spread.webp" alt="" width={1536} height={1024} decoding="async" fetchPriority="high"
-              className="food-photo hero-photo object-right max-lg:order-last max-lg:-mx-5 max-lg:-mb-5 max-lg:mt-5 max-lg:h-44 max-lg:w-[calc(100%+40px)] max-lg:max-w-none lg:absolute lg:inset-0 lg:w-full lg:h-full" />
-            <div className="label relative">Food, the easy way</div>
-            <div className="relative mt-10 lg:mt-14">
-              <h1 className="text-[34px] lg:text-[46px] font-extrabold tracking-tight leading-[1.05] lg:max-w-[340px]">Say what you're hungry for.</h1>
+              className="food-photo hero-photo object-right max-lg:hidden lg:absolute lg:inset-0 lg:w-full lg:h-full" />
+            <div className="relative flex items-center justify-between gap-3"><div className="label">Food, the easy way</div>
+              <span className="lg:hidden"><PhotoStack names={['Masala Dosa', 'Paneer Butter Masala', 'Veg Dum Biryani', 'Gulab Jamun']} size={40} /></span></div>
+            <div className="relative mt-4 lg:mt-14">
+              <h1 className="text-balance text-[30px] sm:text-[34px] lg:text-[46px] font-extrabold tracking-tight leading-[1.05] lg:max-w-[340px]">Say what you're hungry for.</h1>
               <p className="text-[15px] text-mute mt-4 lg:max-w-[250px]">“Something spicy under ₹300, here in half an hour, no peanuts.” Genie finds it, keeps to how you eat, and never orders until you say yes.</p>
             </div>
           </Tile>
