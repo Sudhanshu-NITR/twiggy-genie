@@ -69,7 +69,9 @@ group_orders(code, host_user_id, restaurant_id, status), group_items(code, guest
 
 **Auth.** Passwords are scrypt-hashed with a per-user salt and compared in constant time; login does the same work for unknown emails. Tokens are 256 random bits; only their SHA-256 is stored. The web app uses an `HttpOnly`, `SameSite=Lax` cookie (plus an Origin check on writes); MCP and API clients use `Authorization: Bearer`. Auth endpoints are rate limited.
 
-**Why SQLite.** The catalogue is read-only and tiny, writes are small transactions, and the brief's tests need a fresh user per call rather than scale. A single file with synchronous transactions gives real atomicity for the preview/place flow with nothing to provision, and reviewers can run the whole system with `npm install && npm start`. The cost is a single writer process. Moving to Postgres means reimplementing `src/db/index.ts` and nothing else, since services are the only SQL callers.
+**Why SQLite.** The catalogue is read-only and tiny, writes are small transactions, and the brief's tests need a fresh user per call rather than scale. A single file with synchronous transactions gives real atomicity for the preview/place flow with nothing to provision, and reviewers can run the whole system with `npm install && npm start`. The cost is a single writer process. Services are the only SQL callers, but every call is synchronous, so moving to Postgres would make each service function, and everything that calls it, asynchronous. The single-use confirmation id and the "cart changed since the preview" check would then need row locks and new concurrency tests, because two requests could interleave. That is the main thing I would plan for before scaling past one process.
+
+**Persistence on a host without a disk.** The live deployment runs on Render's free plan, which has no persistent disk. Rather than move to a hosted database, the container runs Litestream: it restores the SQLite file from object storage at startup and copies every change back about once a second. The app's code is unchanged; the cost is that a crash can lose up to a second of writes (see README → Deployment).
 
 ## Commerce rules
 

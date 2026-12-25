@@ -12,3 +12,15 @@ services:
         value: claude-haiku-5-5
       - key: NODE_ENV
         value: production
+      # Keep accounts and orders across restarts on the free plan (no disk): Litestream copies the SQLite
+      # database to S3-compatible storage. Leave LITESTREAM_BUCKET empty to run without it. See README → Deployment.
+      - key: LITESTREAM_BUCKET
+        sync: false
+      - key: LITESTREAM_ENDPOINT   # e.g. https://<account-id>.r2.cloudflarestorage.com or https://s3.<region>.backblazeb2.com
+        sync: false
+      - key: LITESTREAM_REGION     # auto for R2, the bucket's region for B2 (e.g. us-west-004)
+        sync: false
+      - key: LITESTREAM_ACCESS_KEY_ID
+        sync: false
+      - key: LITESTREAM_SECRET_ACCESS_KEY
+        sync: false

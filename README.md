@@ -291,10 +291,13 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 A `Dockerfile` and a Render blueprint (`render.yaml`) are included. Any host that runs a container works.
 
 1. Push the repo to GitHub.
-2. Render → New → Blueprint → select the repo. Set `ANTHROPIC_API_KEY` (the blueprint already sets `LLM_MODEL=claude-haiku-5-5`); any other provider key from `.env.example` also works.
-3. Check `https://<app>/healthz`, then `BASE_URL=https://<app> npm run smoke:mcp`.
+2. Create an S3-compatible bucket (Cloudflare R2, Backblaze B2 or AWS S3) and an access key limited to it.
+3. Render → New → Blueprint → select the repo. Set `ANTHROPIC_API_KEY` (the blueprint already sets `LLM_MODEL=claude-haiku-5-5`) and the five `LITESTREAM_*` variables: bucket, endpoint, region, key id and secret.
+4. Check `https://<app>/healthz`, then `BASE_URL=https://<app> npm run smoke:mcp`.
 
-Notes: on a free plan the container sleeps when idle, so the first request after a pause takes a while; and without a persistent disk the SQLite file is recreated (and reseeded) on each deploy, which drops user accounts. Mount a disk at `/data` to keep them.
+**Keeping data without a disk.** Render's free plan has no persistent disk, so the SQLite file would be recreated on every deploy or restart. The container runs [Litestream](https://litestream.io) (`scripts/start.sh`, `litestream.yml`) to prevent that. Before the app starts, it restores the database from the bucket. While the app runs, it copies each change to the bucket about once a second, and on shutdown it copies the last ones. A crash can lose at most the last second of writes. If the bucket can't be reached at startup, the container retries and then stops, rather than starting with an empty database that would then overwrite the backup. Without `LITESTREAM_BUCKET`, the app starts directly; mount a disk at `/data` instead on a host that has one. This was tested locally with a folder as the backup target: a user created in one container was still there after the container was removed, and again after a `kill -9`.
+
+**Sleeping.** The free plan also stops the service after about 15 idle minutes, and the next request waits for it to start. An uptime monitor that calls `/healthz` every 5 minutes keeps it awake.
 
 ## How AI was used
 

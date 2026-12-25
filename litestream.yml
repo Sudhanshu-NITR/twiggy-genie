@@ -1,0 +1,12 @@
+# Litestream keeps the SQLite database in S3-compatible storage (Cloudflare R2, Backblaze B2, AWS S3...),
+# so a host without a persistent disk (Render's free plan) keeps accounts and orders across restarts.
+# scripts/start.sh restores the database from here before the app starts, then replicates every change (about once a second).
+# Credentials come from LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY, which Litestream reads by itself.
+dbs:
+  - path: ${DB_PATH}
+    replica:
+      type: s3
+      bucket: ${LITESTREAM_BUCKET}
+      path: ${LITESTREAM_PATH:-twiggy}
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: ${LITESTREAM_REGION}
