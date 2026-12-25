@@ -18,6 +18,7 @@
   --on-saffron: #2a2622;
   --chilli:  #d8432f;
   --leaf:    #3f8f4a;
+  --nonveg:  #8a4a1c; /* India's non-veg mark: brown */
   --leaf-bg: #e9f3e6;
   --amber-bg:#fbefd6;
   --amber-fg:#8a5a10;
@@ -45,6 +46,7 @@
   --on-saffron: #1d1712;
   --chilli:  #ec6a55;
   --leaf:    #66b871;
+  --nonveg:  #c98552;
   --leaf-bg: #1f3022;
   --amber-bg:#3a2c14;
   --amber-fg:#f2c77a;

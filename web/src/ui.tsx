@@ -172,10 +172,16 @@ export function Avatar({ name, size = 36, dim }: { name: string; size?: number; 
 }
 
 /** Indian veg / non-veg mark: a dot inside an outlined square. Egg counts as non-veg red with its own label. */
-export function VegMark({ type }: { type: string }) {
+/** India's food marks: a green square with a dot for veg, a brown square with a triangle for non-veg (egg included). */
+export function VegMark({ type, size = 14 }: { type: string; size?: number }) {
   const veg = type === 'veg';
   const label = veg ? 'Vegetarian' : type === 'egg' ? 'Contains egg' : 'Non-vegetarian';
-  return <span role="img" aria-label={label} title={label} className={cx('w-3.5 h-3.5 border-[1.5px] rounded-[3px] grid place-items-center shrink-0', veg ? 'border-leaf' : 'border-chilli')}><span className={cx('w-1.5 h-1.5 rounded-full', veg ? 'bg-leaf' : 'bg-chilli')} /></span>;
+  return (
+    <span role="img" aria-label={label} title={label} className={cx('border-[1.5px] rounded-[3px] grid place-items-center shrink-0', veg ? 'border-leaf text-leaf' : 'border-nonveg text-nonveg')} style={{ width: size, height: size }}>
+      {veg ? <span className="rounded-full bg-current" style={{ width: size * 0.43, height: size * 0.43 }} />
+        : <svg viewBox="0 0 10 9" style={{ width: size * 0.55, height: size * 0.5 }} aria-hidden><path d="M5 0l5 9H0z" fill="currentColor" /></svg>}
+    </span>
+  );
 }
 
 const CHILLI = 'M15 4c0 2 1 3 3 3-1 7-6 13-14 13 6-3 8-8 8-13 1 0 2-1 3-3z';

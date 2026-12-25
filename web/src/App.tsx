@@ -6,7 +6,7 @@ import { DIET, allergen } from './copy';
 import { DevConsole } from './Dev';
 import { GroupPage, GuestPage } from './Group';
 import { Onboarding, ProfilePage } from './Profile';
-import { AgainTile, ArrivesTile, BigOrderTile, BudgetStat, CartTile, EtaStat, GroupTeaser, HeldStat, LookingOut, PicksTile, ProgressTile, RouteTile, UsualTile } from './tiles';
+import { AgainTile, ArrivesTile, BigOrderTile, BudgetStat, CartTile, EtaStat, PlanTile, GroupTeaser, HeldStat, LookingOut, PicksTile, ProgressTile, RouteTile, UsualTile } from './tiles';
 import { Avatar, Logo, PillButton, ThemeToggle, Tile, cx } from './ui';
 
 const NO_META: Meta = { cities: [], cuisines: [], high_value_threshold: 2000, confirmation_ttl_seconds: 600 };
@@ -142,18 +142,20 @@ function Signed({ path, user, setUser, meta }: { path: string; user: User; setUs
         </p>
       )}
       {/* The chat stays mounted on other pages so a streaming reply is never lost. */}
-      <main className={cx('grid grid-cols-2 lg:grid-cols-12 gap-4 max-lg:pb-44', page && 'hidden')}>
+      <main className={cx('grid grid-cols-2 lg:grid-cols-12 gap-4', hasCart ? 'max-lg:pb-44' : 'max-lg:pb-24', page && 'hidden')}>
         <Chat ref={chat} user={user} cart={cart} meta={meta} suggest={suggest} activeOrder={mode === 'tracking' ? focus : active} orderFeed={orderFeed}
           preview={preview} setPreview={setPreview} onCart={setCart} onOrder={upsertOrder} onSuspicious={() => setSuspicious(true)} onTurnEnd={refresh} onNewOrder={newOrder} />
 
         <div className="max-lg:contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4 lg:h-[calc(100vh-340px)] lg:min-h-[540px]">
           {mode === 'tracking' && focus ? <ProgressTile order={focus} onCancel={() => cancel(focus)} /> : (
             <>
-              <CartTile cart={cart} user={user} meta={meta} paused={mode === 'confirm'} busy={busy} hasGroup={!!group} setCart={setCart} onReview={() => ask('Review my order')} onGroup={startGroup} />
-              <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4 lg:min-h-[34%] max-lg:[&>*]:order-5">
-                {preview ? <HeldStat preview={preview} meta={meta} /> : <BudgetStat cart={cart} user={user} />}
-                <EtaStat cart={cart} />
-              </div>
+              <CartTile cart={cart} user={user} meta={meta} paused={mode === 'confirm'} busy={busy} hasGroup={!!group} setCart={setCart} onReview={() => ask('Review my order')} onGroup={startGroup} suggest={suggest} />
+              {hasCart || preview ? (
+                <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4 lg:min-h-[34%] max-lg:[&>*]:order-5">
+                  {preview ? <HeldStat preview={preview} meta={meta} /> : <BudgetStat cart={cart} user={user} />}
+                  <EtaStat cart={cart} />
+                </div>
+              ) : <PlanTile cart={cart} user={user} suggest={suggest} />}
             </>
           )}
         </div>

@@ -11,6 +11,7 @@
   --color-on-saffron: var(--on-saffron);
   --color-chilli: var(--chilli);
   --color-leaf: var(--leaf);
+  --color-nonveg: var(--nonveg);
   --color-leaf-bg: var(--leaf-bg);
   --color-leaf-ink: var(--leaf-text);
   --color-chilli-ink: var(--chilli-text);

@@ -1,7 +1,7 @@
 /** The hero tile: the conversation with Genie, in plain language. Raw tool traces are kept for /dev only. */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ApiError, api, go, rupees, streamChat, type Cart, type DishCard, type GenieEvent, type Meta, type Order, type Preview, type RestaurantCard, type UnderstoodChip, type User } from './api';
-import { DIET, STATUS, allergen, cap, clock, friendlyError, headline, isFinished, plainSteps, quickAnswers, reorderText, runningLabel, type RawStep } from './copy';
+import { DIET, STATUS, allergen, cap, clock, friendlyError, headline, isFinished, photoFor, plainSteps, quickAnswers, reorderText, runningLabel, type RawStep } from './copy';
 import { Chip, DishCardView, DishPhoto, Dots, HelpTip, Logo, PhotoStack, PillButton, Rich, Tick, cx, type WhyLine } from './ui';
 
 type Item =
@@ -10,7 +10,8 @@ type Item =
   | { kind: 'order'; key: string; order: Order; at: number };
 
 export interface ChatHandle { send: (text: string) => void; reset: () => Promise<void> }
-export interface Suggest { suggestions: string[]; meal: string; weather: string | null }
+export interface Pick { dish_id: string; name: string; price: number; restaurant_name: string; veg_type: string; eta_minutes: number }
+export interface Suggest { suggestions: string[]; meal: string; weather: string | null; picks?: Pick[]; favourites?: Pick[]; strip?: string[]; eta_range?: [number, number] | null }
 interface Props {
   user: User; cart: Cart | null; meta: Meta; suggest: Suggest | null; activeOrder: Order | null; orderFeed: Order | null;
   preview: Preview | null; setPreview: (p: Preview | null) => void;
@@ -275,7 +276,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
 
   return (
     <section aria-label="Chat with Genie" className="tile min-w-0 flex flex-col col-span-2 lg:col-span-8 lg:h-[calc(100vh-340px)] lg:min-h-[540px] max-lg:order-2 p-4 lg:p-6">
-      <header className="flex items-center justify-between pb-4 border-b border-line">
+      <header className="flex items-center justify-between pb-4">
         <div className="flex items-center gap-3 min-w-0">
           <Logo size={36} />
           <div className="min-w-0"><div className="font-bold text-[15px]">Genie</div><div className="text-[12px] text-mute font-semibold truncate">{subtitle}</div></div>
@@ -299,14 +300,26 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
         </div>
       </header>
 
-      <div className="flex-1 lg:min-h-0 lg:overflow-y-auto scroll-thin py-5 flex flex-col gap-4 lg:pr-1" aria-live="polite">
+      {/* Messages fade out under the header instead of being cut off by its border. */}
+      <div className="flex-1 lg:min-h-0 lg:overflow-y-auto scroll-thin pt-6 pb-5 flex flex-col gap-4 lg:pr-1 lg:[mask-image:linear-gradient(to_bottom,transparent,#000_24px)]" aria-live="polite">
         {empty && (
-          <div className="my-auto py-6 max-w-[520px]">
-            <h1 className="text-[28px] font-extrabold tracking-tight leading-tight">Hi {first}, what are you hungry for?</h1>
-            <p className="text-mute mt-2 text-[14px]">Tell me like you'd tell a waiter. Something like “spicy, under ₹300, here in 30 minutes”. I'll find it, and I never order until you say yes.</p>
+          <div className="my-auto py-6 lg:py-8 mx-auto max-w-[560px] flex flex-col items-center text-center">
+            <h1 className="text-balance text-[28px] lg:text-[38px] font-extrabold tracking-tight leading-[1.08]">Hi {first}, what are you hungry for?</h1>
+            <p className="text-mute mt-3 text-[14px] lg:text-[14.5px] max-w-[460px]">Tell me like you'd tell a waiter. Something like “spicy, under ₹300, here in 30 minutes”. I'll find it, and I never order until you say yes.</p>
             {closedNote && <p className="mt-3 text-[13px] text-mute">Your last order is done, so this is a fresh chat. The old one is saved with that order under <button type="button" className="font-bold text-ink underline underline-offset-2" onClick={() => go('/orders')}>Past orders</button>.</p>}
             {offline ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">Genie can't chat right now. You can still reorder your usual, and we're working on it.</p>
-              : suggest && <div className="mt-5 flex flex-wrap gap-2">{suggest.suggestions.map((s) => <Chip key={s} tone="outline" onClick={() => send(s)}>{s}</Chip>)}</div>}
+              : suggest && (
+                <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+                  {suggest.suggestions.map((s) => {
+                    const photo = photoFor(s, /my usual/i.test(s) ? suggest.favourites?.[0]?.name : undefined);
+                    return (
+                      <button key={s} type="button" onClick={() => send(s)} className={cx('h-11 rounded-full bg-tile-2 border border-line text-[13px] font-semibold flex items-center gap-2 hover:border-saffron transition-colors', photo ? 'pl-1.5 pr-4' : 'px-4')}>
+                        {photo && <DishPhoto name={photo} width={32} height={32} className="w-8 h-8 shrink-0" rounded="rounded-full" />}{s}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
           </div>
         )}
 
@@ -413,7 +426,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
       </div>
 
       {/* Message box. On phones it docks to the bottom of the screen with the mini-cart above it. */}
-      <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:bg-cream max-lg:px-4 max-lg:pb-3 max-lg:pt-2 lg:pt-4 lg:border-t lg:border-line">
+      <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-10 max-lg:bg-cream max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pt-2 max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-top-5 max-lg:before:h-5 max-lg:before:bg-gradient-to-t max-lg:before:from-cream max-lg:before:to-transparent max-lg:before:pointer-events-none lg:pt-4 lg:border-t lg:border-line">
         {cart && cart.items.length > 0 && !preview && (
           <div className="lg:hidden h-14 rounded-full bg-ink text-on-ink dark:bg-tile-2 dark:text-ink dark:border dark:border-line flex items-center justify-between pl-5 pr-2 mb-2">
             <span className="text-[14px] font-semibold">{cart.item_count} {cart.item_count === 1 ? 'item' : 'items'} · <b>{rupees(cart.total)}</b></span>

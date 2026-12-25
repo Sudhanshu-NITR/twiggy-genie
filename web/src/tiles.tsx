@@ -1,14 +1,14 @@
 /** The tiles around the chat. Which ones show depends on what is happening: browsing, confirming or tracking. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, go, rupees, type Cart, type Group, type Meta, type Order, type Preview, type Usuals, type User } from './api';
-import { Countdown, type Suggest } from './Chat';
+import { Countdown, type Pick, type Suggest } from './Chat';
 import { DIET, ORDER_STEPS, STATUS, allergen, cap, cartNotes, clock, friendlyError, photoFor, plural, reorderText } from './copy';
 import { Chip, DishPhoto, HelpTip, PhotoStack, PillButton, Ring, StatTile, Tile, VegMark, cx } from './ui';
 
 // ---------- cart ----------
 
-export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, onReview, onGroup }: {
-  cart: Cart | null; user: User; meta: Meta; paused: boolean; busy: boolean; hasGroup: boolean; setCart: (c: Cart) => void; onReview: () => void; onGroup: () => void;
+export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, onReview, onGroup, suggest }: {
+  cart: Cart | null; user: User; meta: Meta; paused: boolean; busy: boolean; hasGroup: boolean; setCart: (c: Cart) => void; onReview: () => void; onGroup: () => void; suggest?: Suggest | null;
 }) {
   const [error, setError] = useState('');
   // Multi-turn edits: a changed line flashes green, a removed one lingers struck through.
@@ -49,7 +49,7 @@ export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, on
         </div>
       )}
       {items.length === 0 && ghosts.length === 0 ? (
-        <p className="text-mute text-[13px] mt-3">Nothing here yet. Ask Genie for something tasty and it lands here.</p>
+        <EmptyCart suggest={suggest} busy={busy} onAdd={(d) => act(() => api('/api/cart/items', { body: { dish_id: d.dish_id, quantity: 1 } }))} />
       ) : (
         <>
           {!paused && cart?.restaurant && <p className="text-[12px] text-mute font-semibold mt-1">{cart.restaurant.name}</p>}
@@ -93,7 +93,52 @@ export function CartTile({ cart, user, meta, paused, busy, hasGroup, setCart, on
   );
 }
 
+/** An empty cart still invites: a strip of dishes that suit the hour and two favourites that go in with one tap. */
+function EmptyCart({ suggest, busy, onAdd }: { suggest?: Suggest | null; busy: boolean; onAdd: (d: Pick) => void }) {
+  const strip = suggest?.strip ?? [];
+  const favs = suggest?.favourites ?? [];
+  return (
+    <div className="mt-3 flex flex-col gap-3">
+      {strip.length === 3 && <div className="grid grid-cols-3 gap-2" aria-hidden>{strip.map((n) => <DishPhoto key={n} name={n} width={180} height={96} className="h-14 lg:h-24 [@media(max-height:860px)]:lg:h-16 w-full" rounded="rounded-inner" />)}</div>}
+      <div><p className="font-extrabold text-[16px] tracking-tight">Nothing here yet</p><p className="text-[12.5px] text-mute">{favs.length ? 'Ask Genie, or start from a favourite:' : 'Ask Genie for something tasty and it lands here.'}</p></div>
+      {favs.map((d, i) => (
+        <div key={d.dish_id} className={cx('flex items-center gap-3 text-[13.5px]', i === 2 && '[@media(max-height:860px)]:lg:hidden')}>
+          <DishPhoto name={d.name} width={40} height={40} className="w-10 h-10 shrink-0" rounded="rounded-inner" />
+          <VegMark type={d.veg_type} />
+          <span className="flex-1 min-w-0 leading-tight"><span className="font-semibold block truncate">{d.name}</span><span className="text-[12px] text-mute truncate block">{d.restaurant_name}</span></span>
+          <span className="font-semibold">{rupees(d.price)}</span>
+          <button type="button" disabled={busy} onClick={() => onAdd(d)} aria-label={`Add ${d.name} to the cart`} className="btn-primary w-8 h-8 grid place-items-center font-bold text-[16px] leading-none shrink-0">+</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ---------- small stats ----------
+
+/**
+ * Before there is a cart: budget and timing in one compact tile, instead of an empty ring and a dash.
+ * A limit set for this order ("under ₹300") is shown as "This order: ₹300" so it never contradicts the profile budget.
+ */
+export function PlanTile({ cart, user, suggest }: { cart: Cart | null; user: User; suggest: Suggest | null }) {
+  const limit = cart?.constraints.max_total;
+  const r = suggest?.eta_range;
+  return (
+    <section className="tile p-5 lg:p-6 col-span-2 flex flex-col justify-center gap-2.5 lg:min-h-[30%] max-lg:order-5">
+      <p className="label">Budget &amp; timing</p>
+      {limit ? <p className="text-[28px] font-extrabold tracking-tight leading-none">{rupees(limit)}<span className="text-[13px] font-semibold text-mute tracking-normal"> this order</span></p>
+        : user.budget ? <p className="text-[28px] font-extrabold tracking-tight leading-none">{rupees(user.budget)}<span className="text-[13px] font-semibold text-mute tracking-normal"> per order</span></p>
+        : <p className="text-[18px] font-extrabold">No budget set</p>}
+      {limit && user.budget ? <p className="text-[12.5px] text-mute">Your usual budget is {rupees(user.budget)}.</p> : null}
+      {r && (
+        <p className="text-[13px] font-medium flex items-center gap-2">
+          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" className="text-leaf shrink-0" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          {cart?.constraints.max_eta_minutes ? `Only dishes that arrive within ${cart.constraints.max_eta_minutes} min` : `Most picks here arrive in ${r[0]}–${r[1]} min`}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function BudgetStat({ cart, user }: { cart: Cart | null; user: User }) {
   const limit = cart?.constraints.max_total ?? user.budget;
@@ -103,7 +148,7 @@ export function BudgetStat({ cart, user }: { cart: Cart | null; user: User }) {
   return (
     <section className="tile p-4 col-span-1 flex flex-col items-center justify-center min-h-[132px]">
       <Ring fraction={total / limit}><span className={cx('font-extrabold text-[14px]', over && 'text-chilli-ink')}>{rupees(total)}</span></Ring>
-      <p className="mt-2 text-[12px] text-mute font-medium">{over ? `over your ${rupees(limit)} ${cart?.constraints.max_total ? 'limit' : 'budget'}` : `of ${rupees(limit)} ${cart?.constraints.max_total ? 'limit' : 'budget'}`}</p>
+      <p className="mt-2 text-[12px] text-mute font-medium">{cart?.constraints.max_total ? (over ? `over this order's ${rupees(limit)}` : `This order: ${rupees(limit)}`) : over ? `over your ${rupees(limit)} budget` : `of your ${rupees(limit)} budget`}</p>
     </section>
   );
 }
@@ -146,13 +191,14 @@ export function LookingOut({ cart, user, suspicious, confirming }: { cart: Cart 
   const mine = (cart?.items ?? []).filter((i) => !i.for_guest); // friends' approved group-order dishes aren't the user's food
   const dietOk = diet === 'nonveg' || mine.every((i) => (diet === 'eggetarian' ? i.veg_type !== 'nonveg' : i.veg_type === 'veg'));
   const allergenOk = mine.every((i) => !i.allergens.some((a) => avoid.includes(a)));
-  const word = c.max_total ? 'limit' : 'budget';
-  const rows: Array<{ icon: keyof typeof RULE_ICON; ok: boolean; text: string; help: string }> = [
+  const budgetText = c.max_total ? `This order: ${total <= c.max_total ? 'within' : 'over'} ${rupees(c.max_total)}` : `${total <= (limit ?? 0) ? 'Within' : 'Over'} your ${rupees(limit ?? 0)} budget`;
+  const rows: Array<{ icon: keyof typeof RULE_ICON; ok: boolean; text: string; help: string; mark?: ReactNode }> = [
     { icon: 'diet', ok: dietOk, text: diet === 'nonveg' ? 'Veg and non-veg both fine' : DIET[diet]?.rule ?? cap(diet),
+      mark: diet === 'nonveg' ? <span className="flex gap-0.5"><VegMark type="veg" size={11} /><VegMark type="nonveg" size={11} /></span> : <VegMark type={diet === 'eggetarian' ? 'egg' : 'veg'} />,
       help: diet === 'nonveg' ? 'You eat everything, so Genie shows veg and non-veg dishes.' : `${DIET[diet]?.help ?? 'Genie only shows dishes that fit how you eat.'} Anything else is hidden before you see it.` },
     ...(avoid.length ? [{ icon: 'allergy' as const, ok: allergenOk, text: `No ${avoid.map(allergen).join(', no ')}`, help: 'Dishes that contain these are never shown or added, even if you ask for them by name.' }] : []),
-    ...(limit ? [{ icon: 'budget' as const, ok: total <= limit, text: total <= limit ? `Within your ${rupees(limit)} ${word}` : `Over your ${rupees(limit)} ${word}`,
-      help: `Genie picks food that fits your ${word}. If an order goes over it, Genie asks you twice before ordering.` }] : []),
+    ...(limit ? [{ icon: 'budget' as const, ok: total <= limit, text: budgetText,
+      help: c.max_total ? `You asked for this order to stay under ${rupees(c.max_total)}${user.budget ? `. Your usual budget of ${rupees(user.budget)} is unchanged` : ''}. Genie won't add anything that goes over it.` : 'Genie picks food that fits your budget. If an order goes over it, Genie asks you twice before ordering.' }] : []),
     ...(c.max_eta_minutes ? [{ icon: 'time' as const, ok: (cart?.eta_minutes ?? 0) <= c.max_eta_minutes, text: `Here in ${c.max_eta_minutes} min`, help: 'Only dishes that can reach you in time are shown.' }] : []),
     { icon: 'yes', ok: true, text: 'Never orders without your yes', help: 'Genie always shows you the order first. Nothing is placed until you say yes.' },
   ];
@@ -163,7 +209,7 @@ export function LookingOut({ cart, user, suspicious, confirming }: { cart: Cart 
         {rows.map((r) => (
           <li key={r.text} className="flex items-center gap-2.5">
             <span className={cx('w-7 h-7 rounded-full grid place-items-center shrink-0', r.ok ? 'bg-leaf-bg text-leaf-ink' : 'bg-chilli/10 text-chilli-ink')} aria-label={r.ok ? 'OK' : 'Check this'} role="img">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={RULE_ICON[r.icon]} /></svg>
+              {r.mark && r.ok ? r.mark : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={RULE_ICON[r.icon]} /></svg>}
             </span>
             <span className="flex-1 min-w-0">{r.text}</span>
             <HelpTip text={r.help} />
@@ -194,14 +240,14 @@ export function BigOrderTile({ preview, user, meta }: { preview: Preview; user: 
 export function UsualTile({ usuals, onAsk, busy }: { usuals: Usuals | null; onAsk: (t: string) => void; busy: boolean }) {
   const u = usuals?.usual_dishes[0];
   return (
-    <Tile label="Your usual" className="flex items-center gap-4 max-lg:order-6">
-      <DishPhoto name={u?.name ?? 'Veg Thali'} width={80} height={80} className="w-20 h-20 shrink-0" rounded="rounded-inner" />
-      <div className="flex-1 min-w-0">
-        <p className="text-[12px] text-mute font-semibold">Your usual</p>
-        {u ? <><b className="text-[15px] leading-snug block">{u.name}</b><p className="text-[13px] text-mute mt-0.5 truncate">{u.restaurant_name} · ordered {plural(u.times_ordered, 'time')}</p></>
-          : <p className="text-[13px] mt-0.5">Order once and Genie remembers it. Next time, just say “my usual”.</p>}
+    <Tile label="Your usual" className="!p-0 overflow-hidden grid grid-cols-2 max-lg:order-6">
+      <DishPhoto name={u?.name ?? 'Veg Thali'} width={240} height={220} className="w-full h-full min-h-[150px] lg:min-h-[180px] object-cover" />
+      <div className="p-5 flex flex-col gap-1.5 min-w-0">
+        <p className="label">Your usual</p>
+        {u ? <><b className="text-[15px] leading-snug">{u.name}</b><p className="text-[12.5px] text-mute">{u.restaurant_name} · ordered {plural(u.times_ordered, 'time')}</p>
+          <PillButton size="sm" disabled={busy} className="mt-auto self-start" onClick={() => onAsk(`My usual: ${u.usual_quantity} ${u.name} from ${u.restaurant_name}`)}>Reorder</PillButton></>
+          : <><p className="text-[15px] font-bold leading-snug">Order once and Genie remembers it.</p><p className="text-[13px] text-mute">Next time, just say “my usual”.</p></>}
       </div>
-      {u && <PillButton size="sm" disabled={busy} onClick={() => onAsk(`My usual: ${u.usual_quantity} ${u.name} from ${u.restaurant_name}`)}>Reorder</PillButton>}
     </Tile>
   );
 }
@@ -212,6 +258,17 @@ export function PicksTile({ suggest, onAsk, busy, usual }: { suggest: Suggest | 
     <Tile label={title} className="max-lg:order-1">
       <h3 className="font-extrabold text-[15px]">{title}</h3>
       {suggest?.weather && <p className="text-[12px] text-mute font-medium mt-0.5">{suggest.weather}</p>}
+      {suggest?.picks && suggest.picks.length >= 3 ? (
+        <div className="mt-3 grid grid-cols-3 gap-2.5">
+          {suggest.picks.slice(0, 3).map((d) => (
+            <button key={d.dish_id} type="button" disabled={busy} onClick={() => onAsk(`I'd like the ${d.name} from ${d.restaurant_name}`)} className="text-left group min-w-0">
+              <DishPhoto name={d.name} width={140} height={140} className="aspect-square w-full group-hover:brightness-95 transition" rounded="rounded-inner" />
+              <span className="flex items-center gap-1.5 mt-1.5"><VegMark type={d.veg_type} size={11} /><span className="text-[12.5px] font-semibold truncate">{d.name.replace(/\s*\(.*\)$/, '')}</span></span>
+              <span className="text-[12px] text-mute block">{rupees(d.price)} · {d.eta_minutes} min</span>
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="mt-3 flex flex-wrap gap-2">
         {(suggest?.suggestions ?? []).map((s) => {
           const photo = photoFor(s, /my usual/i.test(s) ? usual : undefined);
@@ -223,6 +280,7 @@ export function PicksTile({ suggest, onAsk, busy, usual }: { suggest: Suggest | 
         })}
         {!suggest && <span className="text-[13px] text-mute">Checking the time and the weather…</span>}
       </div>
+      )}
     </Tile>
   );
 }
