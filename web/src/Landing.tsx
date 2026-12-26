@@ -1,5 +1,6 @@
 /** The signed-out front page: what Genie does, one click into a demo profile, a looping recording and what customers can count on.
- * Nothing about tests, evals, traces or connecting other assistants belongs here: that lives on the developer side (/dev). */
+ * Nothing about tests, evals or traces belongs here: that lives on the developer side (/dev). The one mention of other
+ * assistants is the "For developers" card, which is the way in to it. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, friendlyError } from './copy';
@@ -70,16 +71,24 @@ export function Landing({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) =>
 
         <TrustStrip trust={page?.trust} />
 
-        <Tile span="" className="mt-4 grid lg:grid-cols-12 gap-5 lg:gap-8 items-center">
-          <div className="lg:col-span-5">
-            <h2 className="text-[24px] lg:text-[30px] font-extrabold tracking-tight leading-tight">Order dinner in one message</h2>
-            <p className="mt-2 text-[14px] text-ink/70">Tell Genie how you eat once, and it remembers.</p>
-            <PillButton className="mt-5" onClick={() => go('/signup')}>Create your account</PillButton>
-          </div>
-          <div className="lg:col-span-7 max-lg:row-start-1 grid grid-cols-3 gap-2 lg:gap-3">
-            {['Hyderabadi Chicken Biryani', 'Paneer Butter Masala', 'Rasmalai'].map((n) => <DishPhoto key={n} name={n} width={240} height={160} rounded="rounded-inner" className="w-full h-24 lg:h-40" />)}
-          </div>
-        </Tile>
+        <div className="grid lg:grid-cols-12 gap-4 mt-4">
+          <Tile span="lg:col-span-7" className="flex flex-col">
+            <div className="label">For customers</div>
+            <h2 className="text-[24px] lg:text-[30px] font-extrabold tracking-tight mt-2 leading-tight">Order dinner in one message</h2>
+            <div className="mt-5 grid grid-cols-3 gap-2 lg:gap-3">
+              {['Hyderabadi Chicken Biryani', 'Paneer Butter Masala', 'Rasmalai'].map((n) => <DishPhoto key={n} name={n} width={240} height={128} rounded="rounded-inner" className="w-full h-24 lg:h-32" />)}
+            </div>
+            <div className="mt-5 flex items-center gap-x-4 gap-y-2 flex-wrap"><PillButton onClick={() => go('/signup')}>Create your account</PillButton><span className="text-[13px] text-ink/70">Tell Genie how you eat once, and it remembers.</span></div>
+          </Tile>
+          <Tile span="lg:col-span-5" className="flex flex-col !bg-ink text-on-ink dark:!bg-tile-2 dark:text-ink dark:border dark:border-line">
+            <div className="label !text-saffron">For developers</div>
+            <h2 className="text-[24px] lg:text-[30px] font-extrabold tracking-tight mt-2 leading-tight">Use Twiggy inside your AI assistant</h2>
+            <ul className="mt-5 flex flex-col gap-2 text-[14px] font-medium">
+              {['Finds dishes that fit the food rules', 'Builds the cart and shows the total', 'Stops and waits for a yes'].map((x) => <li key={x} className="flex items-center gap-2.5"><Tick size={18} />{x}</li>)}
+            </ul>
+            <div className="mt-auto pt-5"><PillButton onClick={() => go('/dev')}>Open the developer console</PillButton></div>
+          </Tile>
+        </div>
       </main>
 
       <footer className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-ink/70">
