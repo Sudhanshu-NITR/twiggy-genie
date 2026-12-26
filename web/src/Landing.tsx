@@ -185,7 +185,7 @@ function Demo() {
 
 /** One element for both shapes, so finding out that the recording is sideways does not remount and restart it. */
 function Phone({ bare, children }: { bare?: boolean; children: ReactNode }) {
-  return <div className={bare ? 'w-full' : 'w-[250px] aspect-[390/800] rounded-[36px] border-[6px] border-ink dark:border-line bg-cream overflow-hidden'}>{children}</div>;
+  return <div className={bare ? 'w-full' : 'w-[250px] aspect-[250/527] rounded-[36px] border-[6px] border-ink dark:border-line bg-cream overflow-hidden'}>{children}</div>;
 }
 
 /** Stands in for the recording. The dishes, prices and times are real ones from the Pune menu. */

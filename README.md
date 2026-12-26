@@ -299,7 +299,7 @@ Customers and developers sign in separately. **For developers** on the front pag
 
 The "Review order" button is handled in code (`isReviewRequest`): it produces the preview without a model call, and the order still needs a yes.
 
-**The demo video.** Put the recording at `web/src/demo/genie-demo.mp4` and rebuild; `web/src/demo/README.md` has the size and format. Without one, the front page shows a still example chat.
+**The demo video** on the front page is `web/src/demo/genie-demo.mp4`: a scripted customer in a phone-sized browser, using the real app and the real model, uncut and at normal speed. To replace it, save another recording under the same name and rebuild; `web/src/demo/README.md` has the size and format.
 
 ## Tests
 

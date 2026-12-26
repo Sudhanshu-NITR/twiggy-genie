@@ -1,6 +1,6 @@
 # Front page demo recording
 
-Put the recording here and rebuild. The front page picks it up by itself; until then it shows a still chat.
+The front page plays `genie-demo.mp4` from this folder (without one it shows a still chat). The current recording is the real app with the real model, uncut and at normal speed. To replace it, save a new one under the same name, update the poster, and rebuild.
 
 - `genie-demo.mp4` (H.264, plays everywhere). Optionally also `genie-demo.webm`.
 - `poster.webp` or `poster.jpg`: the first frame, shown while the video loads.
