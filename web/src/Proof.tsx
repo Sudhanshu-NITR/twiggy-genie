@@ -31,7 +31,7 @@ function ProofStrip({ proof }: { proof: Proof }) {
         <Stat value={proof.violations} tone={proof.violations === 0} label={`food rules broken or orders placed without a yes, in ${proof.conversations} conversations`} />
         <Stat value={genie.seconds_per_reply} unit="s" label="for Genie to reply, on average" />
       </dl>
-      <p className="mt-5 text-[12px] text-ink/70">Read from our latest full test runs, {day}. The customers in them are scripted.</p>
+      <p className="mt-5 text-[12px] text-ink/70">Read from our latest full test runs, {day}. The customers in them are scripted or played by a second AI model.</p>
     </section>
   );
 }

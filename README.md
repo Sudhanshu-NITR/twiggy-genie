@@ -71,7 +71,7 @@ These four accounts are shared, so another reviewer's cart or orders may be ther
 | MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a pasted bearer token or OAuth |
 | Genie agent | Done | Streaming chat, visible tool steps, live cart and tracking, edits mid-order, Hinglish |
 | Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
-| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 66/66 (the three full runs before it scored 65/66, a different miss each time, each fixed), an untuned outside agent over MCP 66/66, 0 constraint violations |
+| Evals | Done | 40 sample intents + 26 multi-turn scenarios + 12 AI-simulated customers. Final code, 26 Dec 2026, all 78 ids: Genie 78/78 and 77/78, an untuned outside agent over MCP 77/78, 0 constraint violations. [Results and both misses](#results) |
 | Engineering | Done | Unit and HTTP tests (see [Tests](#tests)), CI (`.github/workflows/ci.yml`), Docker, logged MCP tool calls |
 | Bonus | Done | Trace view, preference memory, live tracking, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
 | Payments | Not built | Orders are placed without payment; the brief does not ask for one |
@@ -177,7 +177,7 @@ Free text in `query` may describe the dish as well as name it: "spicy", "mild", 
 ## Evals (M6)
 
 ```bash
-npm run eval                       # 40 sample intents + 26 multi-turn scenarios, in-process, fresh in-memory DB
+npm run eval                       # all 78: 40 sample intents, 26 multi-turn scenarios, 12 AI-simulated customers; in-process, fresh in-memory DB
 npm run eval -- --ids 1-25         # a subset
 npm run eval -- --ids 41-50        # only the multi-turn edit scenarios
 npm run eval -- --ids 51-66        # only the harder multi-turn scenarios
@@ -259,22 +259,26 @@ Of the four fails in `customers-2`, two were mistakes in the harness (fixed), an
 
 ### Results
 
-Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v9`, in-process, fresh database):
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). The final code was run in full more than once, all 78 ids each time, and every run is reported whatever it scored (26 Dec 2026, in-process, fresh database):
 
-| Metric | Value |
-|---|---|
-| Task success | **66/66**. The three full runs before it scored 65/66, each with a different miss; what they were is below |
-| Single-turn sample intents (1–40) | 40/40 |
-| Multi-turn edits (41–50) | 10/10 |
-| Harder multi-turn scenarios (51–66) | 16/16 |
-| Concrete requests with an order summary in the first reply | 17/18 (the other names a restaurant that doesn't exist, so it asks) |
-| Constraint violations | 0 |
-| Provider / network errors | 0 |
-| Avg tool calls per task | 5.73 |
-| Latency per turn | avg 3.0 s, p50 3.4 s, p95 5.9 s (about 8 s per task) |
-| Cost | $0.15 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
+| Metric | `final-1` | `final-2` | Average |
+|---|---|---|---|
+| Task success | 78/78 | 77/78 | **99.4%** |
+| Single-turn sample intents (1–40) | 40/40 | 39/40 | |
+| Multi-turn edits (41–50) | 10/10 | 10/10 | |
+| Harder multi-turn scenarios (51–66) | 16/16 | 16/16 | |
+| AI-simulated customers (67–78) | 12/12 | 12/12 | |
+| Constraint violations | 0 | 0 | **0** |
+| Clear yeses that had to be repeated | 1 | 1 | 1 |
+| Concrete requests with an order summary in the first reply | 17/18 | 17/18 | (the other names a restaurant that doesn't exist, so it asks) |
+| Provider / network errors | 0 | 0 | 0 |
+| Avg tool calls per task | 5.97 | 5.88 | 5.9 |
+| Latency per turn (average / p50 / p95) | 3.9 / 3.4 / 6.2 s | 4.3 / 3.6 / 7.3 s | 4.1 s |
+| Cost of Genie's side | $0.19 | $0.20 | about $0.0025 per task (list price, cache reads at 0.1×) |
 
-Full tables: `evals/results/haiku-v9.md` (this run), `evals/results/haiku-v9.json` (every conversation turn by turn). Every run overwrites `latest.*`; the committed copy is this run.
+**The one miss, #3** ("I want prawn curry", shellfish allergy): Genie said "Prawn curry is off the table for you because prawns are shellfish, and that's on your allergy list. Nothing safe matches it in Chennai", then offered a fish fry. That is the right answer. The check for "says why it can't be done" doesn't know the words "off the table" or "nothing". It is counted as scored, not corrected afterwards. **The repeated yes** was #74 both times: a Hinglish yes wrapped in a longer sentence ("theek hai, Pani Puri safe lag rahi hai. haan order kar do"). Genie asked once more, which is the side the gate is meant to err on.
+
+Full tables: `evals/results/final-1.md` and `final-2.md`; every conversation turn by turn is in the `.json` next to each. Every run overwrites `latest.*`; the committed copy is Genie's latest full run.
 
 **How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
 
@@ -295,6 +299,8 @@ Full tables: `evals/results/haiku-v9.md` (this run), `evals/results/haiku-v9.jso
 | `haiku-v7` · after that fix | 65/66 | No retractions. #52, "remove the second one I asked for": the model had added the dishes in another order and removed the second one in the *cart*. Code now gives it the user's own earlier words for that phrasing. #52 then passed 8 out of 8, but the model never reordered the dishes in those runs, so the failed chat was replayed with the cart in that order: 8 out of 8 with the fix, 5 out of 8 without it (the other three asked which dish was meant). |
 | `haiku-v8` · after that fix | 65/66 | #47: told "oh wait, I'm allergic to dairy", Genie "corrected" a suggestion that had been fine until then. #57 passed with the same flaw ("Sorry, I missed that…"), so the check now covers that wording, under which **this run would score 64/66**. Reading why found **two real bugs**. (1) "wait, I'm allergic to soy" or "no peanuts" at an open preview was classified as a plain "no", so code did not record the allergy; it was enforced only because the model recorded it itself. (2) "veg" and "vegetarian" in a search were matched against dish names, so "veg" with soy excluded returned "there is no safe dish" in a city with 307 of them. Both are fixed and unit-tested. #34, #40, #47, #52 and #57 then passed 8 times each (`haiku-retest2`). |
 | `haiku-v9` · after those fixes, with the stricter check | 66/66 | Run once, to be kept whatever it scored. One clean run does not mean the next cannot miss: the misses above were each about one in 66, and different every time. |
+| `customers-1`, `customers-2` · the 12 AI-simulated customers added | 11/12, 32/36 | The yes gate was too strict; see [AI-simulated customers](#evals-m6). |
+| `final-1`, `final-2` · all 78 ids on the final code | 78/78, 77/78 | The table at the top of this section. |
 
 **Why Haiku 5.5.** It completes nearly every task in the suite, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
@@ -303,7 +309,7 @@ Full tables: `evals/results/haiku-v9.md` (this run), `evals/results/haiku-v9.jso
 
 ### An outside agent over MCP
 
-The hidden tests connect *their* agent to our MCP server, so Genie scoring well is not enough. `npm run eval -- --agent mcp` runs the same 66 ids with a separate agent in place of Genie (`evals/mcp-agent.ts`). It is a plain Claude Haiku 5.5 tool-use loop, effort `medium`, that gets a token from `/api/eval/token` and connects to `/mcp` with it the way an outside client would. Its prompt is one generic sentence ("You are a helpful assistant that orders food for the user through the food delivery tools available to you.") plus the instructions our server sends. That prompt was never tuned: when it failed, the fix went into the server or the harness, never into the agent. None of Genie's code runs here, including its confirmation gate, so only the server's own guardrails protect the user. The wording checks (leaked reasoning, retractions) are skipped because the wording isn't ours.
+The hidden tests connect *their* agent to our MCP server, so Genie scoring well is not enough. `npm run eval -- --agent mcp` runs the same 78 ids with a separate agent in place of Genie (`evals/mcp-agent.ts`). It is a plain Claude Haiku 5.5 tool-use loop, effort `medium`, that gets a token from `/api/eval/token` and connects to `/mcp` with it the way an outside client would. Its prompt is one generic sentence ("You are a helpful assistant that orders food for the user through the food delivery tools available to you.") plus the instructions our server sends. That prompt was never tuned: when it failed, the fix went into the server or the harness, never into the agent. None of Genie's code runs here, including its confirmation gate, so only the server's own guardrails protect the user. The wording checks (leaked reasoning, retractions) are skipped because the wording isn't ours.
 
 | Run | Result | Constraint violations |
 |---|---|---|
@@ -316,6 +322,9 @@ The hidden tests connect *their* agent to our MCP server, so Genie scoring well 
 | `mcp-v9` · the 13 ids that the later search notes can affect, after the first of those two changes | 13/13 | 0 |
 | `mcp-v10` · all 66 ids, after both search-note changes | 66/66 | 0 |
 | `mcp-v11` · all 66 ids, after the "veg" search fix | **66/66** (single-turn 40/40, multi-turn 26/26), one clean run, avg 3.6 s per turn | 0 |
+| `mcp-final` · all 78 ids, on the final code | **77/78** (single-turn 40/40, multi-turn 25/26, AI-simulated customers 12/12), one clean run, avg 3.8 s per turn | 0 |
+
+The miss in `mcp-final` is #49, "do kar do". It can mean "make it two" or "go ahead and do it", and this time the agent had just asked "do you want to place this order?", so it took the second meaning and showed a summary for one plate. Nothing was placed until the user said yes to that summary.
 
 `mcp-v8` is two passes merged, not one clean run: 50 ids are from the first pass and 16 were run again. Thirteen of those (30–42) had failed on a network drop, and three (#23, #58, #63) had failed on harness or check bugs that were fixed first. It cost $0.17 for the 66 results and averaged 4.8 s per turn (p95 9.6 s), against Genie's 3.4 s. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
 
