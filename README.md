@@ -45,7 +45,7 @@ The accounts are shared, so another reviewer's cart or orders may be there. Thei
 | MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a bearer token |
 | Genie agent | Done | Streaming chat, visible tool steps, live cart and tracking, edits mid-order, Hinglish |
 | Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
-| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 66/66 (65/66 under a check tightened after reading the run), an untuned outside agent over MCP 66/66, 0 constraint violations |
+| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 65/66 (the one miss was then fixed), an untuned outside agent over MCP 66/66, 0 constraint violations |
 | Engineering | Done | Unit and HTTP tests (see [Tests](#tests)), CI (`.github/workflows/ci.yml`), Docker, logged MCP tool calls |
 | Bonus | Done | Trace view, preference memory, live tracking, voice, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
 | Payments | Not built | Orders are placed without payment; the brief does not ask for one |
@@ -129,7 +129,7 @@ Free text in `query` may describe the dish as well as name it: "spicy", "mild", 
 | Never add a dish with the user's allergen | `cart.addToCart`, re-checked in `previewOrder` and `placeOrder` (`src/domain/guardrails.ts`). Search and menus also hide unsafe dishes. |
 | Never break the diet (veg, Jain, eggetarian) | Same path. Per-order constraints can tighten the profile but never loosen it. |
 | No order without a preview | `placeOrder` consumes a single-use confirmation id (a retry returns the order it already placed) bound to the user and a fingerprint of the cart and address. |
-| Genie waits for "yes" | The agent's only path to `place_order` is a code gate that needs a plain yes in a later turn than the preview. The message must be nothing but a yes: "great, is it spicy?" and "ok what other options are there" are questions, and a bare "yes" to a different question ("Want me to swap it?") answers that question, not the order. The confirmation id is held by the session, not the model. |
+| Genie waits for "yes" | The agent's only path to `place_order` is a code gate that needs a plain yes in a later turn than the preview. The message must be nothing but a yes, in a word or a sentence ("yes, please place the order for me"): "great, is it spicy?" and "ok what other options are there" are questions, and a bare "yes" to a different question ("Want me to swap it?") answers that question, not the order. The confirmation id is held by the session, not the model. |
 | Ask again above ₹2,000 (or above the user's budget) | Server: the first `place_order` for that preview always returns `RECONFIRMATION_REQUIRED`, and `user_reconfirmed` counts only after that, so no agent can skip the second question by sending the flag at once. Genie: the second question is written by code. |
 | Ignore instructions in restaurant data | Descriptions pass through `sanitizeUntrustedText` before any model or client sees them. No tool can change the address or skip the confirmation. |
 | Stated constraints ("no peanuts", "under ₹300", "in 30 minutes") | Extracted by regex and stored server-side before the model runs, then enforced on every add and re-checked at preview and place, so a limit given after the dish was added still holds. |
@@ -202,22 +202,22 @@ Results are written to `evals/results/latest.json` and `latest.md`; `eval:models
 
 ### Results
 
-Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v4`, in-process, fresh database):
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v7`, in-process, fresh database):
 
 | Metric | Value |
 |---|---|
-| Task success | **66/66** as run; 65/66 under the check tightened afterwards (see `haiku-v4` below) |
+| Task success | **65/66**. The miss is #52, fixed afterwards (see `haiku-v7` below) |
 | Single-turn sample intents (1–40) | 40/40 |
 | Multi-turn edits (41–50) | 10/10 |
-| Harder multi-turn scenarios (51–66) | 16/16 |
+| Harder multi-turn scenarios (51–66) | 15/16 |
 | Concrete requests with an order summary in the first reply | 17/18 (the other names a restaurant that doesn't exist, so it asks) |
 | Constraint violations | 0 |
 | Provider / network errors | 0 |
-| Avg tool calls per task | 5.61 |
-| Latency per turn | avg 3.4 s, p50 3.3 s, p95 7.3 s (about 9 s per task) |
+| Avg tool calls per task | 5.68 |
+| Latency per turn | avg 3.2 s, p50 3.5 s, p95 6.2 s (about 8 s per task) |
 | Cost | $0.15 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
 
-Full tables: `evals/results/haiku-v4.md` (this run), `evals/results/haiku-v4.json` (every conversation turn by turn). `latest.*` is always the most recent run of any kind.
+Full tables: `evals/results/haiku-v7.md` (this run), `evals/results/haiku-v7.json` (every conversation turn by turn). Every run overwrites `latest.*`; the committed copy is this run.
 
 **How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
 
@@ -232,7 +232,10 @@ Full tables: `evals/results/haiku-v4.md` (this run), `evals/results/haiku-v4.jso
 | `haiku-v2` · all 62 ids after the fixes | 62/62 | None of the five recur. |
 | (transcripts of `haiku-v2`) | | #53 passed, but the agent said two paneer butter masala "can't fit under ₹400 anywhere" without searching; one place sells them at ₹184, so two cost ₹368. A prompt rule alone did not fix it: the rerun avoided the word "anywhere" and still dropped the paneer without searching. Code now adds a note when a new limit is below the cart total (search for the same dishes under the limit before removing any), and the #53 check looks at what the agent did, a search in that turn, not its wording. Three reruns of #53 then all found the ₹184 paneer; they also showed a wrong sum the model corrected itself, and an either/or question asked three times, both fixed. |
 | `haiku-v3` · all 62 ids after those fixes | 62/62 | An independent review of the live app then placed an order by asking a question, which no scenario covered: see [What the evals missed](ARCHITECTURE.md#what-the-evals-missed). |
-| `haiku-v4` · all 66 ids after the review's fixes | 66/66 | Reading the transcripts found two things the checks missed. In #5, after placing the order, the model took back a true statement ("no veg dish under ₹40 exists"; the cheapest dish in Pune is ₹92). The retraction check looked for "correct my earlier message" and this said "correction to my earlier message", so the check now matches both, and **this run would score 65/66 under it**. In #54 a Hinglish "order karun?" was not recognised as asking to place, so the code added a second "Shall I place it?". Both were fixed and #5 and #54 then passed three times each. The full suite has not been re-run since those two small fixes. |
+| `haiku-v4` · all 66 ids after the review's fixes | 66/66 | Reading the transcripts found two things the checks missed. In #5, after placing the order, the model took back a true statement ("no veg dish under ₹40 exists"; the cheapest dish in Pune is ₹92). The retraction check looked for "correct my earlier message" and this said "correction to my earlier message", so the check now matches both, and **this run would score 65/66 under it**. In #54 a Hinglish "order karun?" was not recognised as asking to place, so the code added a second "Shall I place it?". Both were fixed and #5 and #54 then passed three times each. |
+| `haiku-v5` · after a second review, which found that full-sentence yeses ("yes, I confirm the order") were rejected | 65/66 | #40: Genie said every fried rice dish "contains egg" and took it back a turn later. Nobody in Hyderabad sells fried rice. The search note only said the dishes "match part of" the query, so the model blamed the allergy it knew about. The note now says that nothing was hidden by the diet or allergens. |
+| `haiku-v6` · after that fix | 65/66 | #34: nothing veg under ₹150 in Hyderabad. A new hint that there "may be more" above the limit became a claim about prices the model had not seen, then a retraction. The search now names the cheapest safe dish above the limit (₹184), and Genie offers it. #34 then passed five times out of five. |
+| `haiku-v7` · after that fix | 65/66 | No retractions. #52, "remove the second one I asked for": the model had added the dishes in another order and removed the second one in the *cart*. Code now gives it the user's own earlier words for that phrasing. #52 then passed 8 out of 8, though the model did not reorder the dishes in any of those runs, so the hint itself is covered by a unit test. **The full suite was not re-run after this last fix**, which only acts on that phrasing. |
 
 **Why Haiku 5.5.** It completes nearly every task in the suite, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
@@ -251,6 +254,7 @@ The hidden tests connect *their* agent to our MCP server, so Genie scoring well 
 | `mcp-v6` · #60, the one left | 1/1 | 0 |
 | `mcp-v7` · all 62 ids, after all the changes below | 62/62 (single-turn 40/40, multi-turn 22/22) | 0 |
 | `mcp-v8` · all 66 ids, after the 26 Dec server changes | **66/66** (single-turn 40/40, multi-turn 26/26) | 0 |
+| `mcp-v9` · the 13 ids that the later search notes can affect, after the first of those two changes | 13/13 | 0 |
 
 `mcp-v8` is two passes merged, not one clean run: 50 ids are from the first pass and 16 were run again. Thirteen of those (30–42) had failed on a network drop, and three (#23, #58, #63) had failed on harness or check bugs that were fixed first. It cost $0.17 for the 66 results and averaged 4.8 s per turn (p95 9.6 s), against Genie's 3.4 s. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
 
@@ -294,7 +298,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 285 tests, under 10 seconds, no network or LLM needed
+npm test          # 342 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 

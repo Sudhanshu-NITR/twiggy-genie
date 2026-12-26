@@ -182,6 +182,14 @@ describe('Genie confirmation gate (in code)', () => {
     expect((await turn(user.id, 'yes', llm)).stats.order_id).toMatch(/^ord_/);
   });
 
+  it('"the second one I asked for" hands the model the user\'s own words, not the cart order', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Which one?']);
+    await turn(user.id, 'add a mysore masala dosa, a medu vada and an idli', llm);
+    await turn(user.id, 'remove the second one I asked for', llm);
+    expect(llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n')).toContain('Their own earlier words: "add a mysore masala dosa, a medu vada and an idli"');
+  });
+
   it('a preview reply always ends by asking to place it', async () => {
     const user = evalUser();
     const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'One dosa, ₹343. Would you like a drink with that?', 'Placed.']);

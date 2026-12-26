@@ -86,6 +86,11 @@ export function isEditRequest(text: string): boolean {
   return EDIT_RE.test(t) || QTY_RE.test(t);
 }
 
+/** "the second one I asked for" counts in the user's own words, not in the cart, which may list the dishes in another order. */
+export function countsWhatTheyAskedFor(text: string): boolean {
+  return /\b(first|second|third|fourth|last|1st|2nd|3rd|4th|pehla|pehli|doosra|doosri|dusra|dusri|teesra|teesri)\b.*\b(?:i|we|maine|humne)\b.*\b(asked|said|wanted|ordered|mentioned|told|bola|boli|kaha|manga|mangaya)\b/.test(normalise(text));
+}
+
 const NUMBER_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, double: 2, triple: 3,
   ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,

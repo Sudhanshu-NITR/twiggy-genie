@@ -22,7 +22,7 @@ import * as cartSvc from '../services/cart.js';
 import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes, type Confirmation } from './nlu.js';
+import { isReviewRequest, classifyConfirmation, countsWhatTheyAskedFor, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes, type Confirmation } from './nlu.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
 import { allCards, featuredCards, toolUi, understoodChips, type DishCard, type ToolUi, type UnderstoodChip } from './ui.js';
@@ -308,6 +308,10 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       emit({ type: 'guardrail', rule: 'preview-stale', message: 'You asked to change the order, so the earlier preview was set aside. A new preview is needed before anything is placed.' });
       const qty = requestedQuantity(text);
       hints.push(`The user asked to change the order they had previewed, so that preview is void and a plain yes will not place it.${qty ? ` Their message asks for quantity ${qty} ("${text.trim()}"; in Hinglish "do" is two, "teen" three). If the cart has one dish, set it to ${qty} with update_cart_item.` : ''} Make the change in the cart now (pick sensible defaults rather than asking), then call preview_order again and ask them to confirm the new summary.`);
+    }
+    if (countsWhatTheyAskedFor(text)) {
+      const asked = messages.slice(0, turnStart).filter((m) => m.role === 'user' && m.content).slice(-3).map((m) => `"${m.content}"`);
+      if (asked.length) hints.push(`The user is counting dishes in the order they asked for them, not in the order the cart or your reply lists them. Their own earlier words: ${asked.join(', then ')}. Find the dish by its place there.`);
     }
     const stated = extractConstraints(text);
     const answeringPending = state.pending && confirmation !== 'other';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyConfirmation, extractConstraints, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes } from '../src/genie/nlu.js';
+import { classifyConfirmation, countsWhatTheyAskedFor, extractConstraints, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes } from '../src/genie/nlu.js';
 import { freshDb } from './helpers.js';
 
 freshDb();
@@ -67,6 +67,12 @@ describe('what a yes would answer', () => {
 describe('vagueness signal', () => {
   it.each(['something nice', "I'm hungry", 'make it two', 'surprise me', 'kuch accha khila do', 'hello'])('vague: %s', (t) => { expect(isVague(t)).toBe(true); });
   it.each(['chicken biryani for two', 'get me a light jain lunch', 'a dessert under 150', 'order from Spice House 7, whatever they recommend', 'where is my order', 'my usual', 'something spicy', 'I want prawn curry', 'cancel it', 'but the order says delivered?', 'has it arrived yet', 'khana kab aayega'])('specific: %s', (t) => { expect(isVague(t)).toBe(false); });
+});
+
+describe('counting in the order they asked', () => {
+  it.each([['remove the second one I asked for', true], ['take out the last dish I ordered', true], ['jo doosra maine bola tha wo hata do', true], ['remove the second one', false], ['what did I ask for?', false], ['I want a second dosa', false]])('%s -> %s', (t, want) => {
+    expect(countsWhatTheyAskedFor(t as string)).toBe(want);
+  });
 });
 
 describe('requestedQuantity', () => {

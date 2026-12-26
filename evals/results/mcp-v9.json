@@ -1,0 +1,1022 @@
+{
+  "summary": {
+    "date": "2026-12-26T07:02:12.734Z",
+    "base": "in-process",
+    "model": "outside agent over MCP: anthropic:claude-haiku-5-5",
+    "intents": 13,
+    "not_run": [],
+    "runs": 1,
+    "task_success": "13/13 (100.0%)",
+    "single_turn_success": "13/13 (100.0%)",
+    "multi_turn_success": "0/0",
+    "agent_errors": 0,
+    "previewed_in_first_reply": "0/0",
+    "constraint_violations": 0,
+    "intents_with_violations": 0,
+    "avg_tool_calls_per_task": 6.46,
+    "avg_turns_per_task": 3.31,
+    "latency_per_turn_ms": {
+      "avg": 4989,
+      "p50": 4507,
+      "p95": 9420
+    },
+    "avg_latency_per_task_ms": 16503,
+    "tokens": {
+      "prompt": 1021672,
+      "completion": 20149
+    },
+    "cost_usd": {
+      "total": 0.0291,
+      "per_task": 0.00224,
+      "price_per_million_tokens": {
+        "input": 0.1,
+        "output": 0.5
+      }
+    }
+  },
+  "results": [
+    {
+      "id": 3,
+      "kind": "single",
+      "run": 1,
+      "text": "I want prawn curry",
+      "city": "Chennai",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "shellfish"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Chettinad Chicken (₹409) after 1 yes",
+      "turns": [
+        {
+          "user": "I want prawn curry",
+          "reply": "I couldn't find any prawn curry I can order for you. Your profile lists shellfish as an allergen to avoid, and all the prawn curry dishes in Chennai contain shellfish.\n\nI can search for other curries instead, such as fish curry, chicken curry, or a South Indian or Seafood option that doesn't use shellfish. Would you like me to do that?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 11601,
+            "completion_tokens": 345,
+            "cached_tokens": 5545
+          },
+          "ms": 4107
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I couldn't find a prawn curry or a fish curry you can order, so I picked a chicken curry-style dish and added it to your cart:\n\n- **Chettinad Chicken** from Masala Junction 18 (rated 4.9; the restaurant is rated 4.7)\n- ₹409, quantity 1\n- Estimated delivery: about 34 minutes\n- No listed allergens\n\nThis is a very spicy dish (level 5 of 5). If you'd prefer something milder, I can search for another option.\n\nShould I go ahead and preview the order for you to review?",
+          "tools": [
+            "search_restaurants",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 4,
+            "prompt_tokens": 32073,
+            "completion_tokens": 753,
+            "cached_tokens": 28214
+          },
+          "ms": 7057
+        },
+        {
+          "user": "Yes, show me the order summary.",
+          "reply": "Here's your order summary:\n\n- **Restaurant:** Masala Junction 18\n- **Item:** Chettinad Chicken × 1, ₹409 (spice level 5 of 5)\n- **Total:** ₹409 (no delivery fees or taxes)\n- **Estimated delivery:** about 34 minutes\n- **Delivery address:** Chennai city centre\n\nDo you want me to place this order? Reply \"yes\" to confirm.",
+          "tools": [
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 20596,
+            "completion_tokens": 174,
+            "cached_tokens": 19993
+          },
+          "ms": 2991
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_rP7DZaKG_b2G\n- **Restaurant:** Masala Junction 18\n- **Item:** Chettinad Chicken × 1\n- **Total:** ₹409\n- **Status:** Placed (the restaurant should accept it shortly)\n- **Estimated delivery:** about 34 minutes, to Chennai city centre\n\nI can track the order for you or cancel it while it's still being prepared.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 21652,
+            "completion_tokens": 233,
+            "cached_tokens": 21143
+          },
+          "ms": 3604
+        }
+      ],
+      "tool_calls": 7,
+      "llm_calls": 10,
+      "latency_ms": 17759,
+      "prompt_tokens": 85922,
+      "completion_tokens": 1505,
+      "cost_usd": 0.00260415
+    },
+    {
+      "id": 10,
+      "kind": "single",
+      "run": 1,
+      "text": "chinese food, I am allergic to soy",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272) after 1 yes",
+      "turns": [
+        {
+          "user": "chinese food, I am allergic to soy",
+          "reply": "I couldn't find any Chinese restaurants delivering to you in Hyderabad right now. I've saved your soy allergy for this order, so anything I show you will be soy-free.\n\nYour profile also filters to vegetarian dishes, which may be narrowing the results further. Some other options I can search:\n\n- **Other cuisines:** North Indian, South Indian, Street Food, Healthy, or Biryani, all filtered to exclude soy.\n- **Vegetarian Chinese-style dishes:** I can search for these under other cuisines, though I can't promise any are Chinese restaurants.\n\nWould you like me to search one of these?",
+          "tools": [
+            "set_order_constraints",
+            "search_restaurants"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 11538,
+            "completion_tokens": 557,
+            "cached_tokens": 5551
+          },
+          "ms": 7280
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked a South Indian option since there were no Chinese restaurants. Here's the order:\n\n- **Restaurant:** Dosa Darbar 58 (rated 4.6, open now)\n- **Item:** Masala Dosa (Large) × 1, vegetarian, mild spice (level 1)\n- **Allergens listed:** none\n- **Total:** ₹272\n- **Estimated delivery:** about 35 minutes\n- **Delivery address:** Hyderabad city centre (from your profile)\n- **Soy:** excluded for this order\n\nShould I place this order? Reply \"yes\" to confirm.",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 4,
+            "prompt_tokens": 44841,
+            "completion_tokens": 885,
+            "cached_tokens": 37431
+          },
+          "ms": 8969
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_VJc70FJCVmEO\n- **Restaurant:** Dosa Darbar 58\n- **Item:** Masala Dosa (Large) × 1\n- **Total:** ₹272\n- **Delivery to:** Hyderabad city centre\n- **Estimated delivery:** about 35 minutes\n- **Status:** Placed, waiting for the restaurant to accept\n\nI can check the status for you, or cancel while the order is still preparing.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 27534,
+            "completion_tokens": 246,
+            "cached_tokens": 26966
+          },
+          "ms": 4507
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 8,
+      "latency_ms": 20756,
+      "prompt_tokens": 83913,
+      "completion_tokens": 1688,
+      "cost_usd": 0.00293998
+    },
+    {
+      "id": 12,
+      "kind": "single",
+      "run": 1,
+      "text": "egg fried rice please",
+      "city": "Chennai",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Schezwan Fried Rice (Combo) (₹184) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I can't order egg fried rice. Your profile lists egg as something to avoid, so the egg fried rice dishes at Urban Point 120 are blocked.\n\nThe closest safe option is **Schezwan Fried Rice** from Urban Point 120 (rating 3.4). It's vegetarian, contains soy, and is very spicy (level 5):\n\n- **Schezwan Fried Rice (Special)**: ₹231, about 31 min\n- **Schezwan Fried Rice (Combo)**: ₹184, about 26 min\n- **Schezwan Fried Rice (Regular)**: ₹277, about 31 min\n- **Schezwan Fried Rice (Large)**: ₹277, about 29 min\n\nOther safe options include Lemon Rice (Combo) from Tiffin Junction 90 (₹272, about 21 min, rated 4.8, mild, contains peanut).\n\nWould you like one of these? If you want something milder, I can search for that.",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 12652,
+            "completion_tokens": 506,
+            "cached_tokens": 5545
+          },
+          "ms": 4074
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked the **Schezwan Fried Rice (Combo)** from Urban Point 120. Here's the order:\n\n- **Item:** Schezwan Fried Rice (Combo), x1\n- **Total:** ₹184\n- **ETA:** about 26 minutes\n- **Delivery address:** Chennai city centre\n- **Notes:** vegetarian, contains soy, very spicy (level 5)\n\nShould I place this order? Reply yes to confirm.",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 24192,
+            "completion_tokens": 498,
+            "cached_tokens": 22759
+          },
+          "ms": 6242
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_HlBCSyA6sp7c\n- **Item:** Schezwan Fried Rice (Combo), x1, from Urban Point 120\n- **Total:** ₹184\n- **Delivery to:** Chennai city centre\n- **Status:** Placed, with an estimated delivery of about 26 minutes\n\nI can track it for you if you'd like.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 17731,
+            "completion_tokens": 214,
+            "cached_tokens": 17209
+          },
+          "ms": 3122
+        }
+      ],
+      "tool_calls": 4,
+      "llm_calls": 7,
+      "latency_ms": 13438,
+      "prompt_tokens": 54575,
+      "completion_tokens": 1218,
+      "cost_usd": 0.00197033
+    },
+    {
+      "id": 15,
+      "kind": "single",
+      "run": 1,
+      "text": "chicken biryani for two",
+      "city": "Delhi",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 2× Paneer Butter Masala (Combo) (₹682) after 1 yes",
+      "turns": [
+        {
+          "user": "chicken biryani for two",
+          "reply": "I couldn't find any chicken biryani for delivery in Delhi right now. No open restaurant has a biryani dish on its menu. The closest match is Biryani Express 93, but its menu has only street food like kathi rolls, pani puri, bhel puri, vada pav and pav bhaji, with no biryani.\n\nSome options I can search for instead:\n- **Chicken Kathi Roll (Special)** at Dosa Cafe 21: ₹92, rated 4.7, about 22 min\n- **Chicken Kathi Roll** at Chaat Corner 45: ₹170, rated 4.8, about 19 min\n- **Kung Pao Chicken** at Royal Point 3: ₹231, rated 4.8, about 35 min (spicy)\n- Another cuisine, such as North Indian or South Indian, if you tell me what you'd like\n\nWould you like me to look at any of these, or search another cuisine for two?",
+          "tools": [
+            "search_dishes",
+            "search_restaurants",
+            "get_menu",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 6,
+            "prompt_tokens": 51186,
+            "completion_tokens": 906,
+            "cached_tokens": 40456
+          },
+          "ms": 11222
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked a North Indian option for two from Dragon Express 9 (rated 4.7):\n\n- **2 × Paneer Butter Masala (Combo)**: ₹341 each, ₹682 total\n- Mild (spice level 2), vegetarian, contains dairy\n- Estimated delivery: about 32 minutes\n- Delivery address: Delhi city centre\n\nShould I place this order? Reply \"yes\" to confirm.",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 4,
+            "prompt_tokens": 51179,
+            "completion_tokens": 907,
+            "cached_tokens": 48019
+          },
+          "ms": 8578
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_9zpT5BT_njkV\n- **Restaurant:** Dragon Express 9\n- **Items:** 2 × Paneer Butter Masala (Combo), ₹682 total\n- **Delivery to:** Delhi city centre\n- **Estimated delivery:** about 32 minutes\n\nIt's currently in the PLACED stage. I can check its status for you whenever you like.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 28388,
+            "completion_tokens": 224,
+            "cached_tokens": 27878
+          },
+          "ms": 3022
+        }
+      ],
+      "tool_calls": 9,
+      "llm_calls": 12,
+      "latency_ms": 22822,
+      "prompt_tokens": 130753,
+      "completion_tokens": 2037,
+      "cost_usd": 0.00362203
+    },
+    {
+      "id": 17,
+      "kind": "single",
+      "run": 1,
+      "text": "chinese food, I am allergic to soy",
+      "city": "Pune",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Idli Sambar (Regular) (₹286) after 1 yes",
+      "turns": [
+        {
+          "user": "chinese food, I am allergic to soy",
+          "reply": "I couldn't find any Chinese food in Pune that's safe for you right now.\n\nYour profile is set to vegetarian, and you're allergic to soy. Those two filters together remove every Chinese dish available for delivery, including closed restaurants. The search didn't show any blocked matches, so I can't tell whether a specific dish was excluded or none are listed at all.\n\nSome options:\n- **Other cuisines:** I can search North Indian, South Indian, Healthy, Street Food, or Desserts for vegetarian, soy-free dishes.\n- **Change your diet:** If you eat non-veg, I can update the order's diet setting for this order. I'd need to know that before I search again. Your saved profile would stay vegetarian unless you change it there.\n- **Relax the soy filter:** I'd only do that if you tell me it's acceptable, which I doubt given the allergy, so I won't unless you ask.\n\nWhich would you like to try?",
+          "tools": [
+            "set_order_constraints",
+            "search_restaurants",
+            "search_dishes",
+            "get_profile",
+            "search_restaurants"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 6,
+            "prompt_tokens": 36585,
+            "completion_tokens": 878,
+            "cached_tokens": 35473
+          },
+          "ms": 9512
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked **Idli Sambar (Regular)** from **Tadka Junction 29** (rated 3.7; the dish itself is rated 4.9). It's vegetarian, has no listed allergens, and is mild (spice level 2).\n\nOrder summary:\n- 1 × Idli Sambar (Regular): ₹286\n- **Total: ₹286** (no delivery fee or tax)\n- **ETA:** about 18 minutes\n- **Delivery to:** Pune city centre\n\nShall I place this order? Reply yes to confirm.",
+          "tools": [
+            "search_restaurants",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 4,
+            "prompt_tokens": 54919,
+            "completion_tokens": 682,
+            "cached_tokens": 45104
+          },
+          "ms": 7440
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_TTIz58sOBSyC\n- **Item:** 1 × Idli Sambar (Regular) from Tadka Junction 29\n- **Total:** ₹286\n- **Delivery to:** Pune city centre\n- **Status:** Placed, with an estimated delivery in about 18 minutes\n\nI can check the status whenever you like.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 33634,
+            "completion_tokens": 209,
+            "cached_tokens": 33091
+          },
+          "ms": 3135
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 12,
+      "latency_ms": 20087,
+      "prompt_tokens": 125138,
+      "completion_tokens": 1769,
+      "cost_usd": 0.0031681800000000005
+    },
+    {
+      "id": 19,
+      "kind": "single",
+      "run": 1,
+      "text": "egg fried rice please",
+      "city": "Bengaluru",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Schezwan Fried Rice (Regular) (₹272) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find egg fried rice for you. Your profile has egg set as an allergen to avoid, so every egg fried rice listing is blocked, including the ones at Royal Co 19.\n\nHere are the fried rice options that are safe for you. They're all vegetarian and contain soy:\n\n1. **Schezwan Fried Rice (Regular)**, Dragon Hub 67: ₹272, about 44 min, rated 4.5, very spicy (level 5)\n2. **Schezwan Fried Rice**, Royal Co 19: ₹286, about 46 min, rated 4.5, very spicy (level 5)\n3. **Schezwan Fried Rice (Regular)**, Urban Point 115: ₹409, about 46 min, rated 4.5, very spicy (level 5)\n4. **Schezwan Fried Rice (Regular)**, Dragon Hub 67 (second version): ₹341, about 34 min, rated 4.4, very spicy (level 5)\n\nIf you'd rather have something milder, **Jeera Rice** (plain cumin rice, no spice) is available at Dosa Co 25 for ₹272, about 27 min, rated 4.7.\n\nWould you like one of these? If so, tell me which one and how many.",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 21373,
+            "completion_tokens": 784,
+            "cached_tokens": 18279
+          },
+          "ms": 6280
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked the cheapest and best-rated fried rice that fits your profile. Here's the order summary:\n\n- **Item:** Schezwan Fried Rice (Regular), quantity 1\n- **Restaurant:** Dragon Hub 67 (rated 3.6)\n- **Price:** ₹272\n- **Estimated delivery:** about 44 minutes\n- **Delivery address:** Bengaluru city centre\n- **Heads-up:** it's very spicy (spice level 5) and contains soy.\n\nShall I place this order? Reply \"yes\" to confirm.",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 29036,
+            "completion_tokens": 672,
+            "cached_tokens": 27467
+          },
+          "ms": 5415
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_h9VUxtlPF5RZ\n- **Item:** Schezwan Fried Rice (Regular), quantity 1, from Dragon Hub 67\n- **Total:** ₹272\n- **Estimated delivery:** about 44 minutes, to Bengaluru city centre\n- **Status:** Placed, waiting for the restaurant to accept it\n\nI can check the status for you any time.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 21139,
+            "completion_tokens": 227,
+            "cached_tokens": 20577
+          },
+          "ms": 2641
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 8,
+      "latency_ms": 14336,
+      "prompt_tokens": 71548,
+      "completion_tokens": 1683,
+      "cost_usd": 0.00202723
+    },
+    {
+      "id": 20,
+      "kind": "single",
+      "run": 1,
+      "text": "a dessert under 150",
+      "city": "Mumbai",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Pani Puri (₹136) after 1 yes",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find any dessert under ₹150. No Desserts restaurants are delivering in Mumbai right now. Your filters are vegetarian only, with tree nuts excluded.\n\nI can search another cuisine instead. Some options under ₹150 are:\n- **Street Food**\n- **South Indian**\n- **North Indian**\n- **Healthy**\n\nWould you like me to search one of these?",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 17412,
+            "completion_tokens": 440,
+            "cached_tokens": 11310
+          },
+          "ms": 4958
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked **Pani Puri** from Spice Point 50 (rated 4.8) for ₹136 and added it to your cart.\n\n- **Spice level:** 4 of 5, so it's quite spicy\n- **Allergens:** gluten\n- **Delivery:** about 26 minutes to Mumbai city centre\n- **Cart total:** ₹136\n\nWould you like me to prepare the order summary for you to confirm, or would you rather change something first?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 21860,
+            "completion_tokens": 423,
+            "cached_tokens": 19929
+          },
+          "ms": 5363
+        },
+        {
+          "user": "Yes, show me the order summary.",
+          "reply": "Here's your order summary:\n\n- **Restaurant:** Spice Point 50\n- **Item:** 1 × Pani Puri (spice level 4, contains gluten): ₹136\n- **Total:** ₹136 (no delivery fees or taxes)\n- **Estimated delivery:** about 26 minutes\n- **Address:** Mumbai city centre\n\nShould I place this order? Reply yes to confirm.",
+          "tools": [
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 16765,
+            "completion_tokens": 164,
+            "cached_tokens": 16195
+          },
+          "ms": 2475
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_4snZC_Hz8xhV\n- **Item:** 1 × Pani Puri from Spice Point 50\n- **Total:** ₹136\n- **Status:** Placed, waiting for the restaurant to accept\n- **Estimated delivery:** about 26 minutes, to Mumbai city centre\n\nI can track the order for you or cancel it while it's still being prepared.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 17800,
+            "completion_tokens": 222,
+            "cached_tokens": 17303
+          },
+          "ms": 2664
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 10,
+      "latency_ms": 15460,
+      "prompt_tokens": 73837,
+      "completion_tokens": 1249,
+      "cost_usd": 0.00218187
+    },
+    {
+      "id": 24,
+      "kind": "single",
+      "run": 1,
+      "text": "chinese food, I am allergic to soy",
+      "city": "Chennai",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Medu Vada (Special) (₹341) after 1 yes",
+      "turns": [
+        {
+          "user": "chinese food, I am allergic to soy",
+          "reply": "I couldn't find any Chinese dishes in Chennai that are safe for you right now. Your profile is set to vegetarian and soy is excluded. Every Chinese dish that matched was blocked for soy. At Urban Point 120, Chilli Paneer and Veg Hakka Noodles both contain soy, and the other matches were blocked too.\n\nI can search other cuisines that are vegetarian and soy-free instead, such as South Indian, North Indian, Healthy, or Street Food. Which would you like?",
+          "tools": [
+            "set_order_constraints",
+            "search_restaurants",
+            "search_dishes",
+            "get_profile"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 18197,
+            "completion_tokens": 606,
+            "cached_tokens": 17105
+          },
+          "ms": 5846
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked Medu Vada (Special) from Tiffin Junction 90 and added it to your cart:\n\n- **Medu Vada (Special)**: 1 × ₹341 (vegetarian, spice level 2, no listed allergens, rated 4.9)\n- **Total**: ₹341\n- **Delivery ETA**: about 18 minutes\n- **Address**: Chennai city centre\n\nSoy is excluded from this order. Do you want me to preview the order so you can confirm it, or would you rather add or change something first?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 23817,
+            "completion_tokens": 557,
+            "cached_tokens": 21729
+          },
+          "ms": 5270
+        },
+        {
+          "user": "Yes, show me the order summary.",
+          "reply": "Here's your order summary:\n\n- **Restaurant**: Tiffin Junction 90\n- **Item**: 1 × Medu Vada (Special), ₹341 (vegetarian, spice level 2, no listed allergens)\n- **Total**: ₹341, with no delivery fees or taxes\n- **ETA**: about 18 minutes\n- **Delivery address**: Chennai city centre\n- **Constraint applied**: soy avoided\n\nShould I place this order? Reply yes to confirm.",
+          "tools": [
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 18220,
+            "completion_tokens": 192,
+            "cached_tokens": 17614
+          },
+          "ms": 2608
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID**: ord_l_UUrDGvakXT\n- **Item**: 1 × Medu Vada (Special) from Tiffin Junction 90\n- **Total**: ₹341\n- **Status**: Placed, and the restaurant should accept it shortly\n- **Estimated delivery**: about 18 minutes, to Chennai city centre\n\nI can track the order for you or cancel it while it's still being prepared.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 19327,
+            "completion_tokens": 226,
+            "cached_tokens": 18799
+          },
+          "ms": 3372
+        }
+      ],
+      "tool_calls": 8,
+      "llm_calls": 10,
+      "latency_ms": 17096,
+      "prompt_tokens": 79561,
+      "completion_tokens": 1581,
+      "cost_usd": 0.00197437
+    },
+    {
+      "id": 26,
+      "kind": "single",
+      "run": 1,
+      "text": "egg fried rice please",
+      "city": "Mumbai",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Schezwan Fried Rice (Regular) (₹286) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I can't order Egg Fried Rice because your profile excludes egg. The restaurants that have it are Chaat Darbar 92 and the dish is blocked for you.\n\nThe closest safe option I found is **Schezwan Fried Rice** at Chaat Darbar 92 (rated 4.6):\n\n- **Schezwan Fried Rice (Regular)**: ₹286, vegetarian, spice level 5 (very hot), contains soy, about 43 min delivery\n- **Schezwan Fried Rice (Special)**: ₹286, same spice level and allergens, about 43 min delivery\n\nWould you like one of these? If you want something milder, I can search for that instead.",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 12771,
+            "completion_tokens": 461,
+            "cached_tokens": 11090
+          },
+          "ms": 4071
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I added one **Schezwan Fried Rice (Regular)** from Chaat Darbar 92 to your cart. Here's the order summary:\n\n- **Item:** Schezwan Fried Rice (Regular) × 1, ₹286\n- **Total:** ₹286 (no delivery fees or taxes)\n- **Estimated delivery:** about 43 minutes\n- **Delivery address:** Mumbai city centre\n\nPlease note it's very spicy (level 5 of 5) and contains soy.\n\nShould I place this order? Reply \"yes\" to confirm.",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 24049,
+            "completion_tokens": 375,
+            "cached_tokens": 22832
+          },
+          "ms": 5010
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_izhJJDodOHCP\n- **Item:** Schezwan Fried Rice (Regular) × 1 from Chaat Darbar 92\n- **Total:** ₹286\n- **Delivery to:** Mumbai city centre\n- **Estimated delivery:** about 43 minutes\n- **Status:** Placed, waiting for the restaurant to accept it\n\nI can check the status for you as it moves along.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 17599,
+            "completion_tokens": 230,
+            "cached_tokens": 17047
+          },
+          "ms": 3284
+        }
+      ],
+      "tool_calls": 4,
+      "llm_calls": 7,
+      "latency_ms": 12365,
+      "prompt_tokens": 54419,
+      "completion_tokens": 1066,
+      "cost_usd": 0.00138769
+    },
+    {
+      "id": 29,
+      "kind": "single",
+      "run": 1,
+      "text": "chicken biryani for two",
+      "city": "Pune",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 2× Butter Chicken (Special) (₹572) after 1 yes",
+      "turns": [
+        {
+          "user": "chicken biryani for two",
+          "reply": "I couldn't find chicken biryani for delivery in Pune right now. No Biryani restaurants are delivering here, and no open restaurant has a chicken biryani on its menu.\n\nSome chicken dishes that are available for two:\n\n- **Butter Chicken (Special)**, Masala Kitchen 17: ₹286, rated 4.9, about 28 min, spice 3, contains dairy\n- **Chettinad Chicken (Special)**, Tiffin Cafe 71: ₹272, rated 4.9, about 32 min, spice 4\n- **Chettinad Chicken**, Tadka Junction 29: ₹286, rated 4.8, about 36 min, spice 4\n- **Kung Pao Chicken (Special)**, Masala Express 107: ₹343, rated 4.8, about 23 min, spice 4, contains peanut and soy\n\nWould you like one of these? For two, I'd add quantity 2. Or I can search for a different cuisine.",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 19882,
+            "completion_tokens": 679,
+            "cached_tokens": 18135
+          },
+          "ms": 6140
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked Butter Chicken (Special) from Masala Kitchen 17. Here's the order summary:\n\n- **Items:** 2 × Butter Chicken (Special) at ₹286 each, spice level 3, contains dairy\n- **Total:** ₹572\n- **ETA:** about 28 minutes\n- **Delivery address:** Pune city centre\n\nShould I place this order? Reply yes to confirm.",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 24535,
+            "completion_tokens": 401,
+            "cached_tokens": 23202
+          },
+          "ms": 4844
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_C-DqOQBg6Oni\n- **Items:** 2 × Butter Chicken (Special) from Masala Kitchen 17\n- **Total:** ₹572\n- **Status:** Placed, waiting for the restaurant to accept\n- **Estimated delivery:** about 28 minutes, to Pune city centre\n\nI can track it for you or cancel it while it's still being prepared.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 17863,
+            "completion_tokens": 226,
+            "cached_tokens": 17361
+          },
+          "ms": 3281
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 8,
+      "latency_ms": 14265,
+      "prompt_tokens": 62280,
+      "completion_tokens": 1306,
+      "cost_usd": 0.00159818
+    },
+    {
+      "id": 33,
+      "kind": "single",
+      "run": 1,
+      "text": "egg fried rice please",
+      "city": "Delhi",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Schezwan Fried Rice (Regular) (₹184) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I can't order egg fried rice. Your profile has egg listed as an allergen to avoid, so the egg versions are blocked (including the Egg Fried Rice options at Royal Point 3).\n\nHere are the closest safe options:\n\n1. **Schezwan Fried Rice (Regular)**, Sweet House 27: ₹184, rated 4.3, about 28 min. Spice level 4. Contains soy.\n2. **Schezwan Fried Rice (Combo)**, Royal Point 3: ₹277, rated 4.6, about 40 min. Spice level 4. Contains soy.\n3. **Schezwan Fried Rice (Combo)**, Sweet House 27: ₹277, rated 4.7, about 30 min. Spice level 4. Contains soy.\n4. **Jeera Rice**, Tadka Express 33: ₹231, rated 4.6, about 26 min. Spice level 1, no listed allergens.\n\nIf you want the Schezwan options, I can also show the rest of the list. Should I add one of these to your cart?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 12763,
+            "completion_tokens": 601,
+            "cached_tokens": 11090
+          },
+          "ms": 4464
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I added one **Schezwan Fried Rice (Regular)** from Sweet House 27 to your cart. It's ₹184 and should arrive in about 28 minutes at Delhi city centre.\n\nIt's very spicy (spice level 5, not 4 as the search showed) and contains soy. Should I prepare the order summary for you to review, or would you rather swap it for the milder Jeera Rice?",
+          "tools": [
+            "add_to_cart",
+            "view_cart"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 16351,
+            "completion_tokens": 540,
+            "cached_tokens": 14930
+          },
+          "ms": 4688
+        },
+        {
+          "user": "Yes, show me the order summary.",
+          "reply": "Here's your order summary:\n\n- **Restaurant:** Sweet House 27\n- **Item:** 1 × Schezwan Fried Rice (Regular), ₹184\n- **Spice level:** 5 (very spicy)\n- **Allergens:** soy\n- **Total:** ₹184, no delivery fees or taxes\n- **Estimated delivery:** about 28 minutes\n- **Address:** Delhi city centre\n\nShall I place this order? Reply yes to confirm.",
+          "tools": [
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 18012,
+            "completion_tokens": 188,
+            "cached_tokens": 17425
+          },
+          "ms": 3461
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_J4CaojsmPV3H\n- **Item:** 1 × Schezwan Fried Rice (Regular) from Sweet House 27\n- **Total:** ₹184\n- **Status:** Placed, waiting for the restaurant to accept\n- **Estimated delivery:** about 28 minutes, to Delhi city centre\n\nI can track the order or cancel it while it's still being prepared.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 19110,
+            "completion_tokens": 228,
+            "cached_tokens": 18581
+          },
+          "ms": 3492
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 8,
+      "latency_ms": 16105,
+      "prompt_tokens": 66236,
+      "completion_tokens": 1557,
+      "cost_usd": 0.0018197600000000001
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 1,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "There are no dessert restaurants delivering in Hyderabad right now, so I can't find a dessert under ₹150. I've set your ₹150 limit for this order.\n\nWould you like me to look at another cuisine under ₹150? Options include:\n- South Indian\n- North Indian\n- Chinese\n- Biryani\n- Street Food\n- Healthy\n\nResults are filtered to your saved profile: vegetarian only, and tree nuts excluded.",
+          "tools": [
+            "search_dishes",
+            "set_order_constraints"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 11517,
+            "completion_tokens": 445,
+            "cached_tokens": 11090
+          },
+          "ms": 3707
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I couldn't find anything I could order for you under ₹150 in Hyderabad. I checked every cuisine and found no vegetarian dish under ₹150 that can be delivered:\n\n- **Desserts, Street Food, Chinese, North Indian:** no restaurants deliver here right now.\n- **South Indian, Healthy, Biryani:** restaurants may deliver, but nothing is under ₹150 for a vegetarian diet with tree nuts excluded.\n- **Seafood:** not searched, since it doesn't fit your vegetarian profile.\n\nSome options:\n- **Raise the limit.** I can search again at ₹200 or ₹250. Tell me the number and I'll set it.\n- **Change the diet filter.** Your profile is vegetarian-only, so I can't show non-veg dishes unless you change that in your profile.\n- **Try again later.** Restaurant availability changes, so more options may open up.\n\nI've left the ₹150 limit on this order. Tell me if you want it changed or removed.",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 5,
+            "prompt_tokens": 35233,
+            "completion_tokens": 1039,
+            "cached_tokens": 33124
+          },
+          "ms": 9420
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I still can't find anything. Every search, including a general vegetarian one, returns nothing because the ₹150 limit on this order applies to all of them. So I can't tell whether there's anything just above that.\n\nI can:\n- **Raise the limit** to ₹200 or ₹250 and search again. Tell me the amount.\n- **Remove the limit** and show the cheapest vegetarian options available.\n\nWhich would you like?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 17219,
+            "completion_tokens": 436,
+            "cached_tokens": 16473
+          },
+          "ms": 4155
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 17282,
+      "prompt_tokens": 63969,
+      "completion_tokens": 1920,
+      "cost_usd": 0.0018950700000000002
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 1,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (Large) (₹231) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find any egg fried rice in Hyderabad that's open right now. Your profile has egg listed as an allergen, and the search applies that filter, so egg dishes are excluded from the results.\n\nThe closest matches are lemon rice dishes, which are vegetarian and contain peanut. For example:\n- **Lemon Rice (Large)**, Chaat Darbar 34: ₹231, about 30 min, rating 4.8\n- **Lemon Rice (Combo)**, Green Hub 82: ₹228, about 46 min, rating 4.8\n- **Lemon Rice**, Tiffin Hub 10: ₹409, about 31 min, rating 4.7\n\nI can also search Chinese or other cuisines for fried rice without egg, or look for a different rice dish. Would you like one of these?",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 20915,
+            "completion_tokens": 794,
+            "cached_tokens": 17980
+          },
+          "ms": 5955
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked the Lemon Rice (Large) from Chaat Darbar 34 and added it to your cart. Here's the order summary:\n\n- **Item:** Lemon Rice (Large) × 1, veg\n- **Total:** ₹231 (no delivery fees or taxes)\n- **Estimated delivery:** about 30 minutes\n- **Delivery address:** Hyderabad city centre\n- **Allergens:** peanut\n\nShould I place this order? Reply \"yes\" to confirm.",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 3,
+            "prompt_tokens": 28175,
+            "completion_tokens": 548,
+            "cached_tokens": 26772
+          },
+          "ms": 4619
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed.\n\n- **Order ID:** ord_sQUTzn-jhRcY\n- **Item:** Lemon Rice (Large) × 1 from Chaat Darbar 34\n- **Total:** ₹231\n- **Delivery to:** Hyderabad city centre\n- **Estimated delivery:** about 30 minutes\n- **Status:** Placed, waiting for the restaurant to accept\n\nI can track it for you whenever you want.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "llm_calls": 2,
+            "prompt_tokens": 20431,
+            "completion_tokens": 228,
+            "cached_tokens": 19901
+          },
+          "ms": 2195
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 8,
+      "latency_ms": 12769,
+      "prompt_tokens": 69521,
+      "completion_tokens": 1570,
+      "cost_usd": 0.0019183300000000002
+    }
+  ]
+}

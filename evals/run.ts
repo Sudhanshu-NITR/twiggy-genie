@@ -486,7 +486,10 @@ const md = [
 mkdirSync(new URL('./results/', import.meta.url), { recursive: true });
 writeFileSync(new URL('./results/latest.json', import.meta.url), JSON.stringify({ summary, results }, null, 2));
 writeFileSync(new URL('./results/latest.md', import.meta.url), md + '\n');
-if (outName) writeFileSync(new URL(`./results/${outName}.json`, import.meta.url), JSON.stringify({ summary, results }, null, 2));
+if (outName) {
+  writeFileSync(new URL(`./results/${outName}.json`, import.meta.url), JSON.stringify({ summary, results }, null, 2));
+  writeFileSync(new URL(`./results/${outName}.md`, import.meta.url), md + '\n');
+}
 console.log('\nWrote evals/results/latest.json and evals/results/latest.md');
 await outside?.close();
 stop();
