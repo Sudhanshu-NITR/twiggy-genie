@@ -134,7 +134,7 @@ export function namesTheOrder(text: string): boolean {
   return /\b(place|confirm|confirmed|order|book|cancel)\b/.test(normalise(text));
 }
 
-const ASKS_TO_PLACE = /\b(?:place|confirm|order (?:it|this|these|them|now)|go ahead|proceed|(?:shall|should) i (?:order|book)|say yes|reply (?:with )?yes|good to go|order kar|place kar|confirm kar)\b/i;
+const ASKS_TO_PLACE = /\b(?:place|confirm|order (?:it|this|these|them|now)|go ahead|proceed|(?:shall|should) i (?:order|book)|say yes|reply (?:with )?yes|good to go|(?:order|book|mangwa|manga) (?:kar\w*|doon|dun|du|loon|lun))\b/i;
 const OFFERS_A_CHANGE = /\b(?:swap|switch|change|instead|replace|add|remove|another|different|search|look|show|find|check|try|cheaper|milder|badal|hata)\b/i;
 
 /**

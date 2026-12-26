@@ -346,7 +346,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         const id = `sys_place_${state.turn}`;
         messages.push({ role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name: 'place_order', arguments: '{}' }, ...injectedCallExtras() }] });
         messages.push({ role: 'tool', tool_call_id: id, content: r.text });
-        if (r.ok) { toolChoice = 'none'; hints.push('The system just placed the order (see the place_order result). Confirm it to the user in one or two sentences with the order id, total and ETA. Do not call tools.'); }
+        if (r.ok) { toolChoice = 'none'; hints.push('The system just placed the order (see the place_order result). Confirm it to the user in one or two sentences with the order id, total and ETA, and nothing else: do not revisit or correct earlier messages. Do not call tools.'); }
         else hints.push('The system tried to place the order after the user said yes but it failed (see the place_order result). Explain briefly and fix it: usually preview_order again and ask for confirmation.');
       }
     } else if (isReviewRequest(text)) {

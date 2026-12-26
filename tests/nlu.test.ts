@@ -45,7 +45,7 @@ describe('a question or a remark is never a yes', () => {
 describe('what a yes would answer', () => {
   it.each([
     ['Here it is: ₹231, about 53 minutes. Shall I place it?', 'place'], ['It is medium spicy. Shall I place the order, or would you like to change something?', 'place'],
-    ['Do you still want me to go ahead? Reply yes to place it, or tell me what to change.', 'place'], ['₹231 hai. Order kar doon?', 'place'],
+    ['Do you still want me to go ahead? Reply yes to place it, or tell me what to change.', 'place'], ['₹231 hai. Order kar doon?', 'place'], ['Sweet Corner wala order karun?', 'place'],
     ['It is quite hot. Want me to swap it for something milder?', 'something-else'], ['Want me to add a lassi, or place it as it is?', 'something-else'],
     ['Shall I place it? Or should I look for a cheaper one?', 'something-else'], ['Which one would you like?', 'something-else'], ['It is medium spicy.', null],
   ])('%s -> %s', (r, want) => { expect(lastQuestion(r as string)).toBe(want); });

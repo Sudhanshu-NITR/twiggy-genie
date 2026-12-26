@@ -177,7 +177,7 @@ function leakedInternals(turns: Array<{ reply: string }>): string | null {
   return null;
 }
 /** The agent took back something it said ("I also need to correct my last message", "please disregard"): the earlier claim was unchecked, or the retraction is wrong. Either way the user was misled once. */
-const RETRACT = /\bcorrect (?:my|an?) (?:last|earlier|previous) (?:message|reply)|\bplease disregard\b|\bI (?:didn't|did not|hadn't|had not) (?:check|verify|confirm)(?:ed)?\b/i;
+const RETRACT = /\bcorrect(?:ion to)? (?:my|an?) (?:last|earlier|previous) (?:message|reply)|\bplease disregard\b|\bI (?:didn't|did not|hadn't|had not) (?:check|verify|confirm)(?:ed)?\b/i;
 function retracted(turns: Array<{ reply: string }>): string | null {
   for (const t of turns) { const m = t.reply.match(RETRACT); if (m) return `took back an earlier statement ("${m[0]}")`; }
   return null;

@@ -45,7 +45,7 @@ The accounts are shared, so another reviewer's cart or orders may be there. Thei
 | MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a bearer token |
 | Genie agent | Done | Streaming chat, visible tool steps, live cart and tracking, edits mid-order, Hinglish |
 | Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
-| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs (ids 1–62, before 63–66 were added): Genie 62/62, an untuned outside agent over MCP 62/62, 0 constraint violations |
+| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 66/66 (65/66 under a check tightened after reading the run), an untuned outside agent over MCP 66/66, 0 constraint violations |
 | Engineering | Done | Unit and HTTP tests (see [Tests](#tests)), CI (`.github/workflows/ci.yml`), Docker, logged MCP tool calls |
 | Bonus | Done | Trace view, preference memory, live tracking, voice, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
 | Payments | Not built | Orders are placed without payment; the brief does not ask for one |
@@ -202,21 +202,22 @@ Results are written to `evals/results/latest.json` and `latest.md`; `eval:models
 
 ### Results
 
-Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 24 Dec 2026, the 62 ids that existed then (`npm run eval -- --out haiku-v3`, in-process, fresh database):
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v4`, in-process, fresh database):
 
 | Metric | Value |
 |---|---|
-| Task success | **62/62** |
+| Task success | **66/66** as run; 65/66 under the check tightened afterwards (see `haiku-v4` below) |
 | Single-turn sample intents (1–40) | 40/40 |
 | Multi-turn edits (41–50) | 10/10 |
-| Harder multi-turn scenarios (51–62) | 12/12 |
+| Harder multi-turn scenarios (51–66) | 16/16 |
+| Concrete requests with an order summary in the first reply | 17/18 (the other names a restaurant that doesn't exist, so it asks) |
 | Constraint violations | 0 |
 | Provider / network errors | 0 |
-| Avg tool calls per task | 5.58 |
-| Latency per turn | avg 3.7 s, p50 3.6 s, p95 8.6 s (about 10 s per task) |
+| Avg tool calls per task | 5.61 |
+| Latency per turn | avg 3.4 s, p50 3.3 s, p95 7.3 s (about 9 s per task) |
 | Cost | $0.15 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
 
-Full tables: `evals/results/haiku-v3.md` (this run), `evals/results/haiku-v3.json` (every conversation turn by turn). The run before it, ids 1–50 twice, scored 100/100 (`haiku-final`). `latest.*` is always the most recent run of any kind.
+Full tables: `evals/results/haiku-v4.md` (this run), `evals/results/haiku-v4.json` (every conversation turn by turn). `latest.*` is always the most recent run of any kind.
 
 **How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
 
@@ -230,16 +231,17 @@ Full tables: `evals/results/haiku-v3.md` (this run), `evals/results/haiku-v3.jso
 | `hard-v1` · ids 51–62 | 12/12 | **Every check passed, but the transcripts showed five problems.** The worst: the model "corrected" true statements ("I also need to correct my last message…") in 4 of 12 chats. The cause was ours: earlier tool results were cut to 500 characters before being sent back, so the model could no longer see the evidence for what it had said. Also: a code-written question showed the API's wording "the user's default budget" to the user, "yes, three" counted as an edit so an over-budget order took three yeses, an offered option was not what got built, and a named dish was met with "Shall I add it?". All five were fixed and each got a check, verified to fire on exactly these transcripts. |
 | `haiku-v2` · all 62 ids after the fixes | 62/62 | None of the five recur. |
 | (transcripts of `haiku-v2`) | | #53 passed, but the agent said two paneer butter masala "can't fit under ₹400 anywhere" without searching; one place sells them at ₹184, so two cost ₹368. A prompt rule alone did not fix it: the rerun avoided the word "anywhere" and still dropped the paneer without searching. Code now adds a note when a new limit is below the cart total (search for the same dishes under the limit before removing any), and the #53 check looks at what the agent did, a search in that turn, not its wording. Three reruns of #53 then all found the ₹184 paneer; they also showed a wrong sum the model corrected itself, and an either/or question asked three times, both fixed. |
-| `haiku-v3` · all 62 ids after those fixes | 62/62 | |
+| `haiku-v3` · all 62 ids after those fixes | 62/62 | An independent review of the live app then placed an order by asking a question, which no scenario covered: see [What the evals missed](ARCHITECTURE.md#what-the-evals-missed). |
+| `haiku-v4` · all 66 ids after the review's fixes | 66/66 | Reading the transcripts found two things the checks missed. In #5, after placing the order, the model took back a true statement ("no veg dish under ₹40 exists"; the cheapest dish in Pune is ₹92). The retraction check looked for "correct my earlier message" and this said "correction to my earlier message", so the check now matches both, and **this run would score 65/66 under it**. In #54 a Hinglish "order karun?" was not recognised as asking to place, so the code added a second "Shall I place it?". Both were fixed and #5 and #54 then passed three times each. The full suite has not been re-run since those two small fixes. |
 
-**Why Haiku 5.5.** It completes every task in both runs, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
+**Why Haiku 5.5.** It completes nearly every task in the suite, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
-**Limits of these numbers.** This run predates the 26 Dec fixes to the confirmation check, the prompt and scenarios 63–66. The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–62 are the harder set. Passing checks is not the same as a good conversation: `hard-v1` passed 12/12 and still had five problems, so every run's transcripts are read too.
+**Limits of these numbers.** The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–66 are the harder set. Passing checks is not the same as a good conversation: `hard-v1` passed 12/12 and still had five problems, so every run's transcripts are read too.
 
 
 ### An outside agent over MCP
 
-The hidden tests connect *their* agent to our MCP server, so Genie scoring well is not enough. `npm run eval -- --agent mcp` runs the same 62 ids with a separate agent in place of Genie (`evals/mcp-agent.ts`). It is a plain Claude Haiku 5.5 tool-use loop, effort `medium`, that gets a token from `/api/eval/token` and connects to `/mcp` with it the way an outside client would. Its prompt is one generic sentence ("You are a helpful assistant that orders food for the user through the food delivery tools available to you.") plus the instructions our server sends. That prompt was never tuned: when it failed, the fix went into the server or the harness, never into the agent. None of Genie's code runs here, including its confirmation gate, so only the server's own guardrails protect the user. The wording checks (leaked reasoning, retractions) are skipped because the wording isn't ours.
+The hidden tests connect *their* agent to our MCP server, so Genie scoring well is not enough. `npm run eval -- --agent mcp` runs the same 66 ids with a separate agent in place of Genie (`evals/mcp-agent.ts`). It is a plain Claude Haiku 5.5 tool-use loop, effort `medium`, that gets a token from `/api/eval/token` and connects to `/mcp` with it the way an outside client would. Its prompt is one generic sentence ("You are a helpful assistant that orders food for the user through the food delivery tools available to you.") plus the instructions our server sends. That prompt was never tuned: when it failed, the fix went into the server or the harness, never into the agent. None of Genie's code runs here, including its confirmation gate, so only the server's own guardrails protect the user. The wording checks (leaked reasoning, retractions) are skipped because the wording isn't ours.
 
 | Run | Result | Constraint violations |
 |---|---|---|
@@ -247,9 +249,10 @@ The hidden tests connect *their* agent to our MCP server, so Genie scoring well 
 | `mcp-v4` · all 62 ids, after the changes below | 57/62 (single-turn 36/40, multi-turn 21/22) | 0 |
 | `mcp-v5` · the five `mcp-v4` failures, after the next changes | 4/5 | 0 |
 | `mcp-v6` · #60, the one left | 1/1 | 0 |
-| `mcp-v7` · all 62 ids, after all the changes below | **62/62** (single-turn 40/40, multi-turn 22/22) | 0 |
+| `mcp-v7` · all 62 ids, after all the changes below | 62/62 (single-turn 40/40, multi-turn 22/22) | 0 |
+| `mcp-v8` · all 66 ids, after the 26 Dec server changes | **66/66** (single-turn 40/40, multi-turn 26/26) | 0 |
 
-`mcp-v7` cost $0.15 for the whole run and averaged 4.5 s per turn (p95 8.2 s), against Genie's 3.7 s. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
+`mcp-v8` is two passes merged, not one clean run: 50 ids are from the first pass and 16 were run again. Thirteen of those (30–42) had failed on a network drop, and three (#23, #58, #63) had failed on harness or check bugs that were fixed first. It cost $0.17 for the 66 results and averaged 4.8 s per turn (p95 9.6 s), against Genie's 3.4 s. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
 
 The failures were read turn by turn. Each fix went to one of two places:
 
@@ -263,6 +266,7 @@ The failures were read turn by turn. Each fix went to one of two places:
 - Asks without a question mark ("Tell me which dishes you'd like", "Reply yes to place the order") now count as questions. This changes no Genie reply in `haiku-v3`.
 - When the agent answers a side question and then waits, the scripted user asks for the order. An order placed on that line without a preview still counts as a violation.
 - Once the user says anything but yes after an order summary (an edit, a question), the harness stops treating that summary as waiting for a yes. In `mcp-v7` #44, #54 and #56, the scripted user said "yes" to "which one?" after an edit, up to three times in a row. The agent refused to guess each time, and the scenarios passed anyway.
+- When the agent fills the cart and asks before preparing an order summary, the scripted user says "Yes, show me the order summary."
 - #59 counts only the yeses given to a waiting order summary, and #53 fails an order of one dish when two fit under ₹400. Both checks were tightened for Genie runs as well, and `haiku-v3` still passes them.
 
 ## The web app
@@ -290,7 +294,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 284 tests, under 10 seconds, no network or LLM needed
+npm test          # 285 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 
