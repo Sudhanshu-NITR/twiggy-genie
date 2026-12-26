@@ -375,6 +375,10 @@ describe('an empty or partial search says why', () => {
     const u = evalUser({ city: 'Hyderabad' });
     expect(catalog.searchDishes(u, {}, { max_total: 10 }).note).toMatch(/limits set for this order also applied: a total of at most ₹10/);
     expect(catalog.searchRestaurants(u, { query: 'rice' }, { max_total: 10, max_eta_minutes: 5 }).note).toMatch(/₹10 and delivery within 5 minutes|Closest restaurant names/);
+    // ...and the real price just above the limit, so nobody has to guess what raising it would get.
+    const veg = evalUser({ city: 'Hyderabad', diet: 'veg', allergens: ['tree_nut'] });
+    const cheapest = catalog.searchDishes(veg, { sort: 'price', limit: 1 }).dishes[0]!;
+    expect(catalog.searchDishes(veg, {}, { max_total: 100 }).note).toContain(`above the ₹100 price limit is ${cheapest.name} at ${cheapest.restaurant_name} for ₹${cheapest.price}`);
     expect(catalog.searchDishes(u, { max_price: 10 }).note).not.toMatch(/set for this order/);
   });
 });

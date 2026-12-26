@@ -228,7 +228,7 @@ function passesFilters(d: Dish, f: DishFilters, travel: number, constraints?: Or
 /** The order's own limits filter every search too. Said out loud when nothing is left, so no agent blames the diet or concludes that nothing is open. */
 function limitsNote(c?: OrderConstraints): string {
   const limits = [c?.max_total !== undefined ? `a total of at most ₹${c.max_total}` : '', c?.max_eta_minutes !== undefined ? `delivery within ${c.max_eta_minutes} minutes` : ''].filter(Boolean);
-  return limits.length ? ` The limits set for this order also applied: ${limits.join(' and ')}. There may be more outside them.` : '';
+  return limits.length ? ` The limits set for this order also applied: ${limits.join(' and ')}.` : '';
 }
 
 /** How well a dish name matches the free-text tokens: 2 = every token, 1 = some token, 0 = none. */
@@ -326,6 +326,9 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
   const rows: Array<DishView & { restaurant_name: string; restaurant_rating: number; _m: number }> = [];
   const blocked: Array<{ id: string; name: string; restaurant_name: string; reason: string; _m: number }> = [];
   let cuisineInCity = false;
+  // What the price limits alone rule out. When nothing is left, the cheapest of these says how far the limit would have to move.
+  const priceCap = Math.min(f.max_price ?? Infinity, constraints?.max_total ?? Infinity);
+  let overPrice: { name: string; id: string; restaurant: string; price: number } | undefined;
   for (const r of cat.restaurants.values()) {
     if (city && city.toLowerCase() !== 'all' && r.city.toLowerCase() !== city.toLowerCase()) continue;
     if (cuisine && r.cuisine.toLowerCase() !== cuisine.toLowerCase()) continue;
@@ -335,6 +338,8 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
     const travel = travelFor(r, user).travelMinutes;
     for (const d of cat.byRestaurant.get(r.id) ?? []) {
       const m = nameMatch(d.name, tokens);
+      if (m === 2 && d.price > priceCap && (!overPrice || d.price < overPrice.price) &&
+        dishPasses(d, { ...f, max_price: undefined }, travel, rules, constraints && { ...constraints, max_total: undefined })) overPrice = { name: d.name, id: d.id, restaurant: r.name, price: d.price };
       if (m === 0 || !passesFilters(d, f, travel, constraints)) continue;
       const verdict = checkDish(d, rules);
       if (verdict.ok) rows.push({ ...dishView(d, travel), restaurant_name: r.name, restaurant_rating: r.rating, _m: m });
@@ -358,7 +363,7 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
     ? `${exactBlocked.length} dish(es) match the request but are NOT allowed for this user, e.g. ${exactBlocked[0]!.reason} Do not offer them. ` +
       (top.length ? 'The dishes listed are the closest safe alternatives.' : 'There is no safe dish matching this request; say so and suggest a different cuisine or dish.')
     : top.length === 0
-      ? (cuisine && !cuisineInCity ? `No ${cuisine} restaurants deliver in ${city}. Say so and offer another cuisine.` : `No dish matches these filters. Relax a filter (price, spice, ETA) or try a different dish.${limitsNote(constraints)}`)
+      ? (cuisine && !cuisineInCity ? `No ${cuisine} restaurants deliver in ${city}. Say so and offer another cuisine.` : `No dish matches these filters. Relax a filter (price, spice, ETA) or try a different dish.${limitsNote(constraints)}${overPrice ? ` The cheapest safe match above the ₹${priceCap} price limit is ${overPrice.name} at ${overPrice.restaurant} for ₹${overPrice.price} (dish ${overPrice.id}).` : ''}`)
       : partialOnly ? `No open restaurant in ${city} has a dish matching all of "${f.query}" within these filters. None was hidden by the user's diet or allergens, so do not give those as the reason. The dishes listed match only part of the request.${limitsNote(constraints)}` : '';
   // Only the first page is shown. Name the cheapest match when it is not on that page, so no agent says
   // "the cheapest is ..." about a dish that is merely the cheapest of the ones it saw.
