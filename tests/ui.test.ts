@@ -222,7 +222,7 @@ describe('the front page', () => {
   it('takes its numbers from the newest full run, never a partial one, and counts the misses', async () => {
     const { mkdtempSync, writeFileSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
-    const { readProof } = await import('../src/services/proof.js');
+    const { readProof, trust } = await import('../src/services/proof.js');
     const dir = `${mkdtempSync(`${tmpdir()}/proof-`)}/`;
     expect(readProof(dir)).toBeNull();
     expect(readProof(`${dir}missing/`)).toBeNull();
@@ -232,11 +232,14 @@ describe('the front page', () => {
     writeFileSync(`${dir}partial.json`, run('haiku', '2026-12-27T00:00:00Z', [[2, true]]));
     writeFileSync(`${dir}broken.json`, '{');
     expect(readProof(dir)).toEqual({ genie: { passed: 2, total: 3, date: '2026-12-26T00:00:00Z', report: 'new.md', seconds_per_reply: 3.2 }, outside: null, violations: 1, conversations: 3 });
+    // One broken rule and customers are no longer told how many chats kept them.
+    expect(trust(readProof(dir))).toEqual({ test_chats: null, seconds: 3 });
+    expect(trust(null)).toEqual({ test_chats: null, seconds: null });
     writeFileSync(`${dir}mcp.json`, run('outside agent over MCP: haiku', '2026-12-25T00:00:00Z', [[1, true], [2, true], [3, true]]));
     expect(readProof(dir)).toMatchObject({ outside: { passed: 3, total: 3, report: 'mcp.json' }, violations: 1, conversations: 6 });
   });
 
-  it('the committed eval runs give a proof strip', async () => {
+  it('the committed eval runs give the developer page its results', async () => {
     const { readProof } = await import('../src/services/proof.js');
     const p = readProof()!;
     expect(p.genie.total).toBeGreaterThanOrEqual(66);
@@ -261,9 +264,12 @@ describe('the front page', () => {
       expect((await fetch(`${base}/api/dev/info`, { headers: { cookie: a.cookie } })).status).toBe(403);
       // Test users' tool calls are visible to every developer; a visitor's must not be.
       expect(getUser(a.user.id).isEval).toBe(false);
-      const page = (await (await fetch(`${base}/api/front-page`)).json()) as { demo: unknown; proof: unknown };
+      const page = (await (await fetch(`${base}/api/front-page`)).json()) as { demo: unknown; trust: { test_chats: number; seconds: number } };
       expect(page.demo).toMatchObject({ name: 'Priya', city: 'Pune' });
-      expect(page.proof).toBeTruthy();
+      // Scores stay on the developer side; customers get two plain numbers.
+      expect(Object.keys(page).sort()).toEqual(['demo', 'trust']);
+      const { proof } = (await (await fetch(`${base}/api/proof`)).json()) as { proof: import('../src/services/proof.js').Proof };
+      expect(page.trust).toEqual({ test_chats: proof.conversations, seconds: Math.round(proof.genie.seconds_per_reply) });
     } finally { server.close(); }
   });
 });

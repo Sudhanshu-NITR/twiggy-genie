@@ -285,17 +285,17 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) a
 
 | Route | What it is |
 |---|---|
-| `/` (signed out) | The front page: **Try as a customer**, a looping demo video, how it works, and a proof strip. The strip's numbers are read from the saved runs in `evals/results` (`src/services/proof.ts`: the newest run that covers the most scenarios), so a new run updates them. |
+| `/` (signed out) | The front page: **Try as a customer**, a looping demo video, how it works, and what customers can count on. Test scores are not shown here; **How we test Genie** leads to `/dev`. |
 | `/login`, `/signup` | Log in or create an account. |
 | `/` (signed in) | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). Once an order is delivered or cancelled, the chat offers **Start a new order** (a fresh chat) or **Order it again**. |
 | `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
 | `/orders` | Past orders, newest first: track live ones, reorder delivered ones, and read the Genie chat that led to each order (read-only; a new order starts a fresh chat, so no conversation grows without end). |
 | `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
-| `/dev` | Developer console: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, live MCP traffic from test tokens, raw tool traces. Needs a developer account (see below). |
+| `/dev` | Developer console. Its top card shows the latest full test runs, before and after signing in; the numbers are read from `evals/results` (`src/services/proof.ts`: the newest run that covers the most scenarios), so a new run updates them. Then: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, live MCP traffic from test tokens, raw tool traces. Needs a developer account (see below). |
 
-The customer pages use plain language only. Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
+The customer pages use plain language only, and anything about tests, evals, traces or connecting other assistants lives only on the developer side. Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
 
-Customers and developers sign in separately. **For developers** on the front page opens the console's own entrance at `/dev`. Developer sign-up asks for no food profile, and **Look around without an account** creates a guest developer that expires after 3 days. A customer account that opens `/dev` sees a short "this part is for developer accounts" page, and the pages a signed-in customer sees never link to the console. `POST /api/eval/token` stays public, as the contract requires.
+Customers and developers sign in separately. **For developers** on the front page opens the console's own entrance at `/dev`. Developer sign-up asks for no food profile, and **Look around without an account** creates a guest developer that expires after 3 days. A customer account that opens `/dev` sees a short "this part is for developer accounts" page, and a signed-in customer's pages never link to the console. `POST /api/eval/token` stays public, as the contract requires.
 
 The "Review order" button is handled in code (`isReviewRequest`): it produces the preview without a model call, and the order still needs a yes.
 
@@ -318,7 +318,8 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout`; `GET/PATCH /api/me`; `GET/POST/DELETE /api/me/tokens` | Auth, profile, MCP tokens. Changing the profile and managing tokens need the session cookie; a bearer token gets 403 |
 | `POST /api/auth/demo` | Creates and signs in a private demo customer (no auth, rate limited) |
-| `GET /api/front-page` | The demo profile and the proof strip's numbers (no auth) |
+| `GET /api/front-page` | The demo profile, and the two numbers in the front page's trust strip (no auth) |
+| `GET /api/proof` | The latest full test runs, for the top card on `/dev` (no auth) |
 | `POST /api/eval/token` | Test token (no auth) |
 | `GET /api/restaurants`, `/api/dishes`, `/api/restaurants/:id/menu` | Search (`q`, `cuisine`, `veg`, `max_price`, `min_rating`, `max_eta`, `min_spice`, `max_spice`, `sort`) and menus |
 | `GET/DELETE /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:dishId`, `PUT /api/cart/constraints` | Cart |

@@ -1,17 +1,15 @@
-/** The signed-out front page: what Genie does, one click into a demo profile, a looping recording and the real test results. */
+/** The signed-out front page: what Genie does, one click into a demo profile, a looping recording and what customers can count on.
+ * Nothing about tests, evals, traces or connecting other assistants belongs here: that lives on the developer side (/dev). */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, friendlyError } from './copy';
+import { REPO } from './Proof';
 import { DishPhoto, Logo, PillButton, ThemeToggle, Tick, Tile, VegMark, cx } from './ui';
 
-interface RunProof { passed: number; total: number; date: string; report: string }
 interface FrontPage {
   demo: { name: string; diet: string; allergens: string[]; budget: number; city: string };
-  proof: { genie: RunProof & { seconds_per_reply: number }; outside: RunProof | null; violations: number; conversations: number } | null;
+  trust: { test_chats: number | null; seconds: number | null };
 }
-
-const REPO = 'https://github.com/Sudhanshu-NITR/twiggy-genie';
-const reportUrl = (r: RunProof) => `${REPO}/blob/main/evals/results/${r.report}`;
 
 export function Landing({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) => void }) {
   const [page, setPage] = useState<FrontPage | null>(null);
@@ -47,7 +45,7 @@ export function Landing({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) =>
               <p className="mt-4 lg:mt-5 text-[16px] lg:text-[18px] text-ink/70 text-pretty lg:max-w-[340px]">It finds the food, keeps to your diet and budget, and never orders without your yes.</p>
               <div className="mt-6 lg:mt-8 flex gap-3 flex-wrap items-center">
                 <PillButton kind="primary" size="lg" disabled={busy} onClick={() => void tryDemo()} className="max-sm:w-full lg:!h-13 lg:!px-7 lg:!text-[15px]">{busy ? 'Setting the table…' : 'Try as a customer'}</PillButton>
-                <a href="#tested" className="btn-secondary h-12 lg:h-13 px-6 inline-flex items-center justify-center text-[14px] font-bold max-sm:w-full">See how it's tested</a>
+                <a href="#how" className="btn-secondary h-12 lg:h-13 px-6 inline-flex items-center justify-center text-[14px] font-bold max-sm:w-full">See how it works</a>
               </div>
               {/* The line is always there, so the page does not jump when the profile arrives. */}
               <p className="mt-4 text-[13px] text-ink/70 min-h-[20px] lg:max-w-[300px]">
@@ -70,26 +68,18 @@ export function Landing({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) =>
           <Step n={3} span="lg:col-span-3" photo="Gulab Jamun" title="You say yes">Nothing is ordered before that. Above {rupees(meta.high_value_threshold)}, Genie asks twice.</Step>
         </ol>
 
-        {page?.proof && <ProofStrip proof={page.proof} />}
+        <TrustStrip trust={page?.trust} />
 
-        <div className="grid lg:grid-cols-12 gap-4 mt-4">
-          <Tile span="lg:col-span-7" className="flex flex-col">
-            <div className="label">For customers</div>
-            <h2 className="text-[24px] lg:text-[30px] font-extrabold tracking-tight mt-2 leading-tight">Order dinner in one message</h2>
-            <div className="mt-5 grid grid-cols-3 gap-2 lg:gap-3">
-              {['Hyderabadi Chicken Biryani', 'Paneer Butter Masala', 'Rasmalai'].map((n) => <DishPhoto key={n} name={n} width={240} height={128} rounded="rounded-inner" className="w-full h-24 lg:h-32" />)}
-            </div>
-            <div className="mt-5 flex items-center gap-x-4 gap-y-2 flex-wrap"><PillButton onClick={() => go('/signup')}>Create your account</PillButton><span className="text-[13px] text-ink/70">Tell Genie how you eat once, and it remembers.</span></div>
-          </Tile>
-          <Tile span="lg:col-span-5" className="flex flex-col !bg-ink text-on-ink dark:!bg-tile-2 dark:text-ink dark:border dark:border-line">
-            <div className="label !text-saffron">For developers</div>
-            <h2 className="text-[24px] lg:text-[30px] font-extrabold tracking-tight mt-2 leading-tight">Use Twiggy inside your AI assistant</h2>
-            <ul className="mt-5 flex flex-col gap-2 text-[14px] font-medium">
-              {['Finds dishes that fit the food rules', 'Builds the cart and shows the total', 'Stops and waits for a yes'].map((x) => <li key={x} className="flex items-center gap-2.5"><Tick size={18} />{x}</li>)}
-            </ul>
-            <div className="mt-auto pt-5"><PillButton onClick={() => go('/dev')}>Open the developer console</PillButton></div>
-          </Tile>
-        </div>
+        <Tile span="" className="mt-4 grid lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+          <div className="lg:col-span-5">
+            <h2 className="text-[24px] lg:text-[30px] font-extrabold tracking-tight leading-tight">Order dinner in one message</h2>
+            <p className="mt-2 text-[14px] text-ink/70">Tell Genie how you eat once, and it remembers.</p>
+            <PillButton className="mt-5" onClick={() => go('/signup')}>Create your account</PillButton>
+          </div>
+          <div className="lg:col-span-7 max-lg:row-start-1 grid grid-cols-3 gap-2 lg:gap-3">
+            {['Hyderabadi Chicken Biryani', 'Paneer Butter Masala', 'Rasmalai'].map((n) => <DishPhoto key={n} name={n} width={240} height={160} rounded="rounded-inner" className="w-full h-24 lg:h-40" />)}
+          </div>
+        </Tile>
       </main>
 
       <footer className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-ink/70">
@@ -106,6 +96,22 @@ function Go({ to, className, children }: { to: string; className?: string; child
   return <a href={to} className={className} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(to); }}>{children}</a>;
 }
 
+/** What a customer can count on, in plain words. The two numbers come from the server, which leaves one out when it can't stand behind it. */
+function TrustStrip({ trust }: { trust?: FrontPage['trust'] }) {
+  const { test_chats: chats, seconds } = trust ?? { test_chats: null, seconds: null };
+  const item = 'flex items-start gap-2.5 text-[15px] lg:text-[14px] xl:text-[15px] font-bold leading-snug';
+  return (
+    <section aria-label="What you can count on" className="tile mt-4 p-5 lg:px-8 lg:py-6 flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-6">
+      <ul className="flex-1 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 lg:gap-6">
+        <li className={cx(item, 'lg:whitespace-nowrap')}><Tick size={20} />Never orders without your yes</li>
+        <li className={item}><Tick size={20} /><span>Sticks to your food rules <span className="font-medium text-ink/70 lg:block lg:text-[13px]">(checked on every dish{chats ? `, across ${chats} test chats` : ''})</span></span></li>
+        {seconds && <li className={cx(item, 'lg:whitespace-nowrap')}><Tick size={20} />Answers in about {seconds} {seconds === 1 ? 'second' : 'seconds'}</li>}
+      </ul>
+      <Go to="/dev" className="text-[13px] font-semibold text-ink/70 hover:text-ink underline underline-offset-2 whitespace-nowrap">How we test Genie →</Go>
+    </section>
+  );
+}
+
 /** On a phone the photo sits beside the words, so all three steps fit on about one screen. */
 function Step({ n, span, photo, title, children }: { n: number; span: string; photo: string; title: string; children: ReactNode }) {
   return (
@@ -117,34 +123,6 @@ function Step({ n, span, photo, title, children }: { n: number; span: string; ph
         <div className="text-[14px] text-ink/70 mt-1.5">{children}</div>
       </div>
     </li>
-  );
-}
-
-function ProofStrip({ proof }: { proof: NonNullable<FrontPage['proof']> }) {
-  const { genie, outside } = proof;
-  const day = new Date(genie.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-  return (
-    <section id="tested" aria-labelledby="tested-h" className="tile mt-4 p-5 lg:px-10 lg:py-8 scroll-mt-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 id="tested-h" className="text-[17px] font-extrabold">Tested, misses included</h2>
-        <a href={reportUrl(genie)} target="_blank" rel="noreferrer" className="text-[13px] font-bold underline underline-offset-2">See the full results</a>
-      </div>
-      <dl className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
-        <Stat value={genie.passed} of={genie.total} label="food requests Genie handled correctly" />
-        {outside && <Stat value={outside.passed} of={outside.total} label="handled correctly by a different AI assistant ordering through Twiggy" />}
-        <Stat value={proof.violations} tone={proof.violations === 0} label={`food rules broken or orders placed without a yes, in ${proof.conversations} conversations`} />
-        <Stat value={genie.seconds_per_reply} unit="s" label="for Genie to reply, on average" />
-      </dl>
-      <p className="mt-5 text-[12px] text-ink/70">Read from our latest full test runs, {day}. The customers in them are scripted.</p>
-    </section>
-  );
-}
-function Stat({ value, of, unit, label, tone }: { value: number; of?: number; unit?: string; label: string; tone?: boolean }) {
-  return (
-    <div className="flex flex-col-reverse justify-end">
-      <dt className="text-[13px] text-ink/70 mt-2 max-w-[230px]">{label}</dt>
-      <dd className={cx('text-[36px] lg:text-[44px] font-extrabold tracking-tight leading-none', tone && 'text-leaf-ink')}>{value}{of !== undefined && <span className="text-[20px] lg:text-[24px] text-mute"> / {of}</span>}{unit && <span className="text-[20px] lg:text-[24px] text-mute"> {unit}</span>}</dd>
-    </div>
   );
 }
 

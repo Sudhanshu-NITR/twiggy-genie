@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ALLERGENS, api, go, type Meta, type User } from './api';
 import type { RawStep } from './copy';
+import { TestResults } from './Proof';
 import { Logo, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
 
 interface EvalRun {
@@ -131,6 +132,7 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
         <p className="mb-4 bg-amber-bg text-amber-fg rounded-tile px-5 py-3 text-[13px] font-semibold">You're looking around as a guest. This account and its tokens disappear after 3 days. Log out and create a developer account to keep them.</p>
       )}
 
+      {tab === 'Evals' && <div className="mb-4"><TestResults /></div>}
       {tab === 'Evals' && (
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
           {ev ? (

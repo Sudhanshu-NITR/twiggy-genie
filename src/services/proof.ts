@@ -1,6 +1,7 @@
 /**
- * The front page's proof strip, worked out from the saved eval runs in evals/results. Nothing here is typed in by hand:
- * a new full run changes the page on the next deploy, and a missing or unreadable folder leaves the strip out.
+ * The test results shown on the developer page, and the two numbers in the front page's trust strip, worked out from the
+ * saved eval runs in evals/results. Nothing here is typed in by hand: a new full run changes both on the next deploy, and a
+ * missing or unreadable folder leaves the numbers out.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -57,3 +58,9 @@ export function readProof(dir = RESULTS): Proof | null {
 let cached: Proof | null | undefined;
 /** Read once: the files ship with the build and do not change while the server runs. */
 export const proof = (): Proof | null => (cached === undefined ? (cached = readProof()) : cached);
+
+/** What the customer front page may say: no scores, and no count of test chats unless every one of them kept the food rules. */
+export const trust = (p: Proof | null) => ({
+  test_chats: p && p.violations === 0 ? p.conversations : null,
+  seconds: p ? Math.max(1, Math.round(p.genie.seconds_per_reply)) : null,
+});

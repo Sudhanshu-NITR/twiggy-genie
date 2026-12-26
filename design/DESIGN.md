@@ -35,6 +35,7 @@ This is a single bundle file. **First step: split it into real files** in a `des
 
 ### 1.3 Two areas: customer vs developer
 - **Customer app**: plain everyday language only. Never show tool names, "MCP", "token", "confirmation id", "latency", JSON or status codes.
+- **Developer side only**: anything about tests, evals, traces or connecting other assistants. The front page may say what a customer can count on in plain words (no scores) and link to `/dev` ("How we test Genie →").
 - **Developer console** (separate route, e.g. `/dev`, reached by a small "Developer" badge, never in the customer flow): evals, MCP endpoint and token, raw tool traces, monospace allowed.
 - Translation table for customer copy (adapt as needed):
 

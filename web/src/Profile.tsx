@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ALLERGENS, ApiError, api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, cap, friendlyError } from './copy';
+import { TestResults } from './Proof';
 import { HelpTip, Logo, PhotoStack, PillButton, Select, ThemeToggle, Tile, cx } from './ui';
 
 export interface Food { diet: string; allergens: string[]; budget: number | null; city: string; address: string; coords: { lat: number; lng: number } | null }
@@ -131,7 +132,9 @@ function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
     void run('form', () => api<{ user: User }>(`/api/auth/${mode}`, { body: mode === 'login' ? { email: acct.email, password: acct.password, as: 'developer' } : { ...acct, role: 'developer' } }));
   };
   return (
-    <div className="grid lg:grid-cols-12 gap-4 mt-8 lg:mt-14 items-stretch">
+    <>
+    <div className="mt-6 lg:mt-8"><TestResults /></div>
+    <div className="grid lg:grid-cols-12 gap-4 mt-4 items-stretch">
       <Tile span="lg:col-span-7" className="flex flex-col justify-between gap-6 min-h-[260px] lg:min-h-[440px]">
         <div className="label">For developers</div>
         <div>
@@ -159,6 +162,7 @@ function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
         </form>
       </Tile>
     </div>
+    </>
   );
 }
 
@@ -254,16 +258,7 @@ export function ProfilePage({ user, meta, onSaved, onLogout }: { user: User; met
       </div>
       <FoodTiles f={food} set={(p) => { setFood({ ...food, ...p }); setMsg(''); }} cities={meta.cities} />
       <div className="grid lg:grid-cols-12 gap-4 mt-4">
-        <Tile span="lg:col-span-8" className="flex items-center gap-4 flex-wrap">
-          <div className="flex-1 min-w-[220px]">
-            <div className="label flex items-center gap-1.5">Use Twiggy in your AI assistant <HelpTip text="Assistants like Claude can order from Twiggy for you, with the same food rules and the same 'ask before ordering' promise." /></div>
-            <p className="text-[13px] mt-2">{user.role === 'developer'
-              ? 'Your developer console has the address, a token for this account and a ready-to-paste setup.'
-              : 'Assistants like Claude can find food and build your cart here too, with the same food rules. Whoever sets up your assistant can create a developer account under "For developers" on the front page.'}</p>
-          </div>
-          {user.role === 'developer' && <PillButton size="sm" onClick={() => go('/dev')}>Open developer console</PillButton>}
-        </Tile>
-        <Tile span="lg:col-span-4" className="flex items-center justify-between gap-3 flex-wrap">
+        <Tile span="lg:col-span-12" className="flex items-center justify-between gap-3 flex-wrap">
           <PillButton onClick={onLogout}>Log out</PillButton>
           <PillButton kind="primary" type="submit">Save changes</PillButton>
         </Tile>
