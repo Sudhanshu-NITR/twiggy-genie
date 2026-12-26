@@ -204,7 +204,7 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
             <div className="mt-3 flex gap-2 text-[12px] font-semibold text-mute flex-wrap"><span className="dev text-ink">{info?.mcp.path ?? '/mcp'}</span><span>·</span><span>{info?.mcp.transport ?? 'Streamable HTTP'}</span><span>·</span><span>{info?.mcp.tools.length ?? '…'} tools</span><span>·</span><span>stateless, JSON responses</span></div>
             <div className="mt-4 flex items-center gap-2 rounded-inner bg-cream px-3 py-2"><span className="dev text-[12px] flex-1 truncate">{endpoint}</span><Copy text={endpoint} /></div>
             <div className="mt-3 flex flex-wrap gap-1.5">{(info?.mcp.tools ?? []).map((t) => <span key={t} className="dev text-[11px] bg-cream rounded-full px-2 py-0.5">{t}</span>)}</div>
-            <p className="text-[12px] text-mute mt-4">place_order needs the confirmation_id from preview_order. It is bound to the user and the exact cart, lasts {info ? Math.round(info.limits.confirmation_ttl_seconds / 60) : 10} minutes and works once. Above ₹{(info?.limits.high_value_threshold ?? 2000).toLocaleString('en-IN')} it also needs user_reconfirmed.</p>
+            <p className="text-[12px] text-mute mt-4">place_order needs the confirmation_id from preview_order. It is bound to the user and the exact cart, lasts {info ? Math.round(info.limits.confirmation_ttl_seconds / 60) : 10} minutes and works once. Above ₹{(info?.limits.high_value_threshold ?? 2000).toLocaleString('en-IN')} the first call is refused so the user can be asked again, and the second needs user_reconfirmed.</p>
           </Tile>
 
           <Tile span="col-span-2 lg:col-span-6">

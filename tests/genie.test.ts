@@ -116,6 +116,59 @@ describe('Genie confirmation gate (in code)', () => {
     expect(t3.stats.order_id).toMatch(/^ord_/);
   });
 
+  it('a question that starts with "great" or "ok" does not place the order', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001', quantity: 7 })], [call('preview_order')], 'Seven dosas for ₹2,401. Shall I place it?',
+      'It is mildly spiced.', 'There are idlis and vadas too. Which would you like?', 'Which one, idli or vada?', 'Placed.']);
+    await turn(user.id, '7 mysore masala dosas', llm);
+    const t2 = await turn(user.id, 'great, is it spicy?', llm);
+    expect(t2.events.some((e) => e.type === 'tool_call' && e.name === 'place_order')).toBe(false);
+    expect(t2.events.some((e) => e.type === 'understood')).toBe(false);
+    expect(t2.events.at(-1)).toMatchObject({ type: 'done', awaiting_yes: true }); // the app keeps the yes button
+    expect(t2.reply).toMatch(/Shall I place it\?$/); // the reply asked nothing, so code ends it with the question that is still open
+    await turn(user.id, 'ok what other options are there?', llm);
+    // Genie's last question was "which would you like?", so a bare yes answers that and not the order.
+    const t4 = await turn(user.id, 'yes', llm);
+    expect(t4.events.some((e) => e.type === 'tool_call' && e.name === 'place_order')).toBe(false);
+    expect(orders.listOrders(user)).toEqual([]);
+    // The card's button says what it means, so it works whatever was asked last (and a big order still asks twice).
+    const t5 = await turn(user.id, 'Yes, place it', llm);
+    expect(t5.stats.asked_reconfirmation).toBe(true);
+    expect(orders.listOrders(user)).toEqual([]);
+    const t6 = await turn(user.id, 'yes', llm);
+    expect(t6.stats.order_id).toMatch(/^ord_/);
+  });
+
+  it('a yes to "want me to swap it?" does not place the old order, and a no keeps the preview', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?',
+      'It is quite hot. Want me to swap it for something milder?', 'Alright, keeping it. Shall I place it?', 'Placed.']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    await turn(user.id, 'is it very spicy?', llm);
+    const t3 = await turn(user.id, 'no', llm);
+    expect(t3.stats.order_id).toBeNull();
+    const t4 = await turn(user.id, 'yes', llm);
+    expect(t4.stats.order_id).toMatch(/^ord_/);
+  });
+
+  it('a preview reply always ends by asking to place it', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'One dosa, ₹343. Would you like a drink with that?', 'Placed.']);
+    const t1 = await turn(user.id, 'one mysore masala dosa', llm);
+    expect(t1.reply).toMatch(/Shall I place it\?$/);
+    expect((await turn(user.id, 'yes', llm)).stats.order_id).toMatch(/^ord_/);
+  });
+
+  it('a new time limit the cart already breaks tells the model to find a faster place', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Looking.']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    const t2 = await turn(user.id, 'I need it within 5 minutes', llm);
+    const sys = llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    expect(sys).toContain('5-minute limit');
+    expect(t2.events.some((e) => e.type === 'preview')).toBe(false); // the server refuses to preview a cart that is too slow
+  });
+
   it('a new limit the cart already breaks tells the model to search before dropping dishes', async () => {
     const user = evalUser();
     const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001', quantity: 2 })], [call('preview_order')], 'Shall I place it?', 'Looking.']);

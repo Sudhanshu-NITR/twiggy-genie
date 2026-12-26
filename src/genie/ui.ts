@@ -157,8 +157,9 @@ export function toolUi(name: string, args: Record<string, unknown>, data: any, u
 export function understoodChips(text: string, stated: OrderConstraints): UnderstoodChip[] {
   const t = text.toLowerCase();
   const chips: UnderstoodChip[] = [];
-  if (/\b(extra spicy|very spicy|spicy|teekha|tikha|fiery)\b/.test(t)) chips.push({ label: 'Spicy', kind: 'taste' });
-  else if (/\b(mild|not spicy|less spicy|no spice|kam teekha)\b/.test(t)) chips.push({ label: 'Mild', kind: 'taste' });
+  // Mild first: "less spicy" and "not too spicy" also contain the word "spicy".
+  if (/\b(mild|milder|no spice|less spice|kam (?:teekha|tikha|spicy)|(?:teekha|tikha|spicy) (?:nahi|nahin|kam))\b|\b(?:less|not|too|isn't|don't want)\s+(?:(?:so|too|very|that|as|it|anything|something)\s+)*(?:spicy|teekha|tikha)\b/.test(t)) chips.push({ label: 'Mild', kind: 'taste' });
+  else if (/\b(extra spicy|very spicy|spicy|teekha|tikha|fiery)\b/.test(t)) chips.push({ label: 'Spicy', kind: 'taste' });
   if (/\b(healthy|light)\b/.test(t)) chips.push({ label: 'Light', kind: 'taste' });
   if (stated.max_total !== undefined) chips.push({ label: `Under ₹${stated.max_total.toLocaleString('en-IN')}`, kind: 'budget' });
   if (stated.max_eta_minutes !== undefined) chips.push({ label: `In ${stated.max_eta_minutes} min`, kind: 'eta' });

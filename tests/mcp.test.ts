@@ -183,3 +183,23 @@ describe('tool-call log', () => {
     await client.close();
   });
 });
+
+describe('what a token may not do', () => {
+  it('a bearer token can read the profile but not change it or mint tokens; the signed-in user can', async () => {
+    const t = await token({ diet: 'veg', allergens: ['peanut'], city: 'Pune', budget: 400 });
+    const req = (path: string, method: string, headers: Record<string, string>, body?: unknown) => fetch(base + path, { method, headers: { 'content-type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const bearer = { authorization: `Bearer ${t}` };
+    expect((await req('/api/me', 'PATCH', bearer, { diet: 'nonveg', allergens: [] })).status).toBe(403);
+    expect((await req('/api/me/tokens', 'POST', bearer, { label: 'x' })).status).toBe(403);
+    expect((await req('/api/me/tokens', 'GET', bearer)).status).toBe(403);
+    const me = (await (await req('/api/me', 'GET', bearer)).json()) as { user: { diet: string; allergens: string[] } };
+    expect(me.user).toMatchObject({ diet: 'veg', allergens: ['peanut'] });
+    // Pasting the token into the session cookie does not turn it into a sign-in.
+    expect((await req('/api/me', 'PATCH', { cookie: `twiggy_session=${t}` }, { diet: 'nonveg' })).status).toBe(401);
+
+    const s = signup({ name: 'Signed In', email: 'signed@x.io', password: 'password1', diet: 'veg', city: 'Pune', address: '1 Lane' });
+    const cookie = { cookie: `twiggy_session=${s.token}` };
+    expect((await req('/api/me', 'PATCH', cookie, { diet: 'jain' })).status).toBe(200);
+    expect((await req('/api/me/tokens', 'POST', cookie, { label: 'x' })).status).toBe(201);
+  });
+});

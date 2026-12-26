@@ -4,11 +4,13 @@ import { createApp } from './http/app.js';
 import { ensureDemoAccounts } from './services/auth.js';
 import { catalog } from './services/catalog.js';
 import { startSimulator } from './services/orders.js';
+import { warmWeather } from './services/weather.js';
 
 initDb();
 if (process.env.DEMO_ACCOUNTS !== 'off') ensureDemoAccounts();
 const cat = catalog();
 startSimulator();
+warmWeather();
 const server = createApp().listen(config.port, () => {
   console.log(`Twiggy listening on :${config.port}  (${cat.restaurants.size} restaurants, ${cat.dishes.size} dishes)`);
   console.log(`  MCP endpoint  POST /mcp   test token  POST /api/eval/token`);

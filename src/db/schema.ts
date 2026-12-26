@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS confirmations (
   cart_hash   TEXT NOT NULL,                 -- fingerprint of restaurant + items + prices + address
   total       INTEGER NOT NULL,
   reconfirm_reasons TEXT NOT NULL DEFAULT '[]',
+  reconfirm_asked_at INTEGER,                -- when place_order first answered RECONFIRMATION_REQUIRED
   created_at  INTEGER NOT NULL,
   expires_at  INTEGER NOT NULL,
   used_at     INTEGER,

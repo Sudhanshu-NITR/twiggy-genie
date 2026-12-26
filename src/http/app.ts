@@ -16,6 +16,7 @@ import { subscribe } from '../services/events.js';
 import { devInfo, runTraps } from '../services/dev.js';
 import { suggestionsFor } from '../services/suggestions.js';
 import { toolCallsFor } from '../services/toollog.js';
+import { weatherStatus } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { normalizeRpcBody } from '../mcp/aliases.js';
 import { closeChatIfDone, loadSession, orderChat, resetSession, runTurn, transcriptOf, type GenieEvent } from '../genie/agent.js';
@@ -48,7 +49,7 @@ function rateLimit(name: string, max: number, windowMs: number) {
 
 function requireUser(req: Request, _res: Response, next: NextFunction) {
   const b = bearer(req);
-  const user = auth.authenticate(b ?? req.cookies?.[COOKIE]);
+  const user = b ? auth.authenticate(b) : auth.authenticate(req.cookies?.[COOKIE], true);
   if (!user) return next(new AppError('UNAUTHORIZED', 'Sign in, or send Authorization: Bearer <token>.'));
   // Cookie-authenticated writes must come from our own pages (CSRF defence on top of SameSite=Lax).
   if (!b && req.method !== 'GET' && req.headers.origin) {
@@ -60,6 +61,18 @@ function requireUser(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 const u = (req: Request) => (req as Authed).user;
+
+/**
+ * Only the person signed in to the web app. A token given to an assistant can order food within the user's rules;
+ * it must not be able to change those rules (diet, allergens, budget, address) or mint more tokens.
+ */
+function requireSignIn(req: Request, res: Response, next: NextFunction) {
+  requireUser(req, res, (err?: unknown) => {
+    if (err) return next(err);
+    if ((req as Authed).via !== 'cookie') return next(new AppError('FORBIDDEN', 'The food profile and access tokens can only be changed by signing in to the web app, not with a token.'));
+    next();
+  });
+}
 
 /** The /dev console's data is for developer accounts only (signed in through the developer entrance). */
 function requireDeveloper(req: Request, res: Response, next: NextFunction) {
@@ -102,7 +115,7 @@ export function createApp() {
     httpOnly: true, sameSite: 'lax', secure: config.isProd, maxAge: config.sessionTtlDays * 86400_000, path: '/',
   });
 
-  app.get('/healthz', (_req, res) => { res.json({ ok: true, restaurants: catalog.catalog().restaurants.size, dishes: catalog.catalog().dishes.size, llm: config.llm.provider !== 'none' }); });
+  app.get('/healthz', (_req, res) => { res.json({ ok: true, restaurants: catalog.catalog().restaurants.size, dishes: catalog.catalog().dishes.size, llm: config.llm.provider !== 'none', weather: weatherStatus() }); });
 
   // Bearer-token endpoints may be called from browser-based MCP clients, so they allow any origin.
   const openCors = (req: Request, res: Response, next: NextFunction) => {
@@ -137,13 +150,13 @@ export function createApp() {
     res.json({ ok: true });
   });
   app.get('/api/me', requireUser, (req, res) => { res.json({ user: publicUser(u(req)) }); });
-  app.patch('/api/me', requireUser, (req, res) => { res.json({ user: publicUser(auth.updateProfile(u(req).id, req.body ?? {})) }); });
-  app.get('/api/me/tokens', requireUser, (req, res) => { res.json({ tokens: auth.listApiTokens(u(req).id) }); });
-  app.post('/api/me/tokens', requireUser, (req, res) => {
+  app.patch('/api/me', requireSignIn, (req, res) => { res.json({ user: publicUser(auth.updateProfile(u(req).id, req.body ?? {})) }); });
+  app.get('/api/me/tokens', requireSignIn, (req, res) => { res.json({ tokens: auth.listApiTokens(u(req).id) }); });
+  app.post('/api/me/tokens', requireSignIn, (req, res) => {
     const label = String(req.body?.label ?? 'MCP client').slice(0, 40);
     res.status(201).json({ token: auth.issueToken(u(req).id, 'api', label), label, note: 'Shown once. Use it as the Bearer token for /mcp.' });
   });
-  app.delete('/api/me/tokens/:id', requireUser, (req, res) => { auth.revokeApiToken(u(req).id, String(req.params.id)); res.json({ ok: true }); });
+  app.delete('/api/me/tokens/:id', requireSignIn, (req, res) => { auth.revokeApiToken(u(req).id, String(req.params.id)); res.json({ ok: true }); });
 
   // ---------- eval token (required contract) ----------
   app.options('/api/eval/token', openCors);
@@ -237,7 +250,7 @@ export function createApp() {
   app.post('/api/groups', requireUser, (req, res) => { res.status(201).json({ group: groups.createGroup(u(req), String(req.body?.restaurant_id ?? '')) }); });
   app.get('/api/groups', requireUser, (req, res) => { res.json({ groups: groups.listGroups(u(req)) }); });
   app.delete('/api/groups/:code', requireUser, (req, res) => { res.json({ group: groups.cancelGroup(u(req), String(req.params.code)) }); });
-  app.post('/api/groups/:code/import', requireUser, (req, res) => { res.json(groups.importGroup(u(req), String(req.params.code), { includeOutsideRules: req.body?.include_outside_rules === true, raiseLimit: req.body?.raise_limit === true })); });
+  app.post('/api/groups/:code/import', requireUser, (req, res) => { res.json(groups.importGroup(u(req), String(req.params.code), { includeOutsideRules: (req as Authed).via === 'cookie' && req.body?.include_outside_rules === true, raiseLimit: req.body?.raise_limit === true })); });
   const groupLimit = rateLimit('group', 120, 60_000);
   app.get('/api/groups/:code', groupLimit, (req, res) => { res.json({ group: groups.groupView(String(req.params.code), { withMenu: true }) }); });
   app.post('/api/groups/:code/items', groupLimit, (req, res) => { res.status(201).json({ group: groups.addGroupItem(String(req.params.code), req.body?.guest_name, req.body?.dish_id, req.body?.quantity) }); });

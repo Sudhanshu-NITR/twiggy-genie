@@ -34,6 +34,8 @@ describe('customer view of a turn', () => {
   });
 
   it('labels allergens and diet in plain words', () => {
+    for (const t of ['something less spicy', 'not too spicy please', 'too spicy, change it', 'kam teekha', 'a mild curry']) expect(understoodChips(t, {}).map((c) => c.label)).toEqual(['Mild']);
+    for (const t of ['something spicy', 'very spicy', 'kuch teekha']) expect(understoodChips(t, {}).map((c) => c.label)).toEqual(['Spicy']);
     expect(understoodChips('no peanuts please, pure veg', { avoid_allergens: ['peanut'], diet: 'veg' }).map((c) => c.label)).toEqual(['Veg', 'No peanuts']);
   });
 });

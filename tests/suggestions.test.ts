@@ -7,16 +7,16 @@ import { evalUser, freshDb } from './helpers.js';
 vi.mock('../src/services/weather.js', () => ({ getWeather: async () => undefined }));
 freshDb();
 
-/** Move the clock to 6:30 PM IST today, snack time. */
-function eveningIst(): void {
+/** Move the app's clock to this hour in India today, whatever time the test runs at. */
+function setIst(hour: number, minute = 30): void {
   const ist = new Date(now() + 5.5 * 3600_000);
-  const target = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), 18, 30) - 5.5 * 3600_000;
+  const target = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), hour, minute) - 5.5 * 3600_000;
   advanceClock(target - now());
 }
 
 describe('home screen suggestions', () => {
   it('never suggests a dish the user cannot have, and never shows a dish twice', async () => {
-    eveningIst();
+    setIst(18);
     const user = evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Pune', budget: 400 });
     const s = await suggestionsFor(user);
     expect(s.meal).toBe('evening snacks');
@@ -34,5 +34,13 @@ describe('home screen suggestions', () => {
     const shown = [...s.picks.map((p) => base(p.name)), ...s.favourites.map((p) => base(p.name)), ...s.strip];
     expect(new Set(shown).size).toBe(shown.length);
     expect(s.eta_range?.[0]).toBeLessThan(s.eta_range![1]);
+  });
+
+  it.each([[1, 'late night'], [8, 'breakfast'], [13, 'lunch'], [17, 'evening snacks'], [21, 'dinner']])('at %i:30 it suggests for %s', async (hour, meal) => {
+    setIst(hour);
+    const s = await suggestionsFor(evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Pune', budget: 400 }));
+    expect(s.meal).toBe(meal);
+    expect(s.picks.length).toBeGreaterThan(0);
+    for (const p of [...s.picks, ...s.favourites]) expect(getDish(p.dish_id).allergens).not.toContain('peanut');
   });
 });

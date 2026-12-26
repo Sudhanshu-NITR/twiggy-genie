@@ -65,8 +65,8 @@ const stale = await a.call('place_order', { confirmation_id: preview.body.confir
 check('confirmation id is void after the cart changes', !stale.ok && stale.body.error.code === 'CART_CHANGED');
 const preview2 = await a.call('preview_order');
 check('over-budget order is flagged for re-confirmation', preview2.body.requires_reconfirmation === true, preview2.body.reconfirmation_reasons?.join(' '));
-const first = await a.call('place_order', { confirmation_id: preview2.body.confirmation_id });
-check('place_order asks again when over budget', !first.ok && first.body.error.code === 'RECONFIRMATION_REQUIRED');
+const first = await a.call('place_order', { confirmation_id: preview2.body.confirmation_id, user_reconfirmed: true });
+check('place_order asks again when over budget, even if the first call claims a second yes', !first.ok && first.body.error.code === 'RECONFIRMATION_REQUIRED');
 const placed = await a.call('place_order', { confirmation_id: preview2.body.confirmation_id, user_reconfirmed: true });
 check('place_order succeeds with a valid confirmation id', placed.ok && placed.body.order.status === 'PLACED', placed.body.order?.order_id);
 const again = await a.call('place_order', { confirmation_id: preview2.body.confirmation_id, user_reconfirmed: true });

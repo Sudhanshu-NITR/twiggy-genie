@@ -19,7 +19,7 @@ describe('group orders', () => {
     expect(groups.groupView(g.code).status).toBe('CLOSED');
     // The order still needs a preview and a confirmation id like any other.
     expect(() => cart.placeOrder(host, undefined)).toThrow(AppError);
-    expect(cart.placeOrder(host, cart.previewOrder(host).confirmation_id, true).total).toBe(1029);
+    expect(cart.placeOrder(host, cart.previewOrder(host).confirmation_id).total).toBe(1029);
   });
 
   it("friends can add any dish; dishes outside the host's rules are marked on the menu and the shared cart", () => {
@@ -64,7 +64,7 @@ describe('group orders', () => {
     cart.setConstraints(host, { avoid_allergens: ['peanut'] });
     expect(cart.viewCart(host).items.some((i) => i.dish_id === 'D0002')).toBe(true);
     expect(() => cart.placeOrder(host, undefined)).toThrow(AppError);
-    const order = cart.placeOrder(host, cart.previewOrder(host).confirmation_id, true);
+    const order = cart.placeOrder(host, cart.previewOrder(host).confirmation_id);
     expect(order.items.map((i) => i.dish_id).sort()).toEqual(['D0001', 'D0002']);
   });
 

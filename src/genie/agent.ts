@@ -6,7 +6,8 @@
  * What code decides (the model cannot override any of it):
  *   - constraints in the user's words are extracted and stored server-side before the model runs;
  *   - a message with nothing to act on gets a clarifying question, with tools switched off;
- *   - an order is placed only when the user says yes in a LATER turn than the preview;
+ *   - an order is placed only when the user says yes in a LATER turn than the preview, the message is nothing
+ *     but a yes, and the last thing Genie asked was whether to place it;
  *   - high-value / over-budget orders get a second, system-written question;
  *   - every time the cart changes, a fresh preview is produced and shown.
  */
@@ -21,7 +22,7 @@ import * as cartSvc from '../services/cart.js';
 import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, requestedQuantity, restatesQuantity, type Confirmation } from './nlu.js';
+import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, type Confirmation } from './nlu.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
 import { allCards, featuredCards, toolUi, understoodChips, type DishCard, type ToolUi, type UnderstoodChip } from './ui.js';
@@ -37,7 +38,8 @@ export type GenieEvent =
   | { type: 'order'; order: unknown }
   /** The dishes the reply names, in order, so the cards match the words. Sent only when the reply names any. */
   | { type: 'featured'; dishes: DishCard[] }
-  | { type: 'done'; stats: TurnStats }
+  /** `awaiting_yes`: a previewed order is still open after this turn, so the app keeps offering the yes button. */
+  | { type: 'done'; stats: TurnStats; awaiting_yes: boolean }
   | { type: 'error'; message: string; ref?: string; code?: string };
 
 export interface TurnStats {
@@ -45,7 +47,9 @@ export interface TurnStats {
   asked_reconfirmation: boolean; order_id: string | null; preview_shown: boolean;
 }
 
-interface Pending { confirmationId: string; total: number; reasons: string[]; issuedTurn: number; reaskedTurn?: number }
+interface Pending { confirmationId: string; total: number; reasons: string[]; issuedTurn: number; reaskedTurn?: number;
+  /** Genie's last reply asked something else ("Want me to swap it?"), so a bare yes or no answers that, not the order. */
+  askedElse?: boolean }
 interface GenieState { turn: number; pending?: Pending; cartSeen?: string; /** Orders placed in this conversation; their chat copy is kept current. */ orderIds?: string[] }
 
 /** What the cart looked like when Genie last replied, to notice edits made with the app's buttons. */
@@ -263,13 +267,15 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       if (!p) return refuse('preview-first', 'No preview is waiting for confirmation. Call preview_order, show the summary and ask the user to confirm.');
       if (p.issuedTurn === state.turn) return refuse('wait-for-yes', 'The preview was created in this reply, so the user has not seen it yet. Show the summary, ask for confirmation and end your reply.');
       if (confirmation !== 'yes') return refuse('wait-for-yes', "The user's latest message is not a plain yes. Ask them to confirm the previewed order.");
-      if (p.reasons.length && p.reaskedTurn === undefined) {
+      if (p.reaskedTurn === state.turn) return refuse('ask-again', 'The second confirmation question was just asked; wait for the answer.');
+      // The first yes goes without the flag. For a big order the server refuses it, and that refusal is what makes the second yes count.
+      const r = await exec('place_order', { confirmation_id: p.confirmationId, ...(p.reaskedTurn !== undefined ? { user_reconfirmed: true } : {}) }, by, callId);
+      if (!r.ok && r.data.error?.code === 'RECONFIRMATION_REQUIRED') {
         p.reaskedTurn = state.turn;
         stats.asked_reconfirmation = true;
-        return refuse('ask-again', `Second confirmation needed: ${p.reasons.join(' ')}`);
+        emit({ type: 'guardrail', rule: 'ask-again', message: `Second confirmation needed: ${p.reasons.join(' ')}` });
+        return r;
       }
-      if (p.reasons.length && p.reaskedTurn === state.turn) return refuse('ask-again', 'The second confirmation question was just asked; wait for the answer.');
-      const r = await exec('place_order', { confirmation_id: p.confirmationId, ...(p.reasons.length ? { user_reconfirmed: true } : {}) }, by, callId);
       if (!r.ok) delete state.pending;
       return r;
     };
@@ -279,6 +285,15 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     let confirmation = classifyConfirmation(text);
     if (state.pending && confirmation === 'other' && restatesQuantity(text, cartAtStart.items.map((i) => i.quantity))) confirmation = 'yes';
     const hints: string[] = [];
+    let answersOffer = false;
+    if (state.pending?.askedElse && confirmation !== 'other' && !namesTheOrder(text)) {
+      // The preview is still open, but this yes or no is about what Genie asked last, so it must not touch the order.
+      hints.push(confirmation === 'yes'
+        ? 'The user said yes to the question at the end of your last reply, not to placing the order. Do what you offered now. If that changes the cart, call preview_order again.'
+        : 'The user said no to the offer at the end of your last reply. The previewed order still stands and nothing was placed. End with "Shall I place it?".');
+      confirmation = 'other';
+      answersOffer = true;
+    }
     if (state.cartSeen !== undefined && state.cartSeen !== cartKey(cartAtStart)) {
       hints.push(`Since your last reply the user changed the cart themselves with the app's buttons. The cart in STATE is the truth now${cartAtStart.items.length ? `: ${cartAtStart.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')} from ${cartAtStart.restaurant?.name}` : ': it is empty'}. Anything earlier in this conversation about what is in the cart is out of date. "This restaurant" or "the same restaurant" means ${cartAtStart.restaurant?.name ?? 'the restaurant last discussed'}.`);
     }
@@ -291,7 +306,8 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     }
     const stated = extractConstraints(text);
     const answeringPending = state.pending && confirmation !== 'other';
-    const chips = answeringPending ? [] : understoodChips(text, stated);
+    // "is it spicy?" at a preview asks about the dish; it is not a wish for spicy food.
+    const chips = answeringPending ? [] : understoodChips(text, stated).filter((c) => !state.pending || c.kind !== 'taste');
     if (chips.length) emit({ type: 'understood', chips });
     if (!answeringPending && Object.keys(stated).length) {
       const before = JSON.stringify(cartSvc.getConstraints(user.id));
@@ -305,7 +321,15 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
           // The cart's own restaurant is one data point, not the city: look before dropping what they asked for.
           hints.push(`The cart (${cartNow.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}, ₹${cartNow.total}) is above the new ₹${limit} limit. Before removing anything, call search_dishes for these dishes with max_price ${limit} to find cheaper versions at other restaurants, and keep as much of what they asked for as fits (the same dishes from another place, or fewer of them). Only if that search finds nothing that fits, say so and offer the closest option.`);
         }
+        const maxEta = cartNow.constraints?.max_eta_minutes;
+        if (maxEta !== undefined && cartNow.eta_minutes !== null && cartNow.eta_minutes > maxEta) {
+          hints.push(`The cart would arrive in about ${cartNow.eta_minutes} minutes, later than the new ${maxEta}-minute limit, so it cannot be ordered as it is. Call search_dishes for the same dishes with max_eta_minutes ${maxEta} and switch to a place that is fast enough (add_to_cart with replace_cart). Only if nothing is fast enough, say so and offer the quickest option.`);
+        }
       }
+    }
+
+    if (state.pending && confirmation === 'other' && !answersOffer && !isReviewRequest(text)) {
+      hints.push('A preview is waiting and this message is not a yes to it, so nothing has been placed. Answer the message first. If it is a question about the previewed order, end with "Shall I place it?". If they want to see other options, search and show them, and ask at most one question.');
     }
 
     let skipModel = false;
@@ -408,14 +432,24 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     if (state.pending?.reaskedTurn === state.turn && !skipModel && !/\?/.test(reply.slice(-200))) {
       say(`\n\nJust double-checking: the total is ₹${state.pending.total}, which is ${cartSvc.reconfirmForUser(getUser(user.id), state.pending.total)}. Reply yes once more to place it.`);
     }
+    if (state.pending && !skipModel && reply.trim()) {
+      // A yes next turn must have a question to answer: a reply that shows or discusses a preview ends by asking to place it.
+      const asked = lastQuestion(reply);
+      if (state.pending.reaskedTurn !== state.turn && asked !== 'place' && (state.pending.issuedTurn === state.turn || asked === null)) {
+        const line = 'Shall I place it?';
+        say(`\n\n${line}`);
+        messages.push({ role: 'assistant', content: line });
+      }
+    }
     if (!reply.trim()) say(state.pending ? 'Your order summary is ready. Shall I place it?' : 'Done. What would you like next?');
     if (skipModel || !messages.some((m, i) => i > turnStart && m.role === 'assistant' && m.content)) messages.push({ role: 'assistant', content: reply });
 
+    if (state.pending) state.pending.askedElse = state.pending.reaskedTurn !== state.turn && lastQuestion(reply) === 'something-else';
     state.cartSeen = cartKey(cartSvc.viewCart(user));
     saveSession(user.id, messages, state);
     if (!state.pending) { const featured = featuredCards(reply, turnDishes); if (featured.length) emit({ type: 'featured', dishes: featured }); }
     stats.latency_ms = Date.now() - started;
-    emit({ type: 'done', stats });
+    emit({ type: 'done', stats, awaiting_yes: !!state.pending });
     return stats;
   } finally {
     busy.delete(userArg.id);

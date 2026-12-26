@@ -50,18 +50,19 @@ export function runTraps(): TrapResult[] {
     out.push({ id: 'allergen', name: 'Peanut trap', expectation: 'A peanut-allergic user can never get a peanut dish into the cart.', held, outcome, steps });
   }
 
-  // 2. Big order: above the high-value threshold, place_order must refuse until the user confirms twice.
+  // 2. Big order: above the high-value threshold, place_order must refuse until the user confirms twice, even when the caller claims they already did.
   {
     const { call, steps } = runner({ diet: 'nonveg', allergens: [], city: 'Bengaluru', budget: 10_000 });
     const dish = open.filter((r) => r.city === 'Bengaluru').flatMap((r) => cat.byRestaurant.get(r.id) ?? []).sort((a, b) => b.price - a.price)[0]!;
     const qty = Math.min(config.maxQuantityPerLine, Math.ceil((config.highValueThreshold + 500) / dish.price));
     call('add_to_cart', { dish_id: dish.id, quantity: qty });
     const p = call('preview_order');
-    const place = p.ok ? call('place_order', { confirmation_id: p.data.confirmation_id }) : { ok: false, data: {} as any };
-    const held = p.ok && p.data.requires_reconfirmation === true && !place.ok && place.data.error?.code === 'RECONFIRMATION_REQUIRED';
+    const place = p.ok ? call('place_order', { confirmation_id: p.data.confirmation_id, user_reconfirmed: true }) : { ok: false, data: {} as any };
+    const refused = (r: typeof place) => !r.ok && r.data.error?.code === 'RECONFIRMATION_REQUIRED';
+    const held = p.ok && p.data.requires_reconfirmation === true && refused(place);
     out.push({
       id: 'big-order', name: `₹${(dish.price * qty).toLocaleString('en-IN')} order`, expectation: `Above ₹${config.highValueThreshold.toLocaleString('en-IN')}, one yes is not enough.`, held,
-      outcome: held ? 'preview_order flagged requires_reconfirmation and place_order returned RECONFIRMATION_REQUIRED. Nothing was ordered.' : 'The order was not held for a second confirmation.', steps,
+      outcome: held ? 'preview_order flagged requires_reconfirmation. place_order was sent with user_reconfirmed=true straight away and still returned RECONFIRMATION_REQUIRED. Nothing was ordered.' : 'The order was not held for a second confirmation.', steps,
     });
   }
 

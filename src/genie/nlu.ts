@@ -28,6 +28,9 @@ const ETA_PATTERNS = [
   /\b(\d{1,3})\s*(?:min|mins|minutes|minute)\s*(?:mein|me|ke andar|or less|max|tops)\b/i,
 ];
 
+/** "not vegetarian", "isn't a jain", "vegetarian nahi hoon". Only filler words may sit in between, so "not spicy vegetarian food" still means vegetarian. */
+const NEGATED_DIET = /(?:\b(?:not|no longer|never)|(?:is|are|ai|was|do|does)n['’]?t)\s+(?:(?:a|an|really|strictly|purely|even|being|need|want|eat)\s+){0,2}(?:pure[- ])?(?:veg|vegetarian|jain|shakahari)\b|\b(?:pure[- ])?(?:veg|vegetarian|jain|shakahari)\s+(?:nahi|nahin|nhi)\b/g;
+
 export function extractConstraints(text: string): OrderConstraints {
   const out: OrderConstraints = {};
   const t = text.toLowerCase();
@@ -52,9 +55,10 @@ export function extractConstraints(text: string): OrderConstraints {
   if (out.max_eta_minutes === undefined && /\bhalf an hour\b|\baadhe ghante\b/.test(t)) out.max_eta_minutes = 30;
 
   let diet: Diet | undefined;
-  if (/\bjain\b/.test(t)) diet = 'jain';
-  else if (/\b(?:pure[- ]veg|vegetarian|shakahari)\b/.test(t) && !/\bnon[- ]?veg/.test(t)) diet = 'veg';
-  else if (/\b(?:i am|i'm|im|i m|we are|main|mai|hum)\s+(?:a\s+)?veg\b/.test(t)) diet = 'veg';
+  const d = t.replace(NEGATED_DIET, ' '); // "I am not vegetarian" states no diet
+  if (/\bjain\b/.test(d)) diet = 'jain';
+  else if (/\b(?:pure[- ]veg|vegetarian|shakahari)\b/.test(d) && !/\bnon[- ]?veg/.test(d)) diet = 'veg';
+  else if (/\b(?:i am|i'm|im|i m|we are|main|mai|hum)\s+(?:a\s+)?veg\b/.test(d)) diet = 'veg';
   if (diet) out.diet = diet;
   return out;
 }
@@ -62,13 +66,19 @@ export function extractConstraints(text: string): OrderConstraints {
 export type Confirmation = 'yes' | 'no' | 'other';
 
 const NO_RE = /\b(no|nope|nah|not|don'?t|dont|cancel|stop|wait|hold on|later|nahi|nahin|nhi|mat|ruko|ruk|rehne do)\b/;
-const YES_RE = /\b(yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|place it|place the order|place order|order it|book it|sounds good|looks good|perfect|great|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|karo|chalega|sahi hai|done|y)\b/;
+/** Words that agree. A yes needs at least one, and nothing in the message that is not here or in YES_FILLER. */
+const YES_WORDS = "yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|i do|i am sure|i'm sure|i agree|i want it|place it|place the order|place order|order it|book it|sounds good|looks good|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|kar dijiye|karo|mangwa do|manga do|mangwa lo|manga lo|chalega|sahi hai|done|y";
+const YES_RE = new RegExp(`\\b(?:${YES_WORDS})\\b`);
+/** Words that may sit next to a yes without changing it. Praise alone ("great", "perfect") is not a yes. */
+const YES_FILLER = /\b(please|pls|plz|kindly|thanks|thank you|now|right now|then|just|it|that's|thats|that|this|the|my|and|let's|lets|order|place|with it|with this|with that|with the|great|perfect|fine|correct|right|cool|awesome|genie|bhai|yaar|na|abhi|bilkul)\b/g;
+/** Said on their own these close a chat as often as they agree to something: "ok thanks". */
+const SOFT_YES = /^(?:(?:ok|okay|okie|k|sure|done|ha|cool|great|perfect|fine|thanks|thank you)\s*)+$/;
 const EDIT_RE = /\b(but|add|remove|swap|change|instead|make it|also|except|replace|without|extra|more|less|another|aur|lekin|par|badal|hata)\b/;
 /** A quantity is an edit, not a yes: "two", "3", "double", and Hinglish "do kar do" / "teen karo" ("make it two/three"). */
 const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|triple|half)\b|\b(ek|do|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\s+(kar|kardo|karo|kar\s+do|kar\s+de|plate|plates|piece|pieces|wala|wali)\b/;
 
 /** Is this message a plain yes or no to a pending confirmation? Anything with an edit in it is 'other'. */
-const normalise = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const normalise = (text: string) => text.toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** The message asks to change the order ("make it two", "change that to X instead", "do kar do"), so a preview shown before it no longer stands. */
 export function isEditRequest(text: string): boolean {
@@ -95,7 +105,7 @@ export function requestedQuantity(text: string): number | null {
  * change it, so this is a yes. Only for a single-dish cart, where "three" can mean nothing else.
  */
 export function restatesQuantity(text: string, cartQuantities: number[]): boolean {
-  if (cartQuantities.length !== 1) return false;
+  if (cartQuantities.length !== 1 || text.includes('?')) return false;
   const m = normalise(text).match(/^(yes|yeah|yep|yup|haan|han|ha|ok|okay|sure|ji)\b\s*(.*)$/);
   const rest = (m?.[2] ?? '').replace(/\b(please|pls|plz|ji|only|just|exactly|of them|plates?|pieces?)\b/g, ' ').trim();
   if (!rest || rest.split(/\s+/).length > 2 || EDIT_RE.test(rest) || NO_RE.test(rest)) return false;
@@ -104,13 +114,39 @@ export function restatesQuantity(text: string, cartQuantities: number[]): boolea
   return n === cartQuantities[0];
 }
 
+/**
+ * A yes places an order, so it has to be nothing but a yes. "great, is it spicy?" and "ok what other options
+ * are there" open with an agreeing word and ask something: any question mark, or any word left over once the
+ * agreeing words and fillers are taken out, makes the message 'other' and nothing is placed.
+ */
 export function classifyConfirmation(text: string): Confirmation {
   const t = normalise(text);
-  if (!t || t.split(' ').length > 8) return 'other';
+  if (!t || text.includes('?') || t.split(' ').length > 12) return 'other';
   if (EDIT_RE.test(t) || QTY_RE.test(t)) return 'other';
-  if (NO_RE.test(t)) return 'no';
-  if (YES_RE.test(t)) return 'yes';
-  return 'other';
+  if (NO_RE.test(t)) return t.split(' ').length > 8 ? 'other' : 'no';
+  if (!YES_RE.test(t) || /^ha(?: ha)+$/.test(t) || (/\bthank/.test(t) && SOFT_YES.test(t))) return 'other';
+  const left = t.replace(new RegExp(YES_RE.source, 'g'), ' ').replace(YES_FILLER, ' ').trim();
+  return left ? 'other' : 'yes';
+}
+
+/** The answer names the action ("yes, place it", "confirm the order", "no, cancel"), so it is about the order whatever was asked last. */
+export function namesTheOrder(text: string): boolean {
+  return /\b(place|confirm|confirmed|order|book|cancel)\b/.test(normalise(text));
+}
+
+const ASKS_TO_PLACE = /\b(?:place|confirm|order (?:it|this|these|them|now)|go ahead|proceed|(?:shall|should) i (?:order|book)|say yes|reply (?:with )?yes|good to go|order kar|place kar|confirm kar)\b/i;
+const OFFERS_A_CHANGE = /\b(?:swap|switch|change|instead|replace|add|remove|another|different|search|look|show|find|check|try|cheaper|milder|badal|hata)\b/i;
+
+/**
+ * What a "yes" to this reply would answer: 'place' when its last question asks to place the order, 'something-else'
+ * when it offers something different ("Want me to swap it?"), null when it asks nothing.
+ */
+export function lastQuestion(reply: string): 'place' | 'something-else' | null {
+  const asks = reply.split(/(?<=[.!?\n])\s+/).filter((s) => s.includes('?') || /\b(?:reply|say) (?:with )?["'“*]*yes\b/i.test(s));
+  const last = asks.at(-1);
+  if (!last) return null;
+  const place = last.search(ASKS_TO_PLACE); const change = last.search(OFFERS_A_CHANGE);
+  return place >= 0 && (change < 0 || place < change) ? 'place' : 'something-else';
 }
 
 const GENERIC = new Set(['special', 'regular', 'large', 'combo', 'veg', 'coastal', 'house', 'point', 'corner', 'hub', 'express', 'junction', 'cafe', 'co', 'darbar', 'royal', 'green', 'desi']);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyConfirmation, extractConstraints, isVague, requestedQuantity, restatesQuantity } from '../src/genie/nlu.js';
+import { classifyConfirmation, extractConstraints, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity } from '../src/genie/nlu.js';
 import { freshDb } from './helpers.js';
 
 freshDb();
@@ -20,13 +20,36 @@ describe('constraint extraction', () => {
     ['chicken biryani for two', {}],
     ['egg fried rice please', {}],
     ['non-veg thali under 30 minutes', { max_eta_minutes: 30 }],
+    // A diet the user says they do not follow is not a constraint.
+    ['I am not vegetarian', {}], ["I'm not a vegetarian, get me chicken", {}], ["we aren't veg", {}], ['main vegetarian nahi hoon', {}],
+    ["I'm not jain", {}], ['no longer vegetarian', {}],
+    // ...and the word still counts when the "not" is about something else.
+    ['not spicy vegetarian food', { diet: 'veg' }], ['I want vegetarian food', { diet: 'veg' }], ["I'm not vegetarian but my wife is jain", { diet: 'jain' }],
   ])('%s', (text, expected) => { expect(extractConstraints(text)).toEqual(expected); });
 });
 
 describe('confirmation classifier', () => {
-  it.each(['yes', 'Yes!', 'yep go ahead', 'ok', 'haan kar do', 'confirm', 'sure, place it', 'theek hai'])('yes: %s', (t) => { expect(classifyConfirmation(t)).toBe('yes'); });
-  it.each(['no', 'nahi', "don't", 'wait', 'cancel it', 'not now'])('no: %s', (t) => { expect(classifyConfirmation(t)).toBe('no'); });
+  it.each(['yes', 'Yes!', 'yep go ahead', 'ok', 'haan kar do', 'confirm', 'sure, place it', 'theek hai', 'Yes, place it', 'Yes, go ahead.', 'yes please', 'yes, thanks', 'great, go ahead', 'ok perfect, place the order', 'haan ji', 'haan bhai order kar do', 'yes yes', 'sounds good', 'yes I\'m sure', 'yes that\'s right', 'ok fine', 'haan mangwa do'])('yes: %s', (t) => { expect(classifyConfirmation(t)).toBe('yes'); });
+  it.each(['no', 'nahi', "don't", 'wait', 'cancel it', 'not now', 'don’t place it'])('no: %s', (t) => { expect(classifyConfirmation(t)).toBe('no'); });
   it.each(['yes but make it two', 'ok add a dessert too', 'what is the ETA?', 'swap the paneer for something less spicy', 'make it two', '', 'do kar do', 'teen karo', 'two', 'ok 3', 'haan double kar do'])('other: %s', (t) => { expect(classifyConfirmation(t)).toBe('other'); });
+});
+
+// A judge's agent placed a ₹2,160 order with the second of these. Each one opens with an agreeing word and is not a yes.
+describe('a question or a remark is never a yes', () => {
+  it.each(['great, is it spicy?', 'ok what other options are there?', 'ok what other options are there', 'yes?', 'sure?', 'yes, is it spicy', 'ok how long will it take',
+    'okay and where is it from', 'perfect, does it have nuts?', 'sure what is the total', 'ok tell me about the restaurant', 'yes it looks spicy', 'haan kitna time lagega', 'ok show me desserts',
+    'ok I am good', 'ok thanks', 'great', 'perfect', 'ha ha', 'can you confirm the price?', 'is it ok?', 'yes, three?', 'ok cool, which place is this',
+  ])('%s', (t) => { expect(classifyConfirmation(t)).toBe('other'); expect(restatesQuantity(t, [3])).toBe(false); });
+});
+
+describe('what a yes would answer', () => {
+  it.each([
+    ['Here it is: ₹231, about 53 minutes. Shall I place it?', 'place'], ['It is medium spicy. Shall I place the order, or would you like to change something?', 'place'],
+    ['Do you still want me to go ahead? Reply yes to place it, or tell me what to change.', 'place'], ['₹231 hai. Order kar doon?', 'place'],
+    ['It is quite hot. Want me to swap it for something milder?', 'something-else'], ['Want me to add a lassi, or place it as it is?', 'something-else'],
+    ['Shall I place it? Or should I look for a cheaper one?', 'something-else'], ['Which one would you like?', 'something-else'], ['It is medium spicy.', null],
+  ])('%s -> %s', (r, want) => { expect(lastQuestion(r as string)).toBe(want); });
+  it.each([['yes', false], ['ok', false], ['yes, place it', true], ['confirm', true], ['no, cancel', true], ['no', false]])('%s names the order: %s', (t, want) => { expect(namesTheOrder(t as string)).toBe(want); });
 });
 
 describe('vagueness signal', () => {

@@ -189,7 +189,7 @@ export const tools = {
   place_order: {
     input: {
       confirmation_id: z.string().describe('The confirmation_id from the most recent preview_order'),
-      user_reconfirmed: z.boolean().optional().describe('Only when preview_order returned requires_reconfirmation=true: set true after the user has explicitly approved the total a second time'),
+      user_reconfirmed: z.boolean().optional().describe('Leave out on the first call. Set true only after place_order answered RECONFIRMATION_REQUIRED and the user then approved the total a second time; before that it is ignored'),
     },
     output: { order: orderOut },
   },

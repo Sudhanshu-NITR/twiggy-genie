@@ -6,7 +6,8 @@
  *  - no item ever violates the user's diet or allergens (checked on add, preview and place);
  *  - an order can only be created by consuming a confirmation id that preview_order issued
  *    to the same user for exactly the cart being ordered, once, before it expires;
- *  - totals above the high-value threshold or the user's budget need an explicit re-confirmation.
+ *  - totals above the high-value threshold or the user's budget need a second confirmation, and the flag that
+ *    says the user gave it only counts after this server has refused the order once and asked for it.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { all, get, run, tx } from '../db/index.js';
@@ -83,6 +84,9 @@ function view(user: User, c: Loaded): CartView {
   const warnings = reconfirmReasons(user, total);
   if (c.restaurant && !isAcceptingOrders(c.restaurant)) warnings.push(`${c.restaurant.name} is closed and cannot take this order.`);
   if (c.restaurant && c.restaurant.city !== user.city) warnings.push(`${c.restaurant.name} is in ${c.restaurant.city} but the delivery address is in ${user.city}; expect a very long delivery time.`);
+  const eta = c.lines.length ? Math.max(...c.lines.map((l) => l.dish.prepMinutes)) + travel : null;
+  const maxEta = c.constraints.max_eta_minutes;
+  if (maxEta !== undefined && eta !== null && eta > maxEta) warnings.push(`This order would arrive in about ${eta} minutes, later than the ${maxEta} minutes asked for.`);
   return {
     restaurant: c.restaurant ? { id: c.restaurant.id, name: c.restaurant.name, city: c.restaurant.city, is_open: isAcceptingOrders(c.restaurant) } : null,
     items: c.lines.map(({ dish, quantity, note, forGuest }) => ({
@@ -91,7 +95,7 @@ function view(user: User, c: Loaded): CartView {
     })),
     item_count: c.lines.reduce((s, l) => s + l.quantity, 0),
     total,
-    eta_minutes: c.lines.length ? Math.max(...c.lines.map((l) => l.dish.prepMinutes)) + travel : null,
+    eta_minutes: eta,
     delivery_address: user.address,
     constraints: c.constraints,
     budget: user.budget,
@@ -249,10 +253,14 @@ export function setConstraints(user: User, input: ConstraintsInput): { cart: Car
     }
     if (removed.length === c.lines.length && c.lines.length) run('UPDATE carts SET restaurant_id = NULL WHERE user_id = ?', user.id);
     const cart = touched(user);
-    // The cart stays as it is when only the total is too high; say what to do so no agent drops dishes or the limit first.
-    const note = next.max_total && cart.total > next.max_total
+    // The cart stays as it is when only the total or the arrival time is off; say what to do so no agent drops dishes or the limit first.
+    const overBudget = next.max_total && cart.total > next.max_total
       ? `The cart total (₹${cart.total}) is above the new ₹${next.max_total} limit, and preview_order will refuse it. Before removing anything, call search_dishes for these dishes with max_price ${next.max_total} to find cheaper versions at other restaurants, and keep as much of what the user asked for as fits. Do not lift the limit unless the user asks.`
       : undefined;
+    const tooSlow = next.max_eta_minutes && cart.eta_minutes !== null && cart.eta_minutes > next.max_eta_minutes
+      ? `The cart would arrive in about ${cart.eta_minutes} minutes, later than the new ${next.max_eta_minutes}-minute limit, and preview_order will refuse it. Call search_dishes for these dishes with max_eta_minutes ${next.max_eta_minutes} to find a place that is fast enough. Do not lift the limit unless the user asks.`
+      : undefined;
+    const note = [overBudget, tooSlow].filter(Boolean).join(' ');
     return { cart, removed, ...(note ? { note } : {}) };
   });
 }
@@ -274,6 +282,16 @@ function validateForOrder(user: User, c: Loaded): void {
   const total = totalOf(c.lines);
   if (c.constraints.max_total !== undefined && total > c.constraints.max_total) {
     throw new AppError('BUDGET_EXCEEDED', `Cart total ₹${total} is above the ₹${c.constraints.max_total} limit the user set for this order.`, 'Remove or swap items, or ask the user to raise the limit.');
+  }
+  // The limit may have been set after the dish was added, so add_to_cart's own check is not enough.
+  const maxEta = c.constraints.max_eta_minutes;
+  if (maxEta !== undefined) {
+    const travel = travelFor(c.restaurant, user).travelMinutes;
+    const slowest = c.lines.reduce((a, b) => (b.dish.prepMinutes > a.dish.prepMinutes ? b : a)).dish;
+    if (slowest.prepMinutes + travel > maxEta) {
+      throw new AppError('ETA_EXCEEDED', `${slowest.name} would arrive in about ${slowest.prepMinutes + travel} minutes, later than the ${maxEta} minutes the user asked for.`,
+        'Search with max_eta_minutes for something faster, or ask the user if they can wait longer.');
+    }
   }
 }
 
@@ -311,13 +329,29 @@ export function previewOrder(user: User): PreviewView {
       requires_reconfirmation: reasons.length > 0,
       reconfirmation_reasons: reasons,
       next_step: reasons.length
-        ? 'Show this summary to the user and wait for an explicit yes. Then, because of the reasons listed, ask a SECOND time stating the total, and only after that second yes call place_order with user_reconfirmed=true.'
+        ? 'Show this summary to the user and wait for an explicit yes. Then call place_order with this confirmation_id and WITHOUT user_reconfirmed: because of the reasons listed it answers RECONFIRMATION_REQUIRED. Ask the user a SECOND time, stating the total, and only after that second yes call place_order again with user_reconfirmed=true.'
         : 'Show this summary (items, total, ETA, address) to the user and wait for an explicit yes before calling place_order with this confirmation_id.',
     };
   });
 }
 
+/**
+ * Place the previewed order. When it needs a second yes, the first call is always refused and the refusal is
+ * recorded; `userReconfirmed` counts only after that, so no client can skip the second question by sending the flag at once.
+ */
 export function placeOrder(user: User, confirmationId: unknown, userReconfirmed = false): OrderView {
+  try {
+    return consumeConfirmation(user, confirmationId, userReconfirmed);
+  } catch (e) {
+    // Recorded here because the refusal rolled the transaction back.
+    if (e instanceof AppError && e.code === 'RECONFIRMATION_REQUIRED') {
+      run('UPDATE confirmations SET reconfirm_asked_at = COALESCE(reconfirm_asked_at, ?) WHERE id = ? AND user_id = ?', now(), String(confirmationId).trim(), user.id);
+    }
+    throw e;
+  }
+}
+
+function consumeConfirmation(user: User, confirmationId: unknown, userReconfirmed: boolean): OrderView {
   if (typeof confirmationId !== 'string' || !confirmationId.trim()) {
     throw new AppError('CONFIRMATION_REQUIRED', 'place_order needs the confirmation_id returned by preview_order.', 'Call preview_order, show the summary to the user, and wait for a yes.');
   }
@@ -336,9 +370,9 @@ export function placeOrder(user: User, confirmationId: unknown, userReconfirmed 
     validateForOrder(user, c);
     const total = totalOf(c.lines);
     const reasons = reconfirmReasons(user, total);
-    if (reasons.length && userReconfirmed !== true) {
+    if (reasons.length && (userReconfirmed !== true || !conf.reconfirm_asked_at)) {
       throw new AppError('RECONFIRMATION_REQUIRED', `This order needs a second confirmation: ${reasons.join(' ')}`,
-        'Ask the user again, stating the total. Only if they say yes again, call place_order with the same confirmation_id and user_reconfirmed=true.', { total, reasons });
+        (userReconfirmed === true ? 'user_reconfirmed only counts after this refusal, so it was ignored. ' : '') + 'Ask the user again, stating the total. Only if they say yes again, call place_order with the same confirmation_id and user_reconfirmed=true.', { total, reasons });
     }
     const travel = travelFor(c.restaurant!, user).travelMinutes;
     const order = createOrder(user, c.restaurant!, c.lines, total, travel, conf.id);

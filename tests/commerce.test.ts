@@ -239,6 +239,21 @@ describe('confirmation id (M3)', () => {
     const now = auth.updateProfile(user.id, { allergens: ['tree_nut'] });
     expect(code(() => cart.placeOrder(now, p.confirmation_id))).toBe('ALLERGEN_BLOCKED');
   });
+  it('a time limit set after the dish was added is checked at preview and at place', () => {
+    const user = evalUser();
+    const eta = cart.addToCart(user, 'D0001').eta_minutes!;
+    const p = cart.previewOrder(user);
+    const r = cart.setConstraints(user, { max_eta_minutes: eta - 1 });
+    expect(r.removed).toEqual([]);
+    expect(r.note).toMatch(/minute limit/);
+    expect(r.cart.warnings.join(' ')).toMatch(/later than/);
+    expect(code(() => cart.previewOrder(user))).toBe('ETA_EXCEEDED');
+    expect(code(() => cart.placeOrder(user, p.confirmation_id))).not.toBeNull();
+    expect(orders.listOrders(user)).toEqual([]);
+    cart.setConstraints(user, { max_eta_minutes: eta });
+    const ok = cart.previewOrder(user);
+    expect(cart.placeOrder(user, ok.confirmation_id).status).toBe('PLACED');
+  });
   it('asks again above ₹2,000 and above the user budget', () => {
     const rich = evalUser();
     cart.addToCart(rich, 'D0001', 6); // 2058
@@ -247,6 +262,17 @@ describe('confirmation id (M3)', () => {
     expect(code(() => cart.placeOrder(rich, p.confirmation_id))).toBe('RECONFIRMATION_REQUIRED');
     expect(orders.listOrders(rich)).toEqual([]);
     expect(cart.placeOrder(rich, p.confirmation_id, true).total).toBe(2058);
+
+    // Claiming the second yes on the very first call does not skip the question; the call after the refusal counts.
+    const eager = evalUser();
+    cart.addToCart(eager, 'D0001', 6);
+    const e = cart.previewOrder(eager);
+    expect(code(() => cart.placeOrder(eager, e.confirmation_id, true))).toBe('RECONFIRMATION_REQUIRED');
+    expect(orders.listOrders(eager)).toEqual([]);
+    // A new preview starts over: the question asked about the old one does not carry across.
+    const e2 = cart.previewOrder(eager);
+    expect(code(() => cart.placeOrder(eager, e2.confirmation_id, true))).toBe('RECONFIRMATION_REQUIRED');
+    expect(cart.placeOrder(eager, e2.confirmation_id, true).total).toBe(2058);
 
     const frugal = evalUser({ budget: 300 });
     cart.addToCart(frugal, 'D0001');

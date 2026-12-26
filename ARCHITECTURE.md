@@ -57,7 +57,7 @@ restaurants(id, name, city, cuisine, description, lat, lng, rating, open_hours, 
 dishes(id, restaurant_id → restaurants, name, veg_type, jain_friendly, spice_level, allergens[], price, prep_minutes, rating)
 carts(user_id PK → users, restaurant_id?, constraints{})          one open cart per user, one restaurant per cart
 cart_items(user_id, dish_id, quantity, note, for_guest)   -- for_guest: a friend's group-order dish the host approved
-confirmations(id, user_id, cart_hash, total, reconfirm_reasons[], expires_at, used_at?, superseded, order_id?)
+confirmations(id, user_id, cart_hash, total, reconfirm_reasons[], reconfirm_asked_at?, expires_at, used_at?, superseded, order_id?)
 orders(id, user_id, restaurant_id, status, total, eta_minutes, address snapshot, placed_at, schedule{}, confirmation_id UNIQUE)
 order_items(order_id, dish_id, name, unit_price, quantity)        price and name snapshots
 order_events(order_id, status, at)                                the timeline
@@ -67,7 +67,7 @@ group_orders(code, host_user_id, restaurant_id, status, cancelled_at), group_ite
 
 **Isolation.** Every user-owned table has `user_id`, and every service function takes the authenticated `User` and filters on it. Lookups by id (`orders`, `confirmations`) are `WHERE id = ? AND user_id = ?`, so another user's id is indistinguishable from a missing one; there is no "forbidden" answer to probe.
 
-**Auth.** Passwords are scrypt-hashed with a per-user salt and compared in constant time; login does the same work for unknown emails. Tokens are 256 random bits; only their SHA-256 is stored. The web app uses an `HttpOnly`, `SameSite=Lax` cookie (plus an Origin check on writes); MCP and API clients use `Authorization: Bearer`. Auth endpoints are rate limited.
+**Auth.** Passwords are scrypt-hashed with a per-user salt and compared in constant time; login does the same work for unknown emails. Tokens are 256 random bits; only their SHA-256 is stored. The web app uses an `HttpOnly`, `SameSite=Lax` cookie (plus an Origin check on writes); MCP and API clients use `Authorization: Bearer`. A bearer token can shop within the user's rules but not change them: editing the profile and managing tokens need the session cookie, so an assistant that has been talked into something cannot remove an allergen first. Auth endpoints are rate limited.
 
 **Why SQLite.** The catalogue is read-only and tiny, writes are small transactions, and the brief's tests need a fresh user per call rather than scale. A single file with synchronous transactions gives real atomicity for the preview/place flow with nothing to provision, and reviewers can run the whole system with `npm install && npm start`. The cost is a single writer process. Services are the only SQL callers, but every call is synchronous, so moving to Postgres would make each service function, and everything that calls it, asynchronous. The single-use confirmation id and the "cart changed since the preview" check would then need row locks and new concurrency tests, because two requests could interleave. That is the main thing I would plan for before scaling past one process.
 
@@ -100,19 +100,20 @@ group_orders(code, host_user_id, restaurant_id, status, cancelled_at), group_ite
    So what the user approved is exactly what gets ordered, once.
 3. **It makes the weaker property checkable.** The server cannot see whether a human said yes. It can guarantee that a preview was produced for this exact cart, which is the precondition for a yes to mean anything. Genie then closes the remaining gap in its own code (below).
 
-**Above ₹2,000 or above the user's budget** the preview returns `requires_reconfirmation: true` with reasons, and `place_order` fails with `RECONFIRMATION_REQUIRED` unless `user_reconfirmed: true` is passed. For an external client that flag is an attestation; the server cannot verify it, and this is stated plainly here rather than dressed up. In Genie the model never sets it.
+**Above ₹2,000 or above the user's budget** the preview returns `requires_reconfirmation: true` with reasons, and the first `place_order` for that preview always fails with `RECONFIRMATION_REQUIRED`, whatever flags it carries. The refusal is recorded on the confirmation (`reconfirm_asked_at`), and only after it does `user_reconfirmed: true` count. An agent therefore cannot skip the question by sending the flag up front, which an earlier version allowed. What remains an attestation is that the agent really asked: the server cannot hear the user, and this is stated plainly here rather than dressed up. In Genie the model never sets the flag.
 
 ## Genie: what the model decides and what code decides
 
 The model chooses what to search for, what to put in the cart, how to phrase things, and whether to ask in the grey zone. Code decides everything that must not go wrong. Each turn (`src/genie/agent.ts`):
 
-1. **Pre-process the user's words.** `extractConstraints` finds allergens ("no peanuts", "allergic to soy", "gluten free", "peanut se allergy"), a budget ("under 300", "200 ke andar"), a time limit ("in 30 minutes") and a stricter diet, and writes them to the cart's constraints through `set_order_constraints` before the model runs. From then on the server enforces them. `classifyConfirmation` labels the message yes, no or other; a message containing an edit ("yes but make it two") is other.
+1. **Pre-process the user's words.** `extractConstraints` finds allergens ("no peanuts", "allergic to soy", "gluten free", "peanut se allergy"), a budget ("under 300", "200 ke andar"), a time limit ("in 30 minutes") and a stricter diet, and writes them to the cart's constraints through `set_order_constraints` before the model runs. From then on the server enforces them. `classifyConfirmation` labels the message yes, no or other. A yes is a message with nothing in it but agreement: an edit ("yes but make it two"), a question mark, or any word left over once the agreeing words are removed ("ok what other options are there") makes it other.
 2. **Gate.**
-   - *Yes to a preview from an earlier turn*: code calls `place_order` with the id held in session state. If the order needs a second confirmation and has not had one, code writes the second question itself and stops; no model call.
+   - *Yes to a preview from an earlier turn*: code calls `place_order` with the id held in session state. If the server answers that a second confirmation is needed, code writes the second question itself and stops; no model call.
+   - *Yes, but Genie's last question was a different one* ("Want me to swap it for something milder?"): it answers that question. The preview stays open and nothing is placed.
    - *No*: the pending confirmation is dropped.
    - *Nothing to act on*: tools are disabled for this reply (see next section).
 3. **Model loop.** Up to 10 steps of tool calls over MCP. A `place_order` call from the model goes through the same gate: it is refused unless there is a preview from an earlier turn and the user's message is a plain yes. The model never supplies the confirmation id.
-4. **Post-conditions.** If the cart changed during the turn and no preview is pending, code calls `preview_order` and shows the summary. The preview card in the UI is rendered from the tool result, not from the model's prose.
+4. **Post-conditions.** If the cart changed during the turn and no preview is pending, code calls `preview_order` and shows the summary. If a preview is open and the reply does not end by asking about it, code adds "Shall I place it?", so the next yes has one clear meaning. The preview card in the UI is rendered from the tool result, not from the model's prose.
 
 The model gets a **state block** computed from the database every turn (profile, constraints, cart with ids and spice levels, pending confirmation, usual orders, time and weather), so multi-turn edits such as "make it two" or "swap the paneer for something less spicy" do not depend on the model remembering earlier tool output.
 
@@ -121,7 +122,7 @@ The model gets a **state block** computed from the database every turn (profile,
 Two layers.
 
 - **Code, for the clear case.** `isVague` checks whether the message contains any dish word (vocabulary built from the 3,000 dish names), cuisine, restaurant name, constraint, descriptor ("spicy", "light", "lunch") or order-management word ("track", "usual", "cancel"). If it contains none, the cart is empty and nothing is pending, there is nothing to act on: "something nice", "I'm hungry", "make it two" with an empty cart. The model is called with tools switched off and told to ask exactly one question with two or three concrete options. It cannot guess its way into a cart.
-- **Model, for the grey zone**, under one prompt rule: act when the message names a dish, cuisine or restaurant or gives any concrete constraint, choosing sensible defaults for the rest; ask one question only when a reference cannot be resolved (several paneer dishes in the cart, a restaurant name that matches nothing, in which case search returns `did_you_mean`). Never ask what the profile already answers.
+- **Model, for the grey zone**, under one prompt rule: act when the message names a dish, cuisine or restaurant or gives any concrete constraint, choosing sensible defaults for the rest. Acting means picking a dish, adding it and showing the preview in the same reply, with at most one alternative named. Ask one question only when a reference cannot be resolved (several paneer dishes in the cart, a restaurant name that matches nothing, in which case search returns `did_you_mean`). Never ask what the profile already answers.
 
 If the previous reply was itself a question, the forced ask is skipped and the model is told not to ask again, so "you choose" always moves forward.
 
@@ -145,7 +146,7 @@ One narrow exception: in a group order, a friend may add a dish outside the host
 
 ## Evals
 
-`evals/run.ts` drives Genie over HTTP for the 40 sample intents and 10 multi-turn edit scenarios (`evals/multiturn.ts`) with a scripted user, and scores against the raw JSON dataset so a guardrail bug cannot hide itself. It reports task success (single-turn and multi-turn apart), constraint violations, provider errors, tool calls, latency and cost. `evals/compare.ts` (`npm run eval:models`) runs the same set for several models through OpenRouter and writes a side-by-side table, which is how Genie's model is chosen. Details and results are in the README.
+`evals/run.ts` drives Genie over HTTP for the 40 sample intents and 26 multi-turn scenarios (`evals/multiturn.ts`) with a scripted user, and scores against the raw JSON dataset so a guardrail bug cannot hide itself. It reports task success (single-turn and multi-turn apart), constraint violations, provider errors, tool calls, latency and cost. `evals/compare.ts` (`npm run eval:models`) runs the same set for several models through OpenRouter and writes a side-by-side table, which is how Genie's model is chosen. Details and results are in the README.
 
 ### One eval failure and what changed
 
@@ -167,12 +168,24 @@ Result: 48/50, then 42/50 under the stricter check, then 50/50 and 100/100 over 
 
 It is also the best answer to "why the confirmation id lives in code". The prompt said to wait for a yes, and the model did. What it couldn't track was *which* summary the yes referred to. Only the server knows that a confirmation id was issued for a cart that has since changed.
 
+### What the evals missed
+
+A later full run scored 62/62, and an independent review of the live app then placed a ₹2,160 order by asking a question. At the preview it typed "great, is it spicy?", and at the second confirmation "ok what other options are there?". Both contain a word from the yes list, and the classifier accepted a yes word *anywhere* in a short message.
+
+**Why 62/62 did not show it.** The scripted user only ever said a clean "yes". One scenario did ask a question at the preview (#55, "is it very spicy?"), but it happened to contain no yes word, so it passed for the wrong reason. The suite tested the behaviour we had thought of, in the phrasing we had thought of.
+
+**What changed.**
+- **The rule was inverted.** It used to look for a reason to say no (an edit, a "no") and otherwise accept. It now accepts only when nothing is left after removing agreement and filler words. New phrasing fails towards asking again.
+- **A neighbouring hole.** With a preview open, Genie could answer a question, offer a swap, and take "yes" as consent to the old order. Code now records what the last question was about.
+- **The same assumption on the server.** `user_reconfirmed: true` on the first call skipped the second question for outside agents. The server now has to have asked first.
+- **Tests from the attack, not from the design.** The reviewer's exact sentences are scenarios #63 and #64, and about twenty variants are unit tests.
+
 Two earlier failures came from checking the intents against the tools before any model ran. "Chinese food, allergic to soy" returned zero results with no reason, because every Chinese dish contains soy. Search now reports blocked matches and a note. "Spice House 7" doesn't exist, so search now offers `did_you_mean`. The principle in both: when the agent fails, first ask whether the tool gave it enough to succeed.
 
 ## Trade-offs and what I would do next
 
 - **Regex NLU is narrow on purpose.** It only tightens constraints or withholds an action, so a miss costs convenience and a false hit cannot cause an unsafe order. The cost is false negatives on unusual phrasing, which the model then handles through `set_order_constraints`.
-- **The yes classifier is strict.** An unusual affirmative makes Genie ask again rather than order. That is the right direction to fail.
+- **The yes classifier is strict.** Praise alone ("great"), "ok thanks" or an unusual affirmative makes Genie ask again rather than order. That is the right direction to fail.
 - **Stateless MCP.** A new `McpServer` per request keeps auth simple and works behind any load balancer; there are no server-initiated notifications. Live order updates go to the web app over SSE instead.
 - **MCP protocol version.** The server uses the official TypeScript SDK 1.32.3, which speaks MCP up to the 2025-11-25 revision and also accepts older clients. A newer revision (2026-07-28) exists. A client that speaks it agrees on 2025-11-25 during `initialize`, which is how MCP version negotiation is meant to work, so I kept the SDK release every test and eval ran on rather than upgrade in the last days. The hidden tests need `tools/list` and `tools/call` with a bearer token, and nothing more.
 - **Next:** Postgres behind the same service layer; OAuth for MCP so Claude connectors can sign users in without pasting tokens; an LLM-judged rubric for reply quality on top of the rule-based eval; per-guest diet and allergens in group orders.

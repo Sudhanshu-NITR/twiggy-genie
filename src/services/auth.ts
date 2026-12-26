@@ -146,18 +146,19 @@ export function updateProfile(userId: string, patch: ProfileInput): User {
   return getUser(userId);
 }
 
-export function issueToken(userId: string, kind: 'session' | 'api' | 'eval', label?: string): string {
+export function issueToken(userId: string, kind: 'session' | 'api' | 'eval', label?: string, ttlHours?: number): string {
   const token = `twg_${kind === 'session' ? 's' : kind === 'api' ? 'k' : 'e'}_${randomBytes(32).toString('base64url')}`;
-  const ttl = kind === 'eval' ? config.evalTokenTtlHours * 3600_000 : kind === 'api' ? 365 * 86400_000 : config.sessionTtlDays * 86400_000;
+  const ttl = ttlHours !== undefined ? ttlHours * 3600_000 : kind === 'eval' ? config.evalTokenTtlHours * 3600_000 : kind === 'api' ? 365 * 86400_000 : config.sessionTtlDays * 86400_000;
   run('INSERT INTO auth_tokens (token_hash,user_id,kind,label,created_at,expires_at) VALUES (?,?,?,?,?,?)', sha256(token), userId, kind, label ?? null, now(), now() + ttl);
   return token;
 }
 
-export function authenticate(token: string | undefined | null): User | null {
+/** `sessionOnly` is for the browser cookie: an API or test token pasted into the cookie must not count as a sign-in. */
+export function authenticate(token: string | undefined | null, sessionOnly = false): User | null {
   if (!token || token.length > 200) return null;
   const hash = sha256(token);
-  const row = get<{ user_id: string; expires_at: number }>('SELECT user_id, expires_at FROM auth_tokens WHERE token_hash = ?', hash);
-  if (!row || row.expires_at < now()) return null;
+  const row = get<{ user_id: string; expires_at: number; kind: string }>('SELECT user_id, expires_at, kind FROM auth_tokens WHERE token_hash = ?', hash);
+  if (!row || row.expires_at < now() || (sessionOnly && row.kind !== 'session')) return null;
   run('UPDATE auth_tokens SET last_used_at = ? WHERE token_hash = ?', now(), hash);
   try { return getUser(row.user_id); } catch { return null; }
 }
@@ -179,7 +180,7 @@ export function createGuestDeveloper(): { user: User; token: string } {
   const p = parseProfile({ name: 'Guest developer', diet: 'nonveg', allergens: [], city: 'Bengaluru' });
   return tx(() => {
     const user = insertUser(p, null, null, true, 'developer');
-    return { user, token: issueToken(user.id, 'eval') };
+    return { user, token: issueToken(user.id, 'session', undefined, config.evalTokenTtlHours) };
   });
 }
 

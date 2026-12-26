@@ -90,7 +90,7 @@ function Countdown({ until, total }: { until: string; total: number }) {
 }
 export { Countdown };
 
-function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: Preview; state: 'active' | 'busy' | 'expired' | 'old'; onYes: () => void; onChange: () => void; onRefresh: () => void }) {
+function ConfirmCard({ preview, state, onYes, onChange, onRefresh }: { preview: Preview; state: 'active' | 'busy' | 'expired' | 'open' | 'old'; onYes: () => void; onChange: () => void; onRefresh: () => void }) {
   const c = preview.cart;
   return (
     <div className={cx('space-y-3', state === 'old' && 'opacity-60')}>
@@ -228,11 +228,10 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
         case 'preview': patch((a) => ({ ...a, preview: e.preview })); setPreview(e.preview); break;
         case 'order': setPreview(null); onOrder(e.order); break;
         case 'featured': patch((a) => ({ ...a, featured: e.dishes })); break;
-        case 'done': stats = e.stats; break;
+        case 'done': stats = e.stats; if (!e.awaiting_yes) setPreview(null); break;
         case 'error': patch((a) => ({ ...a, error: e.message, errorRef: e.ref })); steps = [...steps, { kind: 'guard', rule: 'error', message: `${e.code ? `${e.code}: ` : ''}${e.message}${e.ref ? ` (ref ${e.ref})` : ''}` }]; break;
       }
     };
-    if (!/^\s*(yes|haan|ok)\b/i.test(text)) setPreview(null);
     try { await streamChat(text, onEvent); }
     catch (err) { patch((a) => ({ ...a, error: (err as Error).message })); steps = [...steps, { kind: 'guard', rule: 'error', message: `Connection: ${(err as Error).message}` }]; }
     patch((a) => ({ ...a, streaming: false, steps: a.steps.map((s) => (s.kind === 'tool' && s.status === 'running' ? { ...s, status: 'fail' as const } : s)) }));
@@ -390,7 +389,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
           const places = lastResult?.ui?.restaurants ?? [];
           const isLast = it === lastAssistant;
           const answers = isLast && !it.streaming && !it.preview && !busy && it.text.includes('?') ? (quickAnswers(it.text).length ? quickAnswers(it.text) : it.asked ? (suggest?.suggestions.slice(0, 3) ?? []) : []) : [];
-          const cardState = !it.preview ? 'old' : preview?.confirmation_id === it.preview.confirmation_id ? (busy ? 'busy' : 'active') : isLast && expired ? 'expired' : 'old';
+          const cardState = !it.preview ? 'old' : preview?.confirmation_id === it.preview.confirmation_id ? (busy ? 'busy' : isLast ? 'active' : 'open') : isLast && expired ? 'expired' : 'old';
           return (
             <div key={it.key} className="flex flex-col gap-3 animate-rise">
               {!it.streaming && <HowDecided steps={it.steps} />}
@@ -398,13 +397,13 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
               {it.text ? <div className="self-start max-w-[92%] lg:max-w-[80%] bg-cream rounded-tile rounded-bl-md px-4 py-3 text-[14px] leading-relaxed break-words"><Rich text={it.text} /></div>
                 : it.streaming && !running ? <div className="self-start bg-cream rounded-tile rounded-bl-md px-4 py-3.5"><Dots /></div> : null}
               {places.length > 0 && !it.preview && !it.streaming && (
-                <RestaurantRows list={places} disabled={busy || !!preview} onPick={(r) => void send(`Show me the menu at ${r.name}`)} />
+                <RestaurantRows list={places} disabled={busy} onPick={(r) => void send(`Show me the menu at ${r.name}`)} />
               )}
               {cards.length > 0 && !it.preview && !it.streaming && (
                 <>
                   <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
                     {cards.map((d, i) => (
-                      <DishCardView key={d.id} dish={d} badge={badges.get(d.id)} className={cx('w-[210px] shrink-0 lg:w-auto', i > 2 && 'lg:hidden')} why={whyFor(d, user, cart)} disabled={busy || !!preview}
+                      <DishCardView key={d.id} dish={d} badge={badges.get(d.id)} className={cx('w-[210px] shrink-0 lg:w-auto', i > 2 && 'lg:hidden')} why={whyFor(d, user, cart)} disabled={busy}
                         inCart={cart?.items.find((x) => x.dish_id === d.id)?.quantity ?? 0} onAdd={() => addDish(d)} onRemove={() => removeDish(d)} />
                     ))}
                   </div>
@@ -418,7 +417,14 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
                   {isLast && cardError && <p role="alert" className="text-chilli-ink text-[13px] font-semibold">{cardError}</p>}
                 </>
               )}
-              {it.preview && <ConfirmCard preview={it.preview} state={cardState} onYes={() => send('Yes')} onChange={() => send('No')} onRefresh={() => send('Review my order')} />}
+              {it.preview && <ConfirmCard preview={it.preview} state={cardState} onYes={() => send('Yes, place it')} onChange={() => send('No')} onRefresh={() => send('Review my order')} />}
+              {/* The order is still waiting after a question or the second ask: keep the yes within reach. */}
+              {isLast && !it.preview && !it.streaming && !busy && preview && (
+                <div className="flex gap-3 flex-wrap">
+                  <PillButton kind="primary" onClick={() => send('Yes, place it')}>Yes, place order · {rupees(preview.total)}</PillButton>
+                  <PillButton onClick={() => send("No, don't place it")}>Change something</PillButton>
+                </div>
+              )}
               {answers.length > 0 && <div className="flex flex-wrap gap-2">{answers.map((a) => <Chip key={a} tone="outline" onClick={() => send(a)}>{a}</Chip>)}</div>}
               {it.error && (
                 <div role="alert" className="self-start bg-chilli/10 text-chilli-ink rounded-inner px-4 py-2.5 text-[13px] font-semibold">
