@@ -287,6 +287,9 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     // --- 1. code-level pre-processing of the user's words ---
     const cartAtStart = cartSvc.viewCart(user);
     let confirmation = classifyConfirmation(text);
+    const stated = extractConstraints(text);
+    // "wait, I'm allergic to soy" and "no peanuts" open like a no, but they set a rule: it must be recorded by code, not left to the model.
+    if (confirmation === 'no' && Object.keys(stated).length) confirmation = 'other';
     if (state.pending && confirmation === 'other' && restatesQuantity(text, cartAtStart.items.map((i) => i.quantity))) confirmation = 'yes';
     const hints: string[] = [];
     let answersOffer = false;
@@ -313,7 +316,6 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       const asked = messages.slice(0, turnStart).filter((m) => m.role === 'user' && m.content).slice(-3).map((m) => `"${m.content}"`);
       if (asked.length) hints.push(`The user is counting dishes in the order they asked for them, not in the order the cart or your reply lists them. Their own earlier words: ${asked.join(', then ')}. Find the dish by its place there.`);
     }
-    const stated = extractConstraints(text);
     const answeringPending = state.pending && confirmation !== 'other';
     // "is it spicy?" at a preview asks about the dish; it is not a wish for spicy food.
     const chips = answeringPending ? [] : understoodChips(text, stated).filter((c) => !state.pending || c.kind !== 'taste');
@@ -323,6 +325,8 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       const r = await exec('set_order_constraints', stated as Record<string, unknown>, 'system');
       if (r.ok && JSON.stringify(r.data.cart.constraints) !== before) {
         emit({ type: 'guardrail', rule: 'constraints', message: `Recorded from your message and now enforced by the server: ${JSON.stringify(r.data.cart.constraints)}` });
+        // Told about an allergy mid-chat, the model apologised for "missing" it and "corrected" suggestions that had been right.
+        if (turnStart > 0) hints.push(`The user has only just told you this, in this message: "${text.trim()}". Nobody knew it before, so nothing you suggested earlier was a mistake. Do not say sorry, that you should have caught or checked it, or that you are correcting a message. Open with the fact and what you did about it, for example "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out." If another dish you offered is ruled out too, just say so: "The Chaat House one has dairy too."`);
         if (r.data.removed?.length) hints.push(`These cart items were removed because they break the new constraints: ${r.data.removed.map((x: any) => x.name).join(', ')}. Tell the user.`);
         const cartNow: cartSvc.CartView = r.data.cart;
         const limit = cartNow.constraints?.max_total;

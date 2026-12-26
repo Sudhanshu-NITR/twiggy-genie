@@ -149,10 +149,10 @@ const CUISINE_WORDS: Record<string, string> = {
  * names, "spicy under 300" would find nothing. Explicit filters always win. Returns what was understood so the
  * caller can say so.
  */
-export function interpretQuery(f: RestaurantFilters): { f: RestaurantFilters; understood: Record<string, number | string> } {
+export function interpretQuery(f: RestaurantFilters): { f: RestaurantFilters; understood: Record<string, number | string | boolean> } {
   let q = ` ${(f.query ?? '').toLowerCase()} `;
   const out: RestaurantFilters = { ...f };
-  const understood: Record<string, number | string> = {};
+  const understood: Record<string, number | string | boolean> = {};
   const take = (re: RegExp, apply: (m: RegExpMatchArray) => void) => { const m = q.match(re); if (m) { apply(m); q = q.replace(re, ' '); } };
   take(/\b(?:under|below|less than|upto|up to|max|maximum|within|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|minute))(?:\s*(?:rs|rupees|inr))?/, (m) => {
     if (out.max_price === undefined) { out.max_price = Number(m[1]); understood.max_price = out.max_price; }
@@ -170,6 +170,13 @@ export function interpretQuery(f: RestaurantFilters): { f: RestaurantFilters; un
   take(/\b(?:cheap|cheapest|budget|affordable|sasta|inexpensive)\b/, () => {
     if (out.sort === undefined) { out.sort = 'price'; understood.sort = 'price'; }
   });
+  // "vegetarian", "veg South Indian": what the user eats, not a dish name. Matched as a name, "veg" found only Veg Hakka Noodles and
+  // the like, and with soy excluded the search said nothing safe existed. "veg manchurian" is a real name and stays one.
+  const isVegName = () => { const t = tokenize(q); return t.length > 1 && [...catalog().dishes.values()].some((d) => nameMatch(d.name, t) === 2); };
+  if (/\b(?:veg|veggie|vegetarian|shakahari)\b/.test(q) && !/\b(?:non|not)[- ]?(?:a )?veg/.test(q) && !isVegName()) {
+    q = q.replace(/\b(?:pure[- ])?(?:veg|veggie|vegetarian|shakahari)\b/g, ' ');
+    if (out.veg_only === undefined) { out.veg_only = true; understood.veg_only = true; }
+  }
   if (!Object.keys(understood).length) return { f, understood };
   out.query = q.replace(/\s+/g, ' ').trim() || undefined;
   return { f: out, understood };
@@ -384,7 +391,8 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
   };
 }
 
-export function getMenu(user: User, restaurantId: string, f: DishFilters & { include_blocked?: boolean } = {}, constraints?: OrderConstraints) {
+export function getMenu(user: User, restaurantId: string, raw: DishFilters & { include_blocked?: boolean } = {}, constraints?: OrderConstraints) {
+  const f: typeof raw = interpretQuery(raw).f;
   const r = getRestaurant(restaurantId);
   const rules = effectiveRules(user, constraints);
   const view = restaurantView(r, user);

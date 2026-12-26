@@ -190,6 +190,33 @@ describe('Genie confirmation gate (in code)', () => {
     expect(llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n')).toContain('Their own earlier words: "add a mysore masala dosa, a medu vada and an idli"');
   });
 
+  it.each([
+    ["oh wait, I'm allergic to dairy", { avoid_allergens: ['dairy'] }],
+    ['no peanuts', { avoid_allergens: ['peanut'] }],
+    ["no wait, I'm vegetarian", { diet: 'veg' }],
+    ['ruko, mujhe soy se allergy hai', { avoid_allergens: ['soy'] }],
+  ])('"%s" at an open preview is recorded by code even if the model does nothing', async (text, want) => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'OK.']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    const t2 = await turn(user.id, text, llm);
+    expect(cart.getConstraints(user.id)).toMatchObject(want);
+    expect(t2.stats.order_id).toBeNull();
+    // The old summary is void; if the dish still fits, a new one was made in this turn and needs its own yes.
+    expect(loadSession(user.id).state.pending?.issuedTurn ?? 2).toBe(2);
+    expect(llm.requests.at(-1)!.messages.map((m) => m.content).join('\n')).not.toContain('The user declined the previewed order');
+  });
+
+  it('a rule stated mid-chat is new information, not a mistake to apologise for', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'That no longer fits.']);
+    const sys = () => llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    await turn(user.id, 'one mysore masala dosa, no peanuts', llm);
+    expect(sys()).not.toContain('only just told you this');
+    await turn(user.id, "oh wait, I'm allergic to dairy", llm);
+    expect(sys()).toContain('The user has only just told you this');
+  });
+
   it('a preview reply always ends by asking to place it', async () => {
     const user = evalUser();
     const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'One dosa, ₹343. Would you like a drink with that?', 'Placed.']);

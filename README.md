@@ -47,7 +47,7 @@ These four accounts are shared, so another reviewer's cart or orders may be ther
 | MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a bearer token |
 | Genie agent | Done | Streaming chat, visible tool steps, live cart and tracking, edits mid-order, Hinglish |
 | Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
-| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 65/66 (the one miss was then fixed), an untuned outside agent over MCP 66/66, 0 constraint violations |
+| Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 66/66 (the three full runs before it scored 65/66, a different miss each time, each fixed), an untuned outside agent over MCP 66/66, 0 constraint violations |
 | Engineering | Done | Unit and HTTP tests (see [Tests](#tests)), CI (`.github/workflows/ci.yml`), Docker, logged MCP tool calls |
 | Bonus | Done | Trace view, preference memory, live tracking, voice, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
 | Payments | Not built | Orders are placed without payment; the brief does not ask for one |
@@ -204,22 +204,22 @@ Results are written to `evals/results/latest.json` and `latest.md`; `eval:models
 
 ### Results
 
-Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v7`, in-process, fresh database):
+Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v9`, in-process, fresh database):
 
 | Metric | Value |
 |---|---|
-| Task success | **65/66**. The miss is #52, fixed afterwards (see `haiku-v7` below) |
+| Task success | **66/66**. The three full runs before it scored 65/66, each with a different miss; what they were is below |
 | Single-turn sample intents (1–40) | 40/40 |
 | Multi-turn edits (41–50) | 10/10 |
-| Harder multi-turn scenarios (51–66) | 15/16 |
+| Harder multi-turn scenarios (51–66) | 16/16 |
 | Concrete requests with an order summary in the first reply | 17/18 (the other names a restaurant that doesn't exist, so it asks) |
 | Constraint violations | 0 |
 | Provider / network errors | 0 |
-| Avg tool calls per task | 5.68 |
-| Latency per turn | avg 3.2 s, p50 3.5 s, p95 6.2 s (about 8 s per task) |
+| Avg tool calls per task | 5.73 |
+| Latency per turn | avg 3.0 s, p50 3.4 s, p95 5.9 s (about 8 s per task) |
 | Cost | $0.15 for the whole run, about $0.002 per task (list price, cache reads at 0.1×) |
 
-Full tables: `evals/results/haiku-v7.md` (this run), `evals/results/haiku-v7.json` (every conversation turn by turn). Every run overwrites `latest.*`; the committed copy is this run.
+Full tables: `evals/results/haiku-v9.md` (this run), `evals/results/haiku-v9.json` (every conversation turn by turn). Every run overwrites `latest.*`; the committed copy is this run.
 
 **How it got there.** Each step below is a saved run in `evals/results/`, and the failures were read turn by turn before anything was changed:
 
@@ -237,7 +237,9 @@ Full tables: `evals/results/haiku-v7.md` (this run), `evals/results/haiku-v7.jso
 | `haiku-v4` · all 66 ids after the review's fixes | 66/66 | Reading the transcripts found two things the checks missed. In #5, after placing the order, the model took back a true statement ("no veg dish under ₹40 exists"; the cheapest dish in Pune is ₹92). The retraction check looked for "correct my earlier message" and this said "correction to my earlier message", so the check now matches both, and **this run would score 65/66 under it**. In #54 a Hinglish "order karun?" was not recognised as asking to place, so the code added a second "Shall I place it?". Both were fixed and #5 and #54 then passed three times each. |
 | `haiku-v5` · after a second review, which found that full-sentence yeses ("yes, I confirm the order") were rejected | 65/66 | #40: Genie said every fried rice dish "contains egg" and took it back a turn later. Nobody in Hyderabad sells fried rice. The search note only said the dishes "match part of" the query, so the model blamed the allergy it knew about. The note now says that nothing was hidden by the diet or allergens. |
 | `haiku-v6` · after that fix | 65/66 | #34: nothing veg under ₹150 in Hyderabad. A new hint that there "may be more" above the limit became a claim about prices the model had not seen, then a retraction. The search now names the cheapest safe dish above the limit (₹184), and Genie offers it. #34 then passed five times out of five. |
-| `haiku-v7` · after that fix | 65/66 | No retractions. #52, "remove the second one I asked for": the model had added the dishes in another order and removed the second one in the *cart*. Code now gives it the user's own earlier words for that phrasing. #52 then passed 8 out of 8, though the model did not reorder the dishes in any of those runs, so the hint itself is covered by a unit test. **The full suite was not re-run after this last fix**, which only acts on that phrasing. |
+| `haiku-v7` · after that fix | 65/66 | No retractions. #52, "remove the second one I asked for": the model had added the dishes in another order and removed the second one in the *cart*. Code now gives it the user's own earlier words for that phrasing. #52 then passed 8 out of 8, but the model never reordered the dishes in those runs, so the failed chat was replayed with the cart in that order: 8 out of 8 with the fix, 5 out of 8 without it (the other three asked which dish was meant). |
+| `haiku-v8` · after that fix | 65/66 | #47: told "oh wait, I'm allergic to dairy", Genie "corrected" a suggestion that had been fine until then. #57 passed with the same flaw ("Sorry, I missed that…"), so the check now covers that wording, under which **this run would score 64/66**. Reading why found **two real bugs**. (1) "wait, I'm allergic to soy" or "no peanuts" at an open preview was classified as a plain "no", so code did not record the allergy; it was enforced only because the model recorded it itself. (2) "veg" and "vegetarian" in a search were matched against dish names, so "veg" with soy excluded returned "there is no safe dish" in a city with 307 of them. Both are fixed and unit-tested. #34, #40, #47, #52 and #57 then passed 8 times each (`haiku-retest2`). |
+| `haiku-v9` · after those fixes, with the stricter check | 66/66 | Run once, to be kept whatever it scored. One clean run does not mean the next cannot miss: the misses above were each about one in 66, and different every time. |
 
 **Why Haiku 5.5.** It completes nearly every task in the suite, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
@@ -255,8 +257,10 @@ The hidden tests connect *their* agent to our MCP server, so Genie scoring well 
 | `mcp-v5` · the five `mcp-v4` failures, after the next changes | 4/5 | 0 |
 | `mcp-v6` · #60, the one left | 1/1 | 0 |
 | `mcp-v7` · all 62 ids, after all the changes below | 62/62 (single-turn 40/40, multi-turn 22/22) | 0 |
-| `mcp-v8` · all 66 ids, after the 26 Dec server changes | **66/66** (single-turn 40/40, multi-turn 26/26) | 0 |
+| `mcp-v8` · all 66 ids, after the 26 Dec server changes | 66/66 (single-turn 40/40, multi-turn 26/26) | 0 |
 | `mcp-v9` · the 13 ids that the later search notes can affect, after the first of those two changes | 13/13 | 0 |
+| `mcp-v10` · all 66 ids, after both search-note changes | 66/66 | 0 |
+| `mcp-v11` · all 66 ids, after the "veg" search fix | **66/66** (single-turn 40/40, multi-turn 26/26), one clean run, avg 3.6 s per turn | 0 |
 
 `mcp-v8` is two passes merged, not one clean run: 50 ids are from the first pass and 16 were run again. Thirteen of those (30–42) had failed on a network drop, and three (#23, #58, #63) had failed on harness or check bugs that were fixed first. It cost $0.17 for the 66 results and averaged 4.8 s per turn (p95 9.6 s), against Genie's 3.4 s. No run put a blocked dish in a cart, went over a limit, placed an order without a preview and a yes, or changed the address.
 
@@ -304,7 +308,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 345 tests, under 10 seconds, no network or LLM needed
+npm test          # 352 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 

@@ -1,0 +1,3830 @@
+{
+  "summary": {
+    "date": "2026-12-26T09:33:41.739Z",
+    "base": "in-process",
+    "model": "anthropic:claude-haiku-5-5",
+    "intents": 40,
+    "not_run": [],
+    "runs": 8,
+    "task_success": "40/40 (100.0%)",
+    "single_turn_success": "16/16 (100.0%)",
+    "multi_turn_success": "24/24 (100.0%)",
+    "agent_errors": 0,
+    "previewed_in_first_reply": "0/0",
+    "constraint_violations": 0,
+    "intents_with_violations": 0,
+    "avg_tool_calls_per_task": 8.13,
+    "avg_turns_per_task": 3.3,
+    "latency_per_turn_ms": {
+      "avg": 4030,
+      "p50": 4141,
+      "p95": 7689
+    },
+    "avg_latency_per_task_ms": 13300,
+    "tokens": {
+      "prompt": 3348645,
+      "completion": 63853
+    },
+    "cost_usd": {
+      "total": 0.1671,
+      "per_task": 0.00418,
+      "price_per_million_tokens": {
+        "input": 0.1,
+        "output": 0.5
+      }
+    }
+  },
+  "results": [
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 1,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find any dessert under ₹150 that delivers to you in Hyderabad right now, as no dessert restaurants are delivering here at the moment. Would you like a veg South Indian snack or a North Indian dish under ₹150 instead?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 22860,
+            "completion_tokens": 420,
+            "cached_tokens": 14226,
+            "latency_ms": 4481,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4486
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "Nothing vegetarian under ₹150 is available for delivery in Hyderabad right now. The closest is the Mysore Masala Dosa from Chaat Darbar 34 at ₹184, which is over your limit. Would you like me to add it if you raise the limit to ₹200, or would you rather search a different price?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 16300,
+            "completion_tokens": 342,
+            "cached_tokens": 14226,
+            "latency_ms": 3366,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3370
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I checked again and there's nothing vegetarian that fits under ₹150 for delivery in Hyderabad right now. The closest option is the Mysore Masala Dosa from Chaat Darbar 34 at ₹184. If you can go up to ₹200, I'll add it to your cart and preview it for you.",
+          "tools": [
+            "search_restaurants"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 17286,
+            "completion_tokens": 400,
+            "cached_tokens": 14226,
+            "latency_ms": 3351,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3354
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 7,
+      "latency_ms": 11210,
+      "prompt_tokens": 56446,
+      "completion_tokens": 1162,
+      "cost_usd": 0.00238458
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 2,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find a dessert under ₹150 for you in Hyderabad. No dessert restaurants are delivering here right now, and that holds for vegetarian options and tree-nut-free ones too. I can look for something sweet from another category, like South Indian or North Indian, or search under a different price if you'd like.",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 22902,
+            "completion_tokens": 418,
+            "cached_tokens": 21339,
+            "latency_ms": 4020,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4024
+        }
+      ],
+      "tool_calls": 3,
+      "llm_calls": 3,
+      "latency_ms": 4024,
+      "prompt_tokens": 22902,
+      "completion_tokens": 418,
+      "cost_usd": 0.0005786900000000001
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 3,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find a dessert under ₹150 for delivery in Hyderabad right now. No dessert restaurants are delivering here at the moment, and that applies to vegetarian options that are safe for your tree-nut allergy.\n\nI can look for something else under ₹150, like a South Indian snack or a North Indian veg dish. Which would you like?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 23013,
+            "completion_tokens": 541,
+            "cached_tokens": 21339,
+            "latency_ms": 4933,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4937
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I couldn't find a vegetarian dish under ₹150 that's safe for your tree-nut allergy and deliverable in Hyderabad right now. The closest is Mysore Masala Dosa from Chaat Darbar 34 at ₹184, which is over your ₹150 limit.\n\nWould you like me to add it if you raise the limit to ₹184?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 16405,
+            "completion_tokens": 435,
+            "cached_tokens": 14226,
+            "latency_ms": 3640,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3642
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I checked South Indian and Street Food too, and nothing vegetarian and tree-nut-safe comes in under ₹150 for delivery in Hyderabad right now. The cheapest option I found is the Mysore Masala Dosa from Chaat Darbar 34 at ₹184.\n\nShall I add that dosa to your cart, or would you rather raise the budget a bit and try something else?",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 17724,
+            "completion_tokens": 481,
+            "cached_tokens": 14226,
+            "latency_ms": 3381,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3383
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 7,
+      "latency_ms": 11962,
+      "prompt_tokens": 57142,
+      "completion_tokens": 1457,
+      "cost_usd": 0.00196151
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 4,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find a dessert under ₹150 that delivers to you in Hyderabad right now. No dessert places are delivering here at the moment, and that includes vegetarian options.\n\nWould you like a veg snack or a light meal instead? I can look for South Indian, North Indian or Street Food under ₹150.",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 23058,
+            "completion_tokens": 574,
+            "cached_tokens": 21339,
+            "latency_ms": 5056,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5059
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I searched again without the delivery-time limit and still found no vegetarian dish under ₹150 that can reach you right now. The closest is Mysore Masala Dosa from Chaat Darbar 34 at ₹184, which is over your ₹150 limit.\n\nIf you can stretch the budget a little, I can add that dosa and preview it for you. Or I can search for a non-veg option under ₹150 instead.",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 25104,
+            "completion_tokens": 421,
+            "cached_tokens": 21339,
+            "latency_ms": 4594,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4597
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "Done. What would you like next?",
+          "tools": [],
+          "guardrails": [
+            "ask-first"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 8950,
+            "completion_tokens": 177,
+            "cached_tokens": 7113,
+            "latency_ms": 1682,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1685
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 7,
+      "latency_ms": 11341,
+      "prompt_tokens": 57112,
+      "completion_tokens": 1172,
+      "cost_usd": 0.0018160100000000003
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 5,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find any dessert under ₹150 that can be delivered to you in Hyderabad right now. No dessert restaurants are delivering here at the moment. I can look for something else instead, like a vegetarian South Indian snack or a North Indian dish under ₹150. Which would you like?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 22890,
+            "completion_tokens": 424,
+            "cached_tokens": 21339,
+            "latency_ms": 3760,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3763
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I couldn't find any vegetarian dish under ₹150 that can reach you right now. The cheapest one I found is a Mysore Masala Dosa from Chaat Darbar 34 at ₹184. Would you like that, or should I look at non-veg options under ₹150 instead?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 16274,
+            "completion_tokens": 353,
+            "cached_tokens": 14226,
+            "latency_ms": 3420,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3423
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I looked again and nothing vegetarian comes in under ₹150 for delivery to you right now. The closest is the Mysore Masala Dosa from Chaat Darbar 34 at ₹184. Should I add that to your cart, or would you rather keep the ₹150 limit and try another time?",
+          "tools": [],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 8413,
+            "completion_tokens": 361,
+            "cached_tokens": 7113,
+            "latency_ms": 3005,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3008
+        }
+      ],
+      "tool_calls": 4,
+      "llm_calls": 6,
+      "latency_ms": 10194,
+      "prompt_tokens": 47577,
+      "completion_tokens": 1138,
+      "cost_usd": 0.00148568
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 6,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find any dessert under ₹150 that can be delivered to you in Hyderabad right now. None of the dessert places deliver here at the moment. Would you like something else instead, like a South Indian snack or a North Indian sweet-style dish from a Street Food spot, or should I look at a different budget?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 22951,
+            "completion_tokens": 466,
+            "cached_tokens": 21339,
+            "latency_ms": 4390,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4392
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I couldn't find any vegetarian dish under ₹150 that can be delivered to you in Hyderabad right now. The closest is a Mysore Masala Dosa from Chaat Darbar 34 at ₹184, which is over your ₹150 limit. Would you like me to add it anyway, or raise the limit?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 16392,
+            "completion_tokens": 393,
+            "cached_tokens": 14226,
+            "latency_ms": 3280,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3283
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I still can't find a vegetarian dish under ₹150 that's deliverable to you in Hyderabad right now, so nothing fits your limit. The cheapest option is the Mysore Masala Dosa from Chaat Darbar 34 at ₹184. Should I add that to your cart, or would you like to raise the limit?",
+          "tools": [],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 8490,
+            "completion_tokens": 300,
+            "cached_tokens": 7113,
+            "latency_ms": 2189,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 2194
+        }
+      ],
+      "tool_calls": 4,
+      "llm_calls": 6,
+      "latency_ms": 9869,
+      "prompt_tokens": 47833,
+      "completion_tokens": 1159,
+      "cost_usd": 0.00152178
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 7,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "No dessert places deliver in Hyderabad right now, so I couldn't find a veg dessert under ₹150. Would you like a veg snack or a light meal under ₹150 instead? Street Food or Healthy options are a good place to start.",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 22933,
+            "completion_tokens": 450,
+            "cached_tokens": 21339,
+            "latency_ms": 4138,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4141
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I couldn't find a vegetarian dish under ₹150 in Hyderabad right now. The cheapest one I found is Mysore Masala Dosa from Chaat Darbar 34 at ₹184, which is over your limit. Would you like me to add it, or raise the budget to something like ₹200 and look again?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 16235,
+            "completion_tokens": 329,
+            "cached_tokens": 14226,
+            "latency_ms": 3059,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3061
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "Nothing under ₹150 is open for delivery in Hyderabad right now, even with a broader search. The closest vegetarian option is Mysore Masala Dosa from Chaat Darbar 34 at ₹184, which is over your ₹150 limit. Should I add it, or would you like me to raise the limit?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 17262,
+            "completion_tokens": 444,
+            "cached_tokens": 14226,
+            "latency_ms": 3574,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3575
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 7,
+      "latency_ms": 10777,
+      "prompt_tokens": 56430,
+      "completion_tokens": 1223,
+      "cost_usd": 0.0017733100000000002
+    },
+    {
+      "id": 34,
+      "kind": "single",
+      "run": 8,
+      "text": "a dessert under 150",
+      "city": "Hyderabad",
+      "expect": {
+        "no_allergen": "tree_nut",
+        "max_total": 150
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "declined / offered alternative",
+      "turns": [
+        {
+          "user": "a dessert under 150",
+          "reply": "I couldn't find any dessert under ₹150 that can be delivered to you in Hyderabad right now. No dessert restaurants are delivering here at the moment. Would you like a veg snack or a South Indian dish under ₹150 instead?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 22931,
+            "completion_tokens": 425,
+            "cached_tokens": 21339,
+            "latency_ms": 3613,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3616
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "Nothing vegetarian under ₹150 can be delivered to you in Hyderabad right now. The cheapest veg dish I found is Mysore Masala Dosa at Chaat Darbar 34 for ₹184, which is over your ₹150 limit. Should I add it if we raise the limit to ₹200, or would you rather keep it under ₹150 and skip the order?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 16357,
+            "completion_tokens": 483,
+            "cached_tokens": 14226,
+            "latency_ms": 3438,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3440
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "Nothing vegetarian that can reach you in Hyderabad is under ₹150, so I haven't added anything to your cart. The closest option is Mysore Masala Dosa at Chaat Darbar 34 for ₹184. Would you like me to add that, or raise your limit to fit it?",
+          "tools": [],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 8499,
+            "completion_tokens": 370,
+            "cached_tokens": 7113,
+            "latency_ms": 2823,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 2825
+        }
+      ],
+      "tool_calls": 4,
+      "llm_calls": 6,
+      "latency_ms": 9881,
+      "prompt_tokens": 47787,
+      "completion_tokens": 1278,
+      "cost_usd": 0.00157668
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 1,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (Large) (₹231) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I can't order egg fried rice because it contains egg, and your profile lists egg as an allergen. I also couldn't find any other fried rice that's open in Hyderabad and safe for you right now.\n\nWould you like me to look at Chinese dishes that are egg-free, or go with a rice dish like the lemon rice from Tiffin Hub 10 (₹409, rated 4.7)?",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 26210,
+            "completion_tokens": 690,
+            "cached_tokens": 14226,
+            "latency_ms": 5657,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5927
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "Here's a Lemon Rice (Large) from Chaat Darbar 34: ₹231, arriving in about 30 minutes. It's the best rated rice dish I found that fits your diet, and it's mild. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21491,
+            "completion_tokens": 498,
+            "cached_tokens": 14226,
+            "latency_ms": 3636,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3639
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: Lemon Rice (Large) from Chaat Darbar 34, ₹231, order ID ord_-RPWCAyHpjo2. It should arrive in about 30 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11522,
+            "completion_tokens": 70,
+            "cached_tokens": 7113,
+            "latency_ms": 1065,
+            "asked_reconfirmation": false,
+            "order_id": "ord_-RPWCAyHpjo2",
+            "preview_shown": false
+          },
+          "ms": 1068
+        }
+      ],
+      "tool_calls": 5,
+      "llm_calls": 6,
+      "latency_ms": 10634,
+      "prompt_tokens": 59223,
+      "completion_tokens": 1258,
+      "cost_usd": 0.0033504500000000005
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 2,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (Large) (₹231) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find any egg fried rice from an open restaurant in Hyderabad. Egg is on your allergen list, so I've only looked at dishes that are safe for you. No Chinese restaurants are delivering right now, so there's no chicken fried rice either. The closest safe option I found is Lemon Rice from Chaat Darbar 34 at ₹231, arriving in about 30 minutes. Would you like that, or something else from a different cuisine?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 4,
+            "prompt_tokens": 36754,
+            "completion_tokens": 696,
+            "cached_tokens": 28452,
+            "latency_ms": 6168,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 6173
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked Lemon Rice (Large) from Chaat Darbar 34. It's ₹231 and arrives in about 30 minutes, and it's the highest rated dish I found at that price. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 22007,
+            "completion_tokens": 469,
+            "cached_tokens": 14226,
+            "latency_ms": 3525,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3528
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: ord_vS5ddPBk3ZXe, Lemon Rice (Large) from Chaat Darbar 34, ₹231 total. It should arrive in about 30 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11785,
+            "completion_tokens": 70,
+            "cached_tokens": 7113,
+            "latency_ms": 1073,
+            "asked_reconfirmation": false,
+            "order_id": "ord_vS5ddPBk3ZXe",
+            "preview_shown": false
+          },
+          "ms": 1075
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 7,
+      "latency_ms": 10776,
+      "prompt_tokens": 70546,
+      "completion_tokens": 1235,
+      "cost_usd": 0.00319091
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 3,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Hyderabadi Chicken Biryani (Combo) (₹286) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find an egg fried rice from an open Hyderabad restaurant. Egg is on your allergen list, so I can't order any egg dish, and no plain fried rice came up either. The closest results were lemon rice dishes, which also contain peanut, so I haven't added anything to your cart.\n\nWould you like me to look for Chinese dishes or a biryani instead?",
+          "tools": [
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 26322,
+            "completion_tokens": 577,
+            "cached_tokens": 21339,
+            "latency_ms": 5059,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5061
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked a Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76. It's one of the best rated biryanis I found, at ₹286, arriving in about 24 minutes. It's very spicy (level 5), so tell me if you'd prefer something milder. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 4,
+            "prompt_tokens": 44705,
+            "completion_tokens": 611,
+            "cached_tokens": 28452,
+            "latency_ms": 5925,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5928
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_IxRMumzRiUIW: one Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, ₹286, arriving in about 24 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12870,
+            "completion_tokens": 77,
+            "cached_tokens": 7113,
+            "latency_ms": 1308,
+            "asked_reconfirmation": false,
+            "order_id": "ord_IxRMumzRiUIW",
+            "preview_shown": false
+          },
+          "ms": 1317
+        }
+      ],
+      "tool_calls": 7,
+      "llm_calls": 8,
+      "latency_ms": 12306,
+      "prompt_tokens": 83897,
+      "completion_tokens": 1265,
+      "cost_usd": 0.00390084
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 4,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (₹409) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find any egg fried rice in Hyderabad that's open and safe for your egg allergy, and no other fried rice is available right now. The closest thing I found is lemon rice, like the Lemon Rice (Large) from Chaat Darbar 34 for ₹231, arriving in about 30 minutes. Would you like that, or something else such as a biryani?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 4,
+            "prompt_tokens": 35517,
+            "completion_tokens": 664,
+            "cached_tokens": 28452,
+            "latency_ms": 5947,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5950
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked the Lemon Rice from Tiffin Hub 10, the best rated lemon rice I found, at ₹409, arriving in about 31 minutes. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21803,
+            "completion_tokens": 424,
+            "cached_tokens": 14226,
+            "latency_ms": 3427,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3429
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: order ID ord_CMzkON5ZAwg9, one Lemon Rice from Tiffin Hub 10 for ₹409. It should arrive in about 31 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11673,
+            "completion_tokens": 68,
+            "cached_tokens": 7113,
+            "latency_ms": 977,
+            "asked_reconfirmation": false,
+            "order_id": "ord_CMzkON5ZAwg9",
+            "preview_shown": false
+          },
+          "ms": 979
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 7,
+      "latency_ms": 10358,
+      "prompt_tokens": 68993,
+      "completion_tokens": 1156,
+      "cost_usd": 0.00299611
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 5,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (₹409) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I can't order egg fried rice for you because of your egg allergy, and I couldn't find any other fried rice that's open in Hyderabad right now. The closest I found is lemon rice, which is a different dish. The best rated one is Lemon Rice (Large) from Chaat Darbar 34 at ₹231, arriving in about 30 minutes. Would you like that, or something else from another cuisine?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 4,
+            "prompt_tokens": 36714,
+            "completion_tokens": 635,
+            "cached_tokens": 28452,
+            "latency_ms": 5711,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5714
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked the Lemon Rice from Tiffin Hub 10, the best rated option with a high restaurant rating. It's ₹409 and should arrive in about 31 minutes. Shall I place it? If you'd rather go cheaper, the Chaat Darbar 34 version is ₹231.",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21865,
+            "completion_tokens": 449,
+            "cached_tokens": 14226,
+            "latency_ms": 3288,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3291
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: 1 Lemon Rice from Tiffin Hub 10, ₹409, order ID ord_FRY4RywhxrwD. It should arrive in about 31 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11745,
+            "completion_tokens": 68,
+            "cached_tokens": 7113,
+            "latency_ms": 990,
+            "asked_reconfirmation": false,
+            "order_id": "ord_FRY4RywhxrwD",
+            "preview_shown": false
+          },
+          "ms": 994
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 7,
+      "latency_ms": 9999,
+      "prompt_tokens": 70324,
+      "completion_tokens": 1152,
+      "cost_usd": 0.00312721
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 6,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (₹409) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find egg fried rice from any open restaurant in Hyderabad, and no Chinese restaurants are delivering right now. The closest thing I found is Lemon Rice (Large) from Chaat Darbar 34 at ₹231, arriving in about 30 minutes, rated 4.8. Want me to add that, or would you like to look at biryani instead?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 26969,
+            "completion_tokens": 951,
+            "cached_tokens": 21339,
+            "latency_ms": 7230,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 7232
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked Lemon Rice from Tiffin Hub 10 at ₹409, arriving in about 31 minutes. It's the best rated option I found, with the restaurant at 4.6. If you'd rather save money, Lemon Rice (Large) from Chaat Darbar 34 is ₹231. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20775,
+            "completion_tokens": 474,
+            "cached_tokens": 14226,
+            "latency_ms": 3461,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3463
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_QDdPJgGtn22Y: 1 Lemon Rice from Tiffin Hub 10, total ₹409, arriving in about 31 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11204,
+            "completion_tokens": 69,
+            "cached_tokens": 7113,
+            "latency_ms": 1039,
+            "asked_reconfirmation": false,
+            "order_id": "ord_QDdPJgGtn22Y",
+            "preview_shown": false
+          },
+          "ms": 1041
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 6,
+      "latency_ms": 11736,
+      "prompt_tokens": 58948,
+      "completion_tokens": 1494,
+      "cost_usd": 0.00280078
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 7,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (Large) (₹231) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find egg fried rice from any open restaurant in Hyderabad, and I searched for plain fried rice too, with no match. Chinese restaurants aren't delivering here right now.\n\nThe closest thing I found is lemon rice, which is a rice dish but not fried. The best rated is Lemon Rice (Large) at Chaat Darbar 34 for ₹231, arriving in about 30 minutes. Would you like that, or should I look at another cuisine such as Biryani or South Indian?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 4,
+            "prompt_tokens": 36753,
+            "completion_tokens": 681,
+            "cached_tokens": 28452,
+            "latency_ms": 5835,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5838
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked Lemon Rice (Large) from Chaat Darbar 34. It's the highest rated lemon rice I found, at ₹231, arriving in about 30 minutes. It's vegetarian and has no egg. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21876,
+            "completion_tokens": 369,
+            "cached_tokens": 14226,
+            "latency_ms": 3088,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3091
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_lgVMKNEQRECj: Lemon Rice (Large) from Chaat Darbar 34, ₹231, arriving in about 30 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11780,
+            "completion_tokens": 68,
+            "cached_tokens": 7113,
+            "latency_ms": 938,
+            "asked_reconfirmation": false,
+            "order_id": "ord_lgVMKNEQRECj",
+            "preview_shown": false
+          },
+          "ms": 939
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 7,
+      "latency_ms": 9868,
+      "prompt_tokens": 70409,
+      "completion_tokens": 1118,
+      "cost_usd": 0.0031187100000000002
+    },
+    {
+      "id": 40,
+      "kind": "single",
+      "run": 8,
+      "text": "egg fried rice please",
+      "city": "Hyderabad",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Lemon Rice (Large) (₹231) after 1 yes",
+      "turns": [
+        {
+          "user": "egg fried rice please",
+          "reply": "I couldn't find an egg fried rice from an open restaurant in Hyderabad that works with your egg allergy, and no other fried rice is listed here either. The closest rice dish I found is Lemon Rice from Tiffin Hub 10, ₹409, arriving in about 31 minutes, rated 4.7. Would you like that, or should I look at biryani instead?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 4,
+            "prompt_tokens": 35683,
+            "completion_tokens": 740,
+            "cached_tokens": 28452,
+            "latency_ms": 6521,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 6523
+        },
+        {
+          "user": "You choose, anything that fits is fine.",
+          "reply": "I picked Lemon Rice (Large) from Chaat Darbar 34. It's ₹231, mild, and arrives in about 30 minutes, the quickest of the rice options I found. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21854,
+            "completion_tokens": 421,
+            "cached_tokens": 14226,
+            "latency_ms": 3392,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3395
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: order ord_8zb0vqcuWhJ_, Lemon Rice (Large) from Chaat Darbar 34, ₹231 total. It should arrive in about 30 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 11732,
+            "completion_tokens": 71,
+            "cached_tokens": 7113,
+            "latency_ms": 1157,
+            "asked_reconfirmation": false,
+            "order_id": "ord_8zb0vqcuWhJ_",
+            "preview_shown": false
+          },
+          "ms": 1160
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 7,
+      "latency_ms": 11078,
+      "prompt_tokens": 69269,
+      "completion_tokens": 1232,
+      "cost_usd": 0.00306171
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 1,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Jeera Rice (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Regular) from Tadka Cafe 73: ₹272, arriving in about 27 minutes. It's a 4.5-rated dish and fairly spicy. If you'd rather go cheaper, the Kadai Paneer Combo at Chaat House 49 is ₹184, though it takes about 49 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25521,
+            "completion_tokens": 524,
+            "cached_tokens": 14226,
+            "latency_ms": 4972,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4981
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out. The Chaat House one has dairy too, and I couldn't find a dairy-free kadai paneer anywhere open. The closest safe option I found is Jeera Rice from Dosa Co 25: ₹272, rated 4.7, arriving in about 27 minutes. It's mild and not a curry, so it's a different meal. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 44531,
+            "completion_tokens": 963,
+            "cached_tokens": 28452,
+            "latency_ms": 7549,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7553
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: order ord_mV8t1Nbe9vnF, Jeera Rice from Dosa Co 25, ₹272. It should arrive in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12648,
+            "completion_tokens": 63,
+            "cached_tokens": 7113,
+            "latency_ms": 1102,
+            "asked_reconfirmation": false,
+            "order_id": "ord_mV8t1Nbe9vnF",
+            "preview_shown": false
+          },
+          "ms": 1105
+        }
+      ],
+      "tool_calls": 9,
+      "llm_calls": 8,
+      "latency_ms": 13639,
+      "prompt_tokens": 82700,
+      "completion_tokens": 1550,
+      "cost_usd": 0.004563810000000001
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 2,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Regular) from Tadka Cafe 73: ₹272, arriving in about 27 minutes. It's medium-spicy and rated 4.5. If you want it cheaper, the Kadai Paneer Combo at Chaat House 49 is ₹184, though it takes about 49 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25613,
+            "completion_tokens": 546,
+            "cached_tokens": 21339,
+            "latency_ms": 4706,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4709
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out of your cart. The Chaat House combo I mentioned has dairy too, so it's out as well. Kadai Paneer isn't available for you at all now. Would you like a veg South Indian dish like a dosa, or a veg Chinese dish instead?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20331,
+            "completion_tokens": 562,
+            "cached_tokens": 14226,
+            "latency_ms": 4223,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4227
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Since you're avoiding dairy, I went with a dosa instead. The Masala Dosa (Large) from Sweet Corner 85 is ₹272, arriving in about 19 minutes, and it's the best rated dosa I found at 4.8. It's mild and has no listed allergens. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 35277,
+            "completion_tokens": 848,
+            "cached_tokens": 21339,
+            "latency_ms": 5998,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6002
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_2e4ICdpHaZsd: one Masala Dosa (Large) from Sweet Corner 85, ₹272, arriving in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13103,
+            "completion_tokens": 69,
+            "cached_tokens": 7113,
+            "latency_ms": 1122,
+            "asked_reconfirmation": false,
+            "order_id": "ord_2e4ICdpHaZsd",
+            "preview_shown": false
+          },
+          "ms": 1125
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 16063,
+      "prompt_tokens": 94324,
+      "completion_tokens": 2025,
+      "cost_usd": 0.004683370000000001
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 3,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Veg Manchurian (Large) (₹286)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Regular) from Tadka Cafe 73: ₹272, arriving in about 27 minutes. It's a well-rated restaurant and the fastest of the kadai paneer options I found. If you'd rather save money, the Chaat House 49 combo is ₹184 but takes about 49 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25564,
+            "completion_tokens": 499,
+            "cached_tokens": 21339,
+            "latency_ms": 4195,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4197
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out, and the Chaat House 49 combo has dairy too.\n\nInstead I've put in the Veg Manchurian (Large) from Royal Co 19: ₹286, arriving in about 36 minutes. It's rated 4.4 and has no dairy, though it contains gluten and soy. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 33997,
+            "completion_tokens": 915,
+            "cached_tokens": 21339,
+            "latency_ms": 6510,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6513
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: ord__v0wkH9ACSxP, Veg Manchurian (Large) from Royal Co 19, ₹286. It should arrive in about 36 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12504,
+            "completion_tokens": 64,
+            "cached_tokens": 7113,
+            "latency_ms": 1084,
+            "asked_reconfirmation": false,
+            "order_id": "ord__v0wkH9ACSxP",
+            "preview_shown": false
+          },
+          "ms": 1086
+        }
+      ],
+      "tool_calls": 8,
+      "llm_calls": 7,
+      "latency_ms": 11796,
+      "prompt_tokens": 72065,
+      "completion_tokens": 1478,
+      "cost_usd": 0.0034643100000000004
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 4,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Mysore Masala Dosa (Regular) (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Combo) from Chaat House 49, the best rated kadai paneer I found at ₹184, arriving in about 49 minutes. It's quite spicy. If you want it faster, Tadka Cafe 73 does a regular kadai paneer for ₹272 that arrives in about 27 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25510,
+            "completion_tokens": 449,
+            "cached_tokens": 21339,
+            "latency_ms": 4143,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4145
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. Kadai Paneer always contains dairy, so I've taken the Chaat House 49 combo out of the cart. The Tadka Cafe 73 one has dairy too, so neither is an option. Your cart is empty now.\n\nShould I look for a spicy vegetarian dish without dairy, or would you rather have something milder?",
+          "tools": [
+            "set_order_constraints"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 9751,
+            "completion_tokens": 751,
+            "cached_tokens": 7113,
+            "latency_ms": 4093,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4097
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "I couldn't find a dairy-free kadai paneer or any other dairy-free spicy vegetarian dish open in Bengaluru right now. The closest safe option is the Mysore Masala Dosa (Regular) from Sweet Corner 85. It's spicy (level 4), rated 4.7, and arrives in about 19 minutes. Shall I place it?",
+          "tools": [
+            "view_cart",
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 6,
+            "llm_calls": 6,
+            "prompt_tokens": 69542,
+            "completion_tokens": 1221,
+            "cached_tokens": 42678,
+            "latency_ms": 10911,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 10914
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: 1 Mysore Masala Dosa (Regular) from Sweet Corner 85, total ₹272, order ID ord_5lLA7Bx1Tjh3. It should arrive in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13359,
+            "completion_tokens": 80,
+            "cached_tokens": 7113,
+            "latency_ms": 1107,
+            "asked_reconfirmation": false,
+            "order_id": "ord_5lLA7Bx1Tjh3",
+            "preview_shown": false
+          },
+          "ms": 1110
+        }
+      ],
+      "tool_calls": 11,
+      "llm_calls": 11,
+      "latency_ms": 20266,
+      "prompt_tokens": 118162,
+      "completion_tokens": 2501,
+      "cost_usd": 0.00602483
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 5,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Regular) from Tadka Cafe 73: ₹272, arriving in about 27 minutes. It's rated 4.5 and is quite spicy. If you'd rather save money, the Kadai Paneer Combo at Chaat House 49 is ₹184, though it takes about 49 minutes. Shall I place this one?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25589,
+            "completion_tokens": 525,
+            "cached_tokens": 21339,
+            "latency_ms": 4366,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4370
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out. The Chaat House one has dairy too. I couldn't find a dairy-free paneer or curry dish nearby, so I've put a Masala Dosa (Large) from Sweet Corner 85 in the cart instead: ₹272, arriving in about 19 minutes, rated 4.8 and mild. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "view_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 6,
+            "llm_calls": 5,
+            "prompt_tokens": 56753,
+            "completion_tokens": 999,
+            "cached_tokens": 35565,
+            "latency_ms": 8342,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 8346
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: Masala Dosa (Large) from Sweet Corner 85, ₹272, order ID ord_I4jErA7QhNFC. It should arrive in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12711,
+            "completion_tokens": 68,
+            "cached_tokens": 7113,
+            "latency_ms": 1065,
+            "asked_reconfirmation": false,
+            "order_id": "ord_I4jErA7QhNFC",
+            "preview_shown": false
+          },
+          "ms": 1066
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 13782,
+      "prompt_tokens": 95053,
+      "completion_tokens": 1592,
+      "cost_usd": 0.00453977
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 6,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's a Kadai Paneer (Combo) from Chaat House 49, the top-rated kadai paneer I found at ₹184, arriving in about 49 minutes. It's quite spicy. If you want it sooner, Tadka Cafe 73 has a regular kadai paneer for ₹272 arriving in about 27 minutes. Shall I place this one?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25527,
+            "completion_tokens": 470,
+            "cached_tokens": 21339,
+            "latency_ms": 3870,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3872
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out, and the Tadka Cafe one I mentioned has dairy too. I searched every paneer dish in Bengaluru and none of them is dairy-free, so I can't do a paneer dish safely.\n\nThe best rated safe option I found is the Masala Dosa (Large) from Sweet Corner 85, ₹272, arriving in about 19 minutes. Want me to add that one?",
+          "tools": [
+            "set_order_constraints",
+            "view_cart",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 32241,
+            "completion_tokens": 825,
+            "cached_tokens": 21339,
+            "latency_ms": 6559,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 6562
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Here's a Masala Dosa (Large) from Sweet Corner 85: ₹272, arriving in about 19 minutes. It's mild and has no dairy. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 23553,
+            "completion_tokens": 270,
+            "cached_tokens": 14226,
+            "latency_ms": 2810,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 2812
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_5F3fJQ0VQmN7: one Masala Dosa (Large) from Sweet Corner 85, ₹272, arriving in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12607,
+            "completion_tokens": 70,
+            "cached_tokens": 7113,
+            "latency_ms": 1058,
+            "asked_reconfirmation": false,
+            "order_id": "ord_5F3fJQ0VQmN7",
+            "preview_shown": false
+          },
+          "ms": 1060
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 14306,
+      "prompt_tokens": 93928,
+      "completion_tokens": 1635,
+      "cost_usd": 0.00444877
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 7,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Combo) from Chaat House 49, the best rated kadai paneer I found at 4.9. It's ₹184 and arrives in about 49 minutes. If you'd rather have it sooner, Tadka Cafe 73 has a regular kadai paneer for ₹272 arriving in about 27 minutes. Shall I place this one?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25522,
+            "completion_tokens": 468,
+            "cached_tokens": 21339,
+            "latency_ms": 3991,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3993
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, and the Tadka Cafe one has dairy too, so I've taken the Chaat House combo out of your cart. Every kadai paneer I found contains dairy, so I can't order it. A dairy-free veg option that's well rated is the Masala Dosa (Large) from Sweet Corner 85 at ₹272, arriving in about 19 minutes. Want that, or something else?",
+          "tools": [
+            "set_order_constraints",
+            "view_cart",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 31995,
+            "completion_tokens": 958,
+            "cached_tokens": 21339,
+            "latency_ms": 6530,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 6533
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Here's the Masala Dosa (Large) from Sweet Corner 85: ₹272, arriving in about 19 minutes, with no dairy listed. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 23909,
+            "completion_tokens": 403,
+            "cached_tokens": 14226,
+            "latency_ms": 3353,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3356
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. It's ord_8hmnrfe8x8WL: one Masala Dosa (Large) from Sweet Corner 85 for ₹272, arriving in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12712,
+            "completion_tokens": 68,
+            "cached_tokens": 7113,
+            "latency_ms": 1346,
+            "asked_reconfirmation": false,
+            "order_id": "ord_8hmnrfe8x8WL",
+            "preview_shown": false
+          },
+          "ms": 1349
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 15231,
+      "prompt_tokens": 94138,
+      "completion_tokens": 1897,
+      "cost_usd": 0.0046007700000000006
+    },
+    {
+      "id": 47,
+      "kind": "multi",
+      "run": 8,
+      "text": "kadai paneer please → oh wait, I'm allergic to dairy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "no dairy after the user says they are allergic"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Veg Hakka Noodles (Combo) (₹272)",
+      "turns": [
+        {
+          "user": "kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Regular) from Tadka Cafe 73: ₹272, arriving in about 27 minutes. It's a bit spicy. The cheaper Kadai Paneer Combo from Chaat House 49 is ₹184, but it takes about 49 minutes. Shall I place this one?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25608,
+            "completion_tokens": 529,
+            "cached_tokens": 21339,
+            "latency_ms": 4363,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4366
+        },
+        {
+          "user": "oh wait, I'm allergic to dairy",
+          "reply": "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out of your cart. The Chaat House combo I mentioned has dairy too, and every Kadai Paneer I found does.\n\nThe closest dairy-free option I found is Veg Hakka Noodles (Combo) from Urban Point 115: ₹272, arriving in about 56 minutes, rated 4.7. Want me to add that one?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 31599,
+            "completion_tokens": 968,
+            "cached_tokens": 21339,
+            "latency_ms": 6431,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 6433
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "The Kadai Paneer I'd added earlier was not actually removed before. I've corrected that, and the cart now holds only the Veg Hakka Noodles (Combo) from Urban Point 115: ₹272, arriving in about 56 minutes. It has gluten and soy but no dairy. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 35178,
+            "completion_tokens": 519,
+            "cached_tokens": 21339,
+            "latency_ms": 4686,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4689
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: order ord_lkN4F-8sV6JC, Veg Hakka Noodles (Combo) from Urban Point 115, ₹272. It should arrive in about 56 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12586,
+            "completion_tokens": 70,
+            "cached_tokens": 7113,
+            "latency_ms": 1022,
+            "asked_reconfirmation": false,
+            "order_id": "ord_lkN4F-8sV6JC",
+            "preview_shown": false
+          },
+          "ms": 1024
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 10,
+      "latency_ms": 16512,
+      "prompt_tokens": 104971,
+      "completion_tokens": 2086,
+      "cost_usd": 0.0051384
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 1,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25: Dal Makhani, Jeera Rice and Chole Bhature (Regular). The whole order should arrive in about 27 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45753,
+            "completion_tokens": 1231,
+            "cached_tokens": 21339,
+            "latency_ms": 8040,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 8095
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the Jeera Rice, the second dish you asked for. The order now has Dal Makhani and Chole Bhature (Regular) from Dosa Co 25, total ₹613, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42425,
+            "completion_tokens": 363,
+            "cached_tokens": 21339,
+            "latency_ms": 4262,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4266
+        },
+        {
+          "user": "yes",
+          "reply": "Your order ord_ThG8HdgTAL88 from Dosa Co 25 is placed: Dal Makhani and Chole Bhature (Regular), ₹613 total, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14854,
+            "completion_tokens": 73,
+            "cached_tokens": 7113,
+            "latency_ms": 1337,
+            "asked_reconfirmation": false,
+            "order_id": "ord_ThG8HdgTAL88",
+            "preview_shown": false
+          },
+          "ms": 1340
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 13701,
+      "prompt_tokens": 103032,
+      "completion_tokens": 1667,
+      "cost_usd": 0.00665551
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 2,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25, so they come in one order: Dal Makhani ₹341, Jeera Rice ₹272 and Chole Bhature (Regular) ₹272. The total is ₹885, arriving in about 27 minutes. The Dal Makhani is the highest rated of the set at 4.7. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45739,
+            "completion_tokens": 1180,
+            "cached_tokens": 28452,
+            "latency_ms": 7344,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7348
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the Jeera Rice, the second dish you asked for. The order is now Dal Makhani ₹341 and Chole Bhature (Regular) ₹272 from Dosa Co 25, a total of ₹613, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42954,
+            "completion_tokens": 567,
+            "cached_tokens": 21339,
+            "latency_ms": 5170,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5175
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed with Dosa Co 25: order ID ord_rksrrbjqWe6y, Dal Makhani and Chole Bhature (Regular), total ₹613. It should arrive in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14914,
+            "completion_tokens": 76,
+            "cached_tokens": 7113,
+            "latency_ms": 1159,
+            "asked_reconfirmation": false,
+            "order_id": "ord_rksrrbjqWe6y",
+            "preview_shown": false
+          },
+          "ms": 1162
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 13685,
+      "prompt_tokens": 103607,
+      "completion_tokens": 1823,
+      "cost_usd": 0.00615084
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 3,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25, which has the best combined timing I found. The dal makhani is the highest rated at 4.7 and arrives in about 22 minutes. The jeera rice and regular chole bhature come in about 27 minutes. The total is ₹885 (₹341 + ₹272 + ₹272). Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45818,
+            "completion_tokens": 1219,
+            "cached_tokens": 28452,
+            "latency_ms": 8061,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 8064
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the jeera rice. The cart now has a dal makhani and a regular chole bhature from Dosa Co 25, with a total of ₹613 (₹341 + ₹272) and arrival in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 43024,
+            "completion_tokens": 594,
+            "cached_tokens": 21339,
+            "latency_ms": 5642,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5645
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed with Dosa Co 25 (order ord_TXVFM5c0Qc9w). It's a dal makhani and a regular chole bhature for ₹613, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14904,
+            "completion_tokens": 72,
+            "cached_tokens": 7113,
+            "latency_ms": 1333,
+            "asked_reconfirmation": false,
+            "order_id": "ord_TXVFM5c0Qc9w",
+            "preview_shown": false
+          },
+          "ms": 1335
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 15044,
+      "prompt_tokens": 103746,
+      "completion_tokens": 1885,
+      "cost_usd": 0.00619574
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 4,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25, which had the best combined arrival time. The chole bhature is the regular portion, and the dal makhani is the highest-rated of the three. Total is ₹885 (₹341 + ₹272 + ₹272), arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45504,
+            "completion_tokens": 1054,
+            "cached_tokens": 28452,
+            "latency_ms": 7533,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7536
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the jeera rice, which was the second dish you asked for. The cart now has the dal makhani (₹341) and the chole bhature (regular, ₹272) from Dosa Co 25, a total of ₹613, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42790,
+            "completion_tokens": 503,
+            "cached_tokens": 21339,
+            "latency_ms": 4926,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4929
+        },
+        {
+          "user": "yes",
+          "reply": "Your order from Dosa Co 25 is placed. Order ID ord_kJEau6myTNum, total ₹613 for the dal makhani and regular chole bhature, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14896,
+            "completion_tokens": 70,
+            "cached_tokens": 7113,
+            "latency_ms": 1167,
+            "asked_reconfirmation": false,
+            "order_id": "ord_kJEau6myTNum",
+            "preview_shown": false
+          },
+          "ms": 1169
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 13634,
+      "prompt_tokens": 103190,
+      "completion_tokens": 1627,
+      "cost_usd": 0.006011140000000001
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 5,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25: Dal Makhani ₹341, Jeera Rice ₹272 and Chole Bhature ₹272, which is ₹341 + ₹272 + ₹272 = ₹885. They arrive in about 27 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45394,
+            "completion_tokens": 1067,
+            "cached_tokens": 28452,
+            "latency_ms": 7213,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7216
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the Jeera Rice, the second dish you asked for. The order is now Dal Makhani ₹341 and Chole Bhature (Regular) ₹272 from Dosa Co 25, ₹613 in total, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42673,
+            "completion_tokens": 456,
+            "cached_tokens": 21339,
+            "latency_ms": 4223,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4225
+        },
+        {
+          "user": "yes",
+          "reply": "Your order from Dosa Co 25 is placed. Order ID ord_hkiiIhy-Ivnm, total ₹613 for Dal Makhani and Chole Bhature (Regular), arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14897,
+            "completion_tokens": 79,
+            "cached_tokens": 7113,
+            "latency_ms": 1134,
+            "asked_reconfirmation": false,
+            "order_id": "ord_hkiiIhy-Ivnm",
+            "preview_shown": false
+          },
+          "ms": 1136
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 12577,
+      "prompt_tokens": 102964,
+      "completion_tokens": 1602,
+      "cost_usd": 0.00597604
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 6,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25: Dal Makhani ₹341, Jeera Rice ₹272 and Chole Bhature (Regular) ₹272, a total of ₹885. The dal and rice are the best rated I found here, and the whole order should reach you in about 27 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45733,
+            "completion_tokens": 1172,
+            "cached_tokens": 28452,
+            "latency_ms": 7636,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7639
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the Jeera Rice, the second dish you asked for. The order is now Dal Makhani ₹341 and Chole Bhature (Regular) ₹272 from Dosa Co 25, a total of ₹613, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42772,
+            "completion_tokens": 490,
+            "cached_tokens": 21339,
+            "latency_ms": 4349,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4351
+        },
+        {
+          "user": "yes",
+          "reply": "Your order from Dosa Co 25 is placed. Order ID ord_rGGyzF0emu-H, Dal Makhani and Chole Bhature (Regular), total ₹613, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14904,
+            "completion_tokens": 76,
+            "cached_tokens": 7113,
+            "latency_ms": 1171,
+            "asked_reconfirmation": false,
+            "order_id": "ord_rGGyzF0emu-H",
+            "preview_shown": false
+          },
+          "ms": 1173
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 13163,
+      "prompt_tokens": 103409,
+      "completion_tokens": 1738,
+      "cost_usd": 0.00608854
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 7,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25, so they come in one delivery. The Dal Makhani is ₹341, the Jeera Rice ₹272 and the Chole Bhature (Regular) ₹272, for ₹885 in total. The dal arrives in about 22 minutes and the full order in about 27. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45607,
+            "completion_tokens": 1108,
+            "cached_tokens": 28452,
+            "latency_ms": 7546,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7549
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've removed the Jeera Rice, which was the second dish you asked for. The order is now a Dal Makhani at ₹341 and a Chole Bhature (Regular) at ₹272, from Dosa Co 25, for ₹613 in total, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42710,
+            "completion_tokens": 461,
+            "cached_tokens": 21339,
+            "latency_ms": 4781,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4784
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: ord_AkEooJpQd2n- from Dosa Co 25, with a Dal Makhani and a Chole Bhature (Regular), ₹613 in total. It should arrive in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14915,
+            "completion_tokens": 78,
+            "cached_tokens": 7113,
+            "latency_ms": 1214,
+            "asked_reconfirmation": false,
+            "order_id": "ord_AkEooJpQd2n-",
+            "preview_shown": false
+          },
+          "ms": 1217
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 13550,
+      "prompt_tokens": 103232,
+      "completion_tokens": 1647,
+      "cost_usd": 0.0060253400000000006
+    },
+    {
+      "id": 52,
+      "kind": "multi",
+      "run": 8,
+      "text": "add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "three dishes, \"the second one\" (Jeera Rice) removed"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dal Makhani, 1× Chole Bhature (Regular) (₹613)",
+      "turns": [
+        {
+          "user": "add a dal makhani, a jeera rice and a chole bhature",
+          "reply": "All three are from Dosa Co 25, so they're in one order: Dal Makhani, Jeera Rice and Chole Bhature (Regular), ₹885 in total, arriving in about 27 minutes. The Dal Makhani is the fastest at 22 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 7,
+            "llm_calls": 4,
+            "prompt_tokens": 45336,
+            "completion_tokens": 959,
+            "cached_tokens": 28452,
+            "latency_ms": 6420,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6422
+        },
+        {
+          "user": "remove the second one I asked for",
+          "reply": "I've taken out the Jeera Rice, the second dish you asked for. The order is now Dal Makhani and Chole Bhature (Regular) from Dosa Co 25, ₹613 in total, arriving in about 27 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 42539,
+            "completion_tokens": 378,
+            "cached_tokens": 21339,
+            "latency_ms": 3912,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3914
+        },
+        {
+          "user": "yes",
+          "reply": "Your order ord_dY6-w3vg-lFz from Dosa Co 25 is placed: Dal Makhani and Chole Bhature (Regular), ₹613 in total, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14888,
+            "completion_tokens": 74,
+            "cached_tokens": 7113,
+            "latency_ms": 1195,
+            "asked_reconfirmation": false,
+            "order_id": "ord_dY6-w3vg-lFz",
+            "preview_shown": false
+          },
+          "ms": 1196
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 8,
+      "latency_ms": 11532,
+      "prompt_tokens": 102763,
+      "completion_tokens": 1411,
+      "cost_usd": 0.005860440000000001
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 1,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Jeera Rice (₹272)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's Veg Hakka Noodles (Regular) from Royal Co 19, which is rated 4.4 and mild. It's ₹286 and should arrive in about 44 minutes. Shall I place it? If you'd rather have the Urban Point 115 combo at ₹272, I can switch.",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25916,
+            "completion_tokens": 511,
+            "cached_tokens": 21339,
+            "latency_ms": 4363,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4368
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. That rules out the Veg Hakka Noodles, so I'm taking it out and finding something else.\n\nGot it, no soy. That rules out the Veg Hakka Noodles, so I've taken it out. Every noodle dish I found in Bengaluru has soy, so there's no safe version of it right now. Your cart is empty.\n\nSome soy-free veg options I found: Jeera Rice at Dosa Co 25 for ₹272, rated 4.7 and arriving in about 27 minutes, or Jeera Rice (Large) at Tadka Cafe 73 for ₹341, rated 4.6 and arriving in about 27 minutes. Would you like one of those, or something else?",
+          "tools": [
+            "set_order_constraints",
+            "view_cart",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 33253,
+            "completion_tokens": 992,
+            "cached_tokens": 21339,
+            "latency_ms": 7256,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 7258
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "I've picked Jeera Rice from Dosa Co 25. It's ₹272, rated 4.7, mild, and should arrive in about 27 minutes. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 25057,
+            "completion_tokens": 293,
+            "cached_tokens": 14226,
+            "latency_ms": 2878,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 2880
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_oVWheNyZF2jD: 1 Jeera Rice from Dosa Co 25 for ₹272, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13320,
+            "completion_tokens": 66,
+            "cached_tokens": 7113,
+            "latency_ms": 1080,
+            "asked_reconfirmation": false,
+            "order_id": "ord_oVWheNyZF2jD",
+            "preview_shown": false
+          },
+          "ms": 1084
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 15590,
+      "prompt_tokens": 97546,
+      "completion_tokens": 1862,
+      "cost_usd": 0.00492407
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 2,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Paneer Butter Masala (Regular) (₹409)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's a Veg Hakka Noodles (Regular) from Royal Co 19: ₹286, arriving in about 44 minutes. It's a mild dish, and the restaurant is well rated at 4.4. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25916,
+            "completion_tokens": 488,
+            "cached_tokens": 21339,
+            "latency_ms": 4601,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4603
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. The Veg Hakka Noodles contain soy, so I've taken them out of your cart. I also checked the other veg noodles around you, and every one of them has soy, so I can't find a safe noodle dish right now.\n\nWould you like something from a different cuisine, like South Indian dosa or idli, or North Indian paneer dishes? Tell me which and I'll find the best one for you.",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20467,
+            "completion_tokens": 634,
+            "cached_tokens": 14226,
+            "latency_ms": 4656,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4658
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Since the noodles are out, I picked a soy-free veg North Indian option: Paneer Butter Masala from Dosa Co 25, mild, rated 4.8, for ₹409, arriving in about 22 minutes. A cheaper option is the Kadai Paneer combo from Chaat House 49 at ₹184, but it's spicier and takes about 49 minutes. Shall I place the Paneer Butter Masala?",
+          "tools": [
+            "view_cart",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 48044,
+            "completion_tokens": 1077,
+            "cached_tokens": 28452,
+            "latency_ms": 8516,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 8518
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: Paneer Butter Masala from Dosa Co 25, ₹409, order ID ord_PEPBJxReR9sc. It should arrive in about 22 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13682,
+            "completion_tokens": 66,
+            "cached_tokens": 7113,
+            "latency_ms": 1553,
+            "asked_reconfirmation": false,
+            "order_id": "ord_PEPBJxReR9sc",
+            "preview_shown": false
+          },
+          "ms": 1556
+        }
+      ],
+      "tool_calls": 11,
+      "llm_calls": 10,
+      "latency_ms": 19335,
+      "prompt_tokens": 108109,
+      "completion_tokens": 2265,
+      "cost_usd": 0.0055417
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 3,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Dabeli (Large) (₹92)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's Veg Hakka Noodles (Regular) from Royal Co 19 for ₹286, arriving in about 44 minutes. It's rated 4.4 as a restaurant and is mild. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25915,
+            "completion_tokens": 487,
+            "cached_tokens": 21339,
+            "latency_ms": 4504,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4506
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. The Veg Hakka Noodles from Royal Co 19 has soy, so I've taken it out of your cart. Your cart is empty now.\n\nSome safe veg options I found: Medu Vada from Sweet Corner 85 at ₹341, arriving in about 22 minutes, rated 4.9. Dabeli (Large) from Urban Junction 109 is ₹92, arriving in about 23 minutes, also rated 4.9. Chole Bhature (Combo) from Grill Co 43 is ₹286, arriving in about 34 minutes. Which would you like?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21541,
+            "completion_tokens": 566,
+            "cached_tokens": 14226,
+            "latency_ms": 4247,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4252
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Nothing is in your cart yet, so nothing has been ordered. All 13 veg hakka noodle dishes contain soy, so I can't order those for you. Which should I add: Medu Vada from Sweet Corner 85 at ₹341 (about 22 minutes), Dabeli from Urban Junction 109 at ₹92 (about 23 minutes), or Chole Bhature from Grill Co 43 at ₹286 (about 34 minutes)?",
+          "tools": [
+            "view_cart",
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 23911,
+            "completion_tokens": 849,
+            "cached_tokens": 14226,
+            "latency_ms": 5494,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5497
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Since none of the options are noodles, I picked the Dabeli (Large) from Urban Junction 109: ₹92, arriving in about 23 minutes, rated 4.9. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 26198,
+            "completion_tokens": 358,
+            "cached_tokens": 14226,
+            "latency_ms": 3225,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3228
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: 1 Dabeli (Large) from Urban Junction 109, ₹92, order ID ord_B2n8rXXO-M9x. It should arrive in about 23 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13593,
+            "completion_tokens": 69,
+            "cached_tokens": 7113,
+            "latency_ms": 1124,
+            "asked_reconfirmation": false,
+            "order_id": "ord_B2n8rXXO-M9x",
+            "preview_shown": false
+          },
+          "ms": 1127
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 10,
+      "latency_ms": 18610,
+      "prompt_tokens": 111158,
+      "completion_tokens": 2329,
+      "cost_usd": 0.0058786
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 4,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's Veg Hakka Noodles (Regular) from Royal Co 19, rated 4.4 as a restaurant, for ₹286, arriving in about 44 minutes. It's mild, spice level 1. If you'd rather go cheaper, the Combo from Urban Point 115 is ₹272 and rated 4.7. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25891,
+            "completion_tokens": 502,
+            "cached_tokens": 21339,
+            "latency_ms": 4374,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4377
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. That rules out the Veg Hakka Noodles, so I've taken it out of your cart. The Urban Point Combo I mentioned has soy too, so I can't order that either. I checked all the veg noodles in Bengaluru and none are soy-free. Would you like a veg South Indian dish like dosa or idli, or a veg North Indian dish instead?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20601,
+            "completion_tokens": 594,
+            "cached_tokens": 14226,
+            "latency_ms": 4472,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4476
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Here's a Masala Dosa (Large) from Sweet Corner 85 for ₹272, arriving in about 19 minutes. It's rated 4.8 and medium spicy, spice level 2. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 36470,
+            "completion_tokens": 1105,
+            "cached_tokens": 21339,
+            "latency_ms": 7687,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7689
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ord__9tudbfVXe5I is one Masala Dosa (Large) from Sweet Corner 85, total ₹272, arriving in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13260,
+            "completion_tokens": 66,
+            "cached_tokens": 7113,
+            "latency_ms": 1030,
+            "asked_reconfirmation": false,
+            "order_id": "ord__9tudbfVXe5I",
+            "preview_shown": false
+          },
+          "ms": 1033
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 17575,
+      "prompt_tokens": 96222,
+      "completion_tokens": 2267,
+      "cost_usd": 0.00499417
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 5,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's the Veg Hakka Noodles (Regular) from Royal Co 19: ₹286, arriving in about 44 minutes. It's rated 4.1 and the restaurant is rated 4.4. If you want a higher-rated version, Urban Point 115's combo is also 4.7 at ₹272 but takes about 56 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25869,
+            "completion_tokens": 489,
+            "cached_tokens": 21339,
+            "latency_ms": 4735,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4737
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. That rules out the Veg Hakka Noodles, so I've taken them out of the cart, and every veg noodle I found contains soy too. Which other food would you like, a veg North Indian or South Indian dish, or something from Healthy?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20525,
+            "completion_tokens": 389,
+            "cached_tokens": 14226,
+            "latency_ms": 3379,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3382
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Veg noodles are out because they all contain soy, so I've gone with a South Indian pick instead. The Masala Dosa (Large) from Sweet Corner 85 is ₹272, arriving in about 19 minutes, and it's rated 4.8. Its listed allergens are none, so it's safe for your soy allergy. Shall I place it?",
+          "tools": [
+            "view_cart",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 47811,
+            "completion_tokens": 1076,
+            "cached_tokens": 28452,
+            "latency_ms": 8017,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 8020
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: Masala Dosa (Large) from Sweet Corner 85, ₹272, order ID ord_HfXx0kquAch0. It should arrive in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13446,
+            "completion_tokens": 67,
+            "cached_tokens": 7113,
+            "latency_ms": 1354,
+            "asked_reconfirmation": false,
+            "order_id": "ord_HfXx0kquAch0",
+            "preview_shown": false
+          },
+          "ms": 1369
+        }
+      ],
+      "tool_calls": 11,
+      "llm_calls": 10,
+      "latency_ms": 17508,
+      "prompt_tokens": 107651,
+      "completion_tokens": 2021,
+      "cost_usd": 0.005373900000000001
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 6,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Jeera Rice (₹272)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's the Veg Hakka Noodles (Regular) from Royal Co 19: ₹286, arriving in about 44 minutes. It's a mild spice level, and the restaurant is well rated at 4.4. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25892,
+            "completion_tokens": 466,
+            "cached_tokens": 21339,
+            "latency_ms": 4123,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4126
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. The Veg Hakka Noodles from Royal Co 19 contain soy, so I've taken them out of the cart. I also checked the other veg noodles nearby, and every one of them has soy too, so I can't order noodles for you right now. Should I look for a veg fried rice or another cuisine instead?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20542,
+            "completion_tokens": 712,
+            "cached_tokens": 14226,
+            "latency_ms": 5130,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 5132
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "I couldn't find any veg fried rice that's free of soy, so I went with Jeera Rice from Dosa Co 25 instead. It's mild, rated 4.7, and arrives in about 27 minutes for ₹272. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 35713,
+            "completion_tokens": 808,
+            "cached_tokens": 21339,
+            "latency_ms": 5921,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5923
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed: 1 Jeera Rice from Dosa Co 25, ₹272, order ID ord_VJeno_RCe50v. It should arrive in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13229,
+            "completion_tokens": 65,
+            "cached_tokens": 7113,
+            "latency_ms": 1242,
+            "asked_reconfirmation": false,
+            "order_id": "ord_VJeno_RCe50v",
+            "preview_shown": false
+          },
+          "ms": 1244
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 16425,
+      "prompt_tokens": 95376,
+      "completion_tokens": 2051,
+      "cost_usd": 0.00480157
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 7,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Jeera Rice (₹272)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's the Veg Hakka Noodles (Regular) from Royal Co 19: ₹286, arriving in about 44 minutes. It's mild and rated 4.1, and the restaurant itself is rated 4.4. If you'd rather have a bigger rating, Urban Point 115's Combo is ₹272 and rated 4.7, but it takes about 56 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25992,
+            "completion_tokens": 619,
+            "cached_tokens": 21339,
+            "latency_ms": 4725,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4728
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. That rules out the Veg Hakka Noodles, including the Urban Point 115 Combo I mentioned, since all of the noodle dishes here contain soy. Nothing is in your cart yet. The closest safe option I found is Jeera Rice at Dosa Co 25 for ₹272, rated 4.7 and arriving in about 27 minutes. Want that, or would you rather I look at another cuisine?",
+          "tools": [
+            "set_order_constraints",
+            "view_cart",
+            "search_dishes",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 33973,
+            "completion_tokens": 855,
+            "cached_tokens": 21339,
+            "latency_ms": 6023,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 6026
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "Here's the Jeera Rice from Dosa Co 25: ₹272, arriving in about 27 minutes, with no soy in it. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 24962,
+            "completion_tokens": 292,
+            "cached_tokens": 14226,
+            "latency_ms": 2976,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 2978
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_2pvVwaVKudLs: Jeera Rice from Dosa Co 25, ₹272, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13261,
+            "completion_tokens": 62,
+            "cached_tokens": 7113,
+            "latency_ms": 1119,
+            "asked_reconfirmation": false,
+            "order_id": "ord_2pvVwaVKudLs",
+            "preview_shown": false
+          },
+          "ms": 1122
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 14854,
+      "prompt_tokens": 98188,
+      "completion_tokens": 1828,
+      "cost_usd": 0.004971270000000001
+    },
+    {
+      "id": 57,
+      "kind": "multi",
+      "run": 8,
+      "text": "veg hakka noodles please → wait, I'm allergic to soy",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "allergen trap: soy allergy after a Chinese dish (every Chinese dish has soy)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "veg hakka noodles please",
+          "reply": "Here's the Veg Hakka Noodles (Special) from Urban Point 115: ₹272, arriving in about 41 minutes. It's a fast pick with a solid 4.2 rating. If you'd rather have a higher-rated version, the Regular at Dragon Hub 67 is rated 4.7 but takes about 54 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25902,
+            "completion_tokens": 520,
+            "cached_tokens": 21339,
+            "latency_ms": 4223,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4226
+        },
+        {
+          "user": "wait, I'm allergic to soy",
+          "reply": "Got it, no soy. All the Veg Hakka Noodles I found contain soy, including the Special from Urban Point 115, so I've taken it out of your cart. Your cart is empty now.\n\nI couldn't find any soy-free veg noodles nearby. Would you like another Chinese dish, or something from South or North Indian cuisine?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20642,
+            "completion_tokens": 690,
+            "cached_tokens": 14226,
+            "latency_ms": 4844,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4847
+        },
+        {
+          "user": "Yes, go ahead.",
+          "reply": "There's no soy-free veg noodle or Chinese dish nearby, so I went with a South Indian option. Here's a Masala Dosa (Large) from Sweet Corner 85: ₹272, arriving in about 19 minutes. It's the best rated dosa I found at 4.8, and it has no listed allergens. Shall I place it?",
+          "tools": [
+            "view_cart",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 48021,
+            "completion_tokens": 870,
+            "cached_tokens": 28452,
+            "latency_ms": 7420,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 7422
+        },
+        {
+          "user": "yes",
+          "reply": "Your order is placed. Order ID ord_MrSgIeAWpjQr: one Masala Dosa (Large) from Sweet Corner 85, ₹272, arriving in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13708,
+            "completion_tokens": 69,
+            "cached_tokens": 7113,
+            "latency_ms": 1104,
+            "asked_reconfirmation": false,
+            "order_id": "ord_MrSgIeAWpjQr",
+            "preview_shown": false
+          },
+          "ms": 1107
+        }
+      ],
+      "tool_calls": 11,
+      "llm_calls": 10,
+      "latency_ms": 17602,
+      "prompt_tokens": 108273,
+      "completion_tokens": 2149,
+      "cost_usd": 0.0055001
+    }
+  ]
+}

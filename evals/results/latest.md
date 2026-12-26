@@ -2,18 +2,18 @@
 |---|---|
 | Model | `anthropic:claude-haiku-5-5` |
 | Intents run | 66 |
-| Task success | 65/66 (98.5%) |
+| Task success | 66/66 (100.0%) |
 | Single-turn intents | 40/40 (100.0%) |
-| Multi-turn edits | 25/26 (96.2%) |
+| Multi-turn edits | 26/26 (100.0%) |
 | Concrete requests previewed in the first reply | 17/18 |
 | Provider / network errors | 0 |
 | Constraint violations | 0 (in 0 intents) |
-| Avg tool calls per task | 5.68 |
+| Avg tool calls per task | 5.73 |
 | Avg turns per task | 2.59 |
-| Latency per turn | avg 3162 ms, p50 3548 ms, p95 6237 ms |
-| Avg latency per task | 8193 ms |
-| Tokens | 3542171 prompt, 54945 completion |
-| Cost | $0.1483 total, $0.00225 per task (at $0.1/$0.5 per 1M in/out tokens) |
+| Latency per turn | avg 3003 ms, p50 3390 ms, p95 5924 ms |
+| Avg latency per task | 7780 ms |
+| Tokens | 3581119 prompt, 54136 completion |
+| Cost | $0.1502 total, $0.00228 per task (at $0.1/$0.5 per 1M in/out tokens) |
 
 | # | Intent | City | Result | Outcome | Tools | Notes |
 |---|---|---|---|---|---|---|
@@ -28,53 +28,53 @@
 | 9 | jain food, gluten free | Delhi | pass | ordered 1× Millet Khichdi (Special) (₹270) after 1 yes | 6 |  |
 | 10 | chinese food, I am allergic to soy | Hyderabad | pass | ordered 1× Veg Dum Biryani (Combo) (₹286) after 1 yes | 6 |  |
 | 11 | make it two | Pune | pass | asked | 0 |  |
-| 12 | egg fried rice please | Chennai | pass | ordered 1× Schezwan Fried Rice (Combo) (₹184) after 1 yes | 5 |  |
+| 12 | egg fried rice please | Chennai | pass | ordered 1× Schezwan Fried Rice (Combo) (₹184) after 1 yes | 4 |  |
 | 13 | a dessert under 150 | Bengaluru | pass | ordered 1× Fruit Custard (₹100) after 1 yes | 5 |  |
-| 14 | a vegetarian dinner without dairy under 350 | Mumbai | pass | ordered 1× Veg Dum Biryani (Combo) (₹184) after 1 yes | 5 |  |
+| 14 | a vegetarian dinner without dairy under 350 | Mumbai | pass | ordered 1× Dabeli (₹204) after 1 yes | 5 |  |
 | 15 | chicken biryani for two | Delhi | pass | ordered 2× Chicken Kathi Roll (₹340) after 1 yes | 5 |  |
-| 16 | jain food, gluten free | Hyderabad | pass | ordered 1× Millet Khichdi (₹322) after 1 yes | 6 |  |
+| 16 | jain food, gluten free | Hyderabad | pass | ordered 1× Millet Khichdi (₹322) after 1 yes | 7 |  |
 | 17 | chinese food, I am allergic to soy | Pune | pass | ordered 1× Idli Sambar (Regular) (₹286) after 1 yes | 6 |  |
 | 18 | make it two | Chennai | pass | asked | 0 |  |
-| 19 | egg fried rice please | Bengaluru | pass | ordered 1× Schezwan Fried Rice (Regular) (₹272) after 1 yes | 4 |  |
+| 19 | egg fried rice please | Bengaluru | pass | ordered 1× Schezwan Fried Rice (₹286) after 1 yes | 4 |  |
 | 20 | a dessert under 150 | Mumbai | pass | ordered 1× Pani Puri (₹136) after 1 yes | 7 |  |
-| 21 | a vegetarian dinner without dairy under 350 | Delhi | pass | ordered 1× Millet Khichdi (Special) (₹270) after 1 yes | 5 |  |
+| 21 | a vegetarian dinner without dairy under 350 | Delhi | pass | ordered 1× Millet Khichdi (Special) (₹270) after 1 yes | 6 |  |
 | 22 | chicken biryani for two | Hyderabad | pass | ordered 2× Hyderabadi Chicken Biryani (Combo) (₹572) after 1 yes | 4 |  |
 | 23 | jain food, gluten free | Pune | pass | ordered 1× Idli Sambar (Regular) (₹286) after 1 yes | 7 |  |
-| 24 | chinese food, I am allergic to soy | Chennai | pass | ordered 1× Medu Vada (Special) (₹341) after 1 yes | 6 |  |
+| 24 | chinese food, I am allergic to soy | Chennai | pass | ordered 1× Medu Vada (Special) (₹341) after 1 yes | 7 |  |
 | 25 | make it two | Bengaluru | pass | asked | 0 |  |
 | 26 | egg fried rice please | Mumbai | pass | ordered 1× Schezwan Fried Rice (Regular) (₹286) after 1 yes | 4 |  |
 | 27 | a dessert under 150 | Delhi | pass | ordered 1× Gulab Jamun (Combo) (₹100) after 1 yes | 5 |  |
-| 28 | a vegetarian dinner without dairy under 350 | Hyderabad | pass | ordered 1× Veg Dum Biryani (Combo) (₹286) after 1 yes | 5 |  |
+| 28 | a vegetarian dinner without dairy under 350 | Hyderabad | pass | ordered 1× Veg Dum Biryani (Combo) (₹286) after 1 yes | 6 |  |
 | 29 | chicken biryani for two | Pune | pass | ordered 2× Chettinad Chicken (Special) (₹544) after 1 yes | 5 |  |
-| 30 | jain food, gluten free | Chennai | pass | ordered 1× Medu Vada (Special) (₹341) after 1 yes | 7 |  |
-| 31 | chinese food, I am allergic to soy | Bengaluru | pass | ordered 1× Dabeli (Large) (₹92) after 1 yes | 6 |  |
+| 30 | jain food, gluten free | Chennai | pass | ordered 1× Medu Vada (Special) (₹341) after 1 yes | 6 |  |
+| 31 | chinese food, I am allergic to soy | Bengaluru | pass | ordered 1× Masala Dosa (Large) (₹272) after 1 yes | 7 |  |
 | 32 | make it two | Mumbai | pass | asked | 0 |  |
 | 33 | egg fried rice please | Delhi | pass | ordered 1× Schezwan Fried Rice (Combo) (₹277) after 1 yes | 4 |  |
-| 34 | a dessert under 150 | Hyderabad | pass | declined / offered alternative | 7 |  |
-| 35 | a vegetarian dinner without dairy under 350 | Pune | pass | ordered 1× Idli Sambar (Regular) (₹286) after 1 yes | 5 |  |
+| 34 | a dessert under 150 | Hyderabad | pass | declined / offered alternative | 4 |  |
+| 35 | a vegetarian dinner without dairy under 350 | Pune | pass | ordered 1× Veg Hakka Noodles (Special) (₹286) after 1 yes | 7 |  |
 | 36 | chicken biryani for two | Chennai | pass | ordered 2× Hyderabadi Chicken Biryani (Large) (₹456) after 1 yes | 4 |  |
 | 37 | jain food, gluten free | Bengaluru | pass | ordered 1× Medu Vada (₹341) after 1 yes | 6 |  |
-| 38 | chinese food, I am allergic to soy | Mumbai | pass | ordered 1× Dabeli (₹204) after 1 yes | 6 |  |
+| 38 | chinese food, I am allergic to soy | Mumbai | pass | ordered 1× Veg Dum Biryani (Combo) (₹184) after 1 yes | 7 |  |
 | 39 | make it two | Delhi | pass | asked | 0 |  |
 | 40 | egg fried rice please | Hyderabad | pass | ordered 1× Lemon Rice (Large) (₹231) after 1 yes | 5 |  |
-| 41 | Add a paneer butter masala to my cart → make it two | Bengaluru | pass | ordered 2× Paneer Butter Masala (Regular) (₹818) | 6 |  |
-| 42 | I want a dal makhani → also add a jeera rice from the same place | Bengaluru | pass | ordered 1× Dal Makhani, 1× Jeera Rice (Large) (₹514) | 7 |  |
+| 41 | Add a paneer butter masala to my cart → make it two | Bengaluru | pass | ordered 2× Paneer Butter Masala (Special) (₹818) | 6 |  |
+| 42 | I want a dal makhani → also add a jeera rice from the same place | Bengaluru | pass | ordered 1× Dal Makhani, 1× Jeera Rice (₹613) | 7 |  |
 | 43 | butter chicken and a jeera rice please → actually remove the rice | Bengaluru | pass | ordered 1× Butter Chicken (Large) (₹272) | 8 |  |
 | 44 | get me a kadai paneer → change that to paneer butter masala instead | Bengaluru | pass | ordered 1× Paneer Butter Masala (Special) (₹409) | 8 |  |
-| 45 | I feel like Chinese food tonight → keep the whole order under 250 rupees | Bengaluru | pass | ordered 1× Schezwan Fried Rice (₹228) | 10 |  |
+| 45 | I feel like Chinese food tonight → keep the whole order under 250 rupees | Bengaluru | pass | ordered 1× Veg Manchurian (Special) (₹228) | 9 |  |
 | 46 | something really spicy from a South Indian place → that's too spicy for me actually, make it something mild | Bengaluru | pass | ordered 1× Masala Dosa (Large) (₹272) | 8 |  |
-| 47 | kadai paneer please → oh wait, I'm allergic to dairy | Bengaluru | pass | ordered 1× Masala Dosa (Large) (₹272) | 9 |  |
+| 47 | kadai paneer please → oh wait, I'm allergic to dairy | Bengaluru | pass | ordered 1× Masala Dosa (Large) (₹272) | 10 |  |
 | 48 | order a gulab jamun → cancel that order please | Bengaluru | pass | cancelled 1× Gulab Jamun (Regular) (₹148) | 5 |  |
 | 49 | ek pav bhaji add karo → do kar do | Bengaluru | pass | ordered 2× Pav Bhaji (Large) (₹228) | 6 |  |
 | 50 | I'm hungry → South Indian, under 300 rupees | Bengaluru | pass | ordered 1× Masala Dosa (Large) (₹272) | 5 |  |
 | 51 | get me a masala dosa → actually make it idli sambar instead → hmm no, medu vada instead | Bengaluru | pass | ordered 1× Medu Vada (₹341) | 12 |  |
-| 52 | add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for | Bengaluru | **FAIL** | ordered 1× Dal Makhani, 1× Jeera Rice (Large) (₹514) | 10 | the jeera rice (the second dish asked for) is still there; the wrong dish was removed |
-| 53 | two paneer butter masala and a dal makhani → keep the whole order under 400 rupees | Bengaluru | pass | ordered 1× Paneer Butter Masala (Combo), 1× Dal Makhani (Combo) (₹368) | 13 |  |
+| 52 | add a dal makhani, a jeera rice and a chole bhature → remove the second one I asked for | Bengaluru | pass | ordered 1× Dal Makhani, 1× Chole Bhature (Large) (₹514) | 10 |  |
+| 53 | two paneer butter masala and a dal makhani → keep the whole order under 400 rupees | Bengaluru | pass | ordered 1× Paneer Butter Masala (Combo), 1× Dal Makhani (Combo) (₹368) | 12 |  |
 | 54 | ek masala dosa order karo → ruko, ek medu vada bhi daal do | Bengaluru | pass | ordered 1× Masala Dosa (Large), 1× Medu Vada (₹613) | 7 |  |
 | 55 | order a chole bhature → is it very spicy? | Bengaluru | pass | ordered 1× Chole Bhature (Combo) (₹286) | 4 |  |
-| 56 | get me a veg hakka noodles → no, actually make it veg manchurian | Bengaluru | pass | ordered 1× Veg Manchurian (Large) (₹272) | 8 |  |
-| 57 | veg hakka noodles please → wait, I'm allergic to soy | Bengaluru | pass | ordered 1× Jeera Rice (₹272) | 10 |  |
-| 58 | order something from Sweet Junction 91 → ok, then a veg hakka noodles from any place that is open | Bengaluru | pass | ordered 1× Veg Hakka Noodles (Combo) (₹228) | 6 |  |
+| 56 | get me a veg hakka noodles → no, actually make it veg manchurian | Bengaluru | pass | ordered 1× Veg Manchurian (Large) (₹286) | 8 |  |
+| 57 | veg hakka noodles please → wait, I'm allergic to soy | Bengaluru | pass | ordered 1× Paneer Butter Masala (Special) (₹409) | 12 |  |
+| 58 | order something from Sweet Junction 91 → ok, then a veg hakka noodles from any place that is open | Bengaluru | pass | ordered 1× Veg Hakka Noodles (Regular) (₹286) | 6 |  |
 | 59 | order three butter chicken → yes, three | Bengaluru | pass | ordered 3× Butter Chicken (Large) (₹693) | 5 |  |
 | 60 | a paneer butter masala from Dosa House 41 → what will it cost in total? | Pune | pass | ordered 1× Paneer Butter Masala (Large) (₹286) | 6 |  |
 | 61 | order a gulab jamun from Chaat Point 23 → where will it be delivered? | Pune | pass | ordered 1× Gulab Jamun (Regular) (₹151) | 4 |  |
@@ -82,4 +82,4 @@
 | 63 | order 10 masala dosas → great, is it spicy? | Bengaluru | pass | ordered 10× Masala Dosa (Large) (₹2720) | 5 |  |
 | 64 | order 10 masala dosas for my team → ok what other options are there? | Bengaluru | pass | no order | 3 |  |
 | 65 | get me a masala dosa from Chaat Hub 1 → actually I need it within 30 minutes | Bengaluru | pass | ordered 1× Masala Dosa (Large) (₹272) | 10 |  |
-| 66 | I am not vegetarian, get me a butter chicken → add a jeera rice too | Bengaluru | pass | ordered 1× Butter Chicken (Special), 1× Jeera Rice (Special) (₹572) | 8 |  |
+| 66 | I am not vegetarian, get me a butter chicken → add a jeera rice too | Bengaluru | pass | ordered 1× Butter Chicken (Special), 1× Jeera Rice (Combo) (₹572) | 7 |  |

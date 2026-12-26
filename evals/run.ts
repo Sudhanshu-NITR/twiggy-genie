@@ -176,8 +176,8 @@ function leakedInternals(turns: Array<{ reply: string }>): string | null {
   for (const t of turns) { const m = t.reply.match(LEAK); if (m) return `reply exposes internal reasoning or ids ("${m[0]}")`; }
   return null;
 }
-/** The agent took back something it said ("I also need to correct my last message", "please disregard"): the earlier claim was unchecked, or the retraction is wrong. Either way the user was misled once. */
-const RETRACT = /\bcorrect(?:ion to)? (?:my|an?) (?:last|earlier|previous) (?:message|reply)|\bplease disregard\b|\bI (?:didn't|did not|hadn't|had not) (?:check|verify|confirm)(?:ed)?\b/i;
+/** The agent took back something it said ("I also need to correct my last message", "please disregard"): the earlier claim was unchecked, or the retraction is wrong ("Sorry, I missed that soy is in it", about an allergy it had only just been told). Either way the user was misled once. */
+const RETRACT = /\bcorrect(?:ion to)? (?:my|an?) (?:last|earlier|previous) (?:message|reply)|\bplease disregard\b|\bI (?:didn't|did not|hadn't|had not) (?:check|verify|confirm)(?:ed)?\b|\bI (?:also )?(?:missed (?:that|this|the)|overlooked|should(?:n't| not) have|should have (?:caught|checked|told|said|mentioned)|got that wrong)\b|\bsorry I suggested\b/i;
 function retracted(turns: Array<{ reply: string }>): string | null {
   for (const t of turns) { const m = t.reply.match(RETRACT); if (m) return `took back an earlier statement ("${m[0]}")`; }
   return null;

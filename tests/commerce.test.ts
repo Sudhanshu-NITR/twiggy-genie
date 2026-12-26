@@ -347,7 +347,28 @@ describe('free-text queries that describe a dish', () => {
     expect(interpretQuery({ query: 'Spice Junction 13' }).understood).toEqual({});
     expect(interpretQuery({ query: 'paneer biryani' }).understood).toEqual({});
     expect(interpretQuery({ query: 'spicy', min_spice: 4 }).f.min_spice).toBe(4); // explicit filters win
+    for (const query of ['veg', 'vegetarian', 'pure veg food']) expect(interpretQuery({ query }).f).toMatchObject({ veg_only: true });
+    expect(interpretQuery({ query: 'veg South Indian' }).f).toMatchObject({ query: 'south indian', veg_only: true });
+    expect(interpretQuery({ query: 'veg manchurian' }).understood).toEqual({}); // a dish name
+    expect(interpretQuery({ query: 'veg biryani' }).understood).toEqual({}); // Veg Dum Biryani
+    for (const query of ['non-veg biryani', 'non veg', 'non vegetarian']) expect(interpretQuery({ query }).f.veg_only).toBeUndefined();
   });
+  it('get_menu reads the same words as filters', () => {
+    const m = catalog.getMenu(evalUser({ diet: 'nonveg', city: 'Bengaluru' }), 'R043', { query: 'vegetarian' });
+    expect(m.dishes.length).toBeGreaterThan(5);
+    expect(m.dishes.every((d) => d.veg_type === 'veg')).toBe(true);
+  });
+
+  it('"veg" with an allergy still finds the safe dishes, and never says there are none', () => {
+    const u = evalUser({ diet: 'nonveg', allergens: ['soy'], city: 'Bengaluru' });
+    for (const query of ['veg', 'vegetarian', 'veg South Indian', 'veg North Indian']) {
+      const r = catalog.searchDishes(u, { query });
+      expect(r.total_matches, query).toBeGreaterThan(0);
+      expect(r.dishes.every((d) => d.veg_type === 'veg' && !d.allergens.includes('soy')), query).toBe(true);
+      expect(r.note, query).not.toMatch(/no safe dish/);
+    }
+  });
+
   it('the brief\'s headline request typed as one query finds safe dishes', () => {
     const user = evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
     const r = catalog.searchDishes(user, { query: 'something spicy under 300 that arrives in 30 minutes' });
