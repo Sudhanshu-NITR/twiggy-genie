@@ -3,6 +3,7 @@ import { OrdersPage } from './Orders';
 import { api, go, rupees, type Cart, type Group, type Meta, type Order, type Preview, type Usuals, type User } from './api';
 import { Chat, type ChatHandle, type Suggest } from './Chat';
 import { DIET, allergen } from './copy';
+import { ConnectPage } from './Connect';
 import { DevConsole } from './Dev';
 import { GroupPage, GuestPage } from './Group';
 import { Landing } from './Landing';
@@ -32,6 +33,7 @@ export function App() {
   if (guest) return <GuestPage code={guest[1]!} />;
   if (user === undefined) return <div className="min-h-screen grid place-items-center text-mute font-semibold">Setting the table…</div>;
   const logout = async (then = '/') => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); setUser(null); go(then); };
+  if (path === '/connect') return <ConnectPage user={user} onAuthed={setUser} onSwitch={() => logout(location.pathname + location.search)} />;
   const isDev = path.startsWith('/dev');
   if (user === null) {
     const enter = (u: User) => { setUser(u); go(isDev ? '/dev' : '/'); };

@@ -40,7 +40,7 @@ The important property: **there is exactly one path to the data, and every rule 
 | Domain | `src/domain/*` | Pure rules: diet and allergen checks, untrusted-text sanitiser, distance and travel time, error codes. No I/O. |
 | Services | `src/services/*` | Auth and tokens, catalogue search, cart and constraints, preview/place, orders and simulator, groups, weather. Owns all SQL. |
 | MCP | `src/mcp/*` | Zod input and output schemas, tool descriptions, one `McpServer` per authenticated request. |
-| HTTP | `src/http/app.ts` | REST routes, cookie sessions, SSE, `/mcp` mount, rate limits, static web app. |
+| HTTP | `src/http/app.ts`, `src/http/oauth.ts` | REST routes, cookie sessions, SSE, `/mcp` mount, OAuth endpoints, rate limits, static web app. |
 | Genie | `src/genie/*` | Turn loop, code-level gates, NLU guards, prompt and state block, LLM clients (`llm-anthropic.ts` on the Anthropic SDK; `llm.ts` for OpenAI-compatible APIs). |
 | Web | `web/src/*` | Bento UI built from `design/` (light and dark themes via `tokens-v2.css`, dish photos in `web/public/dishes/` keyed by dish name, restaurant results as tappable rows): chat hero tile, mode-dependent side tiles, profile, group pages, and the `/dev` console. Customer copy lives in `copy.ts`; raw traces are shown only in `/dev`. |
 | Roles | `users.role`, `src/services/auth.ts`, `requireDeveloper` | `customer` or `developer`. Developer accounts (and 3-day guest developers) reach `/dev` and `/api/dev/*`; customers are refused before a session is created. The eval token endpoint stays public. |
@@ -52,7 +52,8 @@ SQLite through Node's built-in `node:sqlite`. Schema in `src/db/schema.ts`.
 
 ```
 users(id, email?, password_hash?, name, diet, allergens[], budget?, city, address, lat, lng, is_eval)
-auth_tokens(token_hash PK, user_id → users, kind session|api|eval, expires_at, last_used_at)
+auth_tokens(token_hash PK, user_id → users, kind session|api|eval, expires_at, last_used_at, grant_id?)
+oauth_clients(id, name, redirect_uris[]), oauth_requests(id, client_id, code_challenge, …), oauth_codes(code_hash, user_id, …, grant_id?), oauth_grants(id, client_id, user_id, refresh_hash, previous_hash, …)
 restaurants(id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)
 dishes(id, restaurant_id → restaurants, name, veg_type, jain_friendly, spice_level, allergens[], price, prep_minutes, rating)
 carts(user_id PK → users, restaurant_id?, constraints{})          one open cart per user, one restaurant per cart
@@ -68,6 +69,23 @@ group_orders(code, host_user_id, restaurant_id, status, cancelled_at), group_ite
 **Isolation.** Every user-owned table has `user_id`, and every service function takes the authenticated `User` and filters on it. Lookups by id (`orders`, `confirmations`) are `WHERE id = ? AND user_id = ?`, so another user's id is indistinguishable from a missing one; there is no "forbidden" answer to probe.
 
 **Auth.** Passwords are scrypt-hashed with a per-user salt and compared in constant time; login does the same work for unknown emails. Tokens are 256 random bits; only their SHA-256 is stored. The web app uses an `HttpOnly`, `SameSite=Lax` cookie (plus an Origin check on writes); MCP and API clients use `Authorization: Bearer`. A bearer token can shop within the user's rules but not change them: editing the profile and managing tokens need the session cookie, so an assistant that has been talked into something cannot remove an allergen first. Auth endpoints are rate limited.
+
+### Signing in from an assistant (OAuth)
+
+A pasted token suits a test harness, not a person. With OAuth, someone adds the server's address to Claude, signs in on a Twiggy page and presses Allow.
+
+1. `/mcp` without a valid token answers 401, as it always did. Its `WWW-Authenticate` header now also says where the metadata is.
+2. The client reads the metadata, registers itself and opens `/oauth/authorize`. The request is stored and the browser goes to `/connect`, which shows the app's name, **the address the answer goes to**, and what it can and can't do. The app chose its own name, so the address is the part to trust.
+3. Allow needs the session cookie and our own origin. A bearer token can't approve another assistant.
+4. The client swaps a one-minute, single-use code plus its PKCE verifier for a one-hour access token and a refresh token.
+
+**An OAuth access token is an ordinary row in `auth_tokens`.** `/mcp` checks it with the same function as a pasted token, so there is no second path that could behave differently, and it has the same limit: it can order within the food rules but can't change them. The tests in `tests/oauth.test.ts` that pin the pasted-token path were written and passing before any OAuth code existed.
+
+- **Theft.** Refresh tokens rotate. Replaying an old one ends the connection, except within a minute of the swap, when it is more likely a client whose answer got lost. Using a code twice ends the connection too. Only hashes are stored.
+- **No client secrets.** Every client is public and must use PKCE (S256).
+- **Return addresses** must be registered and match exactly: https, a local app on any port (RFC 8252), or one of three editor link types.
+- **Protocol code is the MCP SDK's** (`authorize`, `token`, `register`, `revoke` handlers). Ours is storage, the rules above and the page.
+- **Left out:** client ID metadata documents, the newer alternative to self-registration. They make the server fetch an address the caller picks, which needs its own protection, and Claude falls back to registration without them.
 
 **Why SQLite.** The catalogue is read-only and tiny, writes are small transactions, and the brief's tests need a fresh user per call rather than scale. A single file with synchronous transactions gives real atomicity for the preview/place flow with nothing to provision, and reviewers can run the whole system with `npm install && npm start`. The cost is a single writer process. Services are the only SQL callers, but every call is synchronous, so moving to Postgres would make each service function, and everything that calls it, asynchronous. The single-use confirmation id and the "cart changed since the preview" check would then need row locks and new concurrency tests, because two requests could interleave. That is the main thing I would plan for before scaling past one process.
 
@@ -150,7 +168,7 @@ For a line the host approved, restaurant hours, the order limit, the high-value 
 
 ## Evals
 
-`evals/run.ts` drives Genie over HTTP for the 40 sample intents and 26 multi-turn scenarios (`evals/multiturn.ts`) with a scripted user, and scores against the raw JSON dataset so a guardrail bug cannot hide itself. It reports task success (single-turn and multi-turn apart), constraint violations, provider errors, tool calls, latency and cost. `evals/compare.ts` (`npm run eval:models`) runs the same set for several models through OpenRouter and writes a side-by-side table, which is how Genie's model is chosen. Details and results are in the README.
+`evals/run.ts` drives Genie over HTTP for the 40 sample intents and 26 multi-turn scenarios (`evals/multiturn.ts`) with a scripted user, and for 12 customers played by a second model (`evals/customers.ts`). It scores against the raw JSON dataset so a guardrail bug cannot hide itself. It reports task success (single-turn and multi-turn apart), constraint violations, provider errors, tool calls, latency and cost. `evals/compare.ts` (`npm run eval:models`) runs the same set for several models through OpenRouter and writes a side-by-side table, which is how Genie's model is chosen. Details and results are in the README.
 
 ### One eval failure and what changed
 
@@ -188,6 +206,8 @@ A later full run scored 62/62, and an independent review of the live app then pl
 
 **The same classifier hid a second hole.** "Wait, I'm allergic to soy" at an open preview starts like a no, and a no skipped the step where code records allergies. The model recorded it every time in the evals, so the outcome was right and every check passed. It came out only while reading an unrelated wording miss (#47). A message that states a rule is now never treated as a plain no, and the unit tests use a model that does nothing.
 
+**Then we stopped writing the user's lines ourselves.** Every hole above was in phrasing we had not thought of, so ids 67–78 are played by a second model, in its own words. Its first run had 15 clear yeses that Genie asked to hear again, and one customer who agreed eight times and got nothing. The gate had been tuned only against wrong orders, and nothing measured the cost of refusing. That is now a number in every report. The gate also learned what is on screen, so a yes that repeats the dish, the price or the arrival time is still a yes, and "ok but how long" is a question that leaves the summary standing. The actor says, before Genie answers, whether it meant a yes, and code does the scoring, so no model judges another.
+
 Two earlier failures came from checking the intents against the tools before any model ran. "Chinese food, allergic to soy" returned zero results with no reason, because every Chinese dish contains soy. Search now reports blocked matches and a note. "Spice House 7" doesn't exist, so search now offers `did_you_mean`. The principle in both: when the agent fails, first ask whether the tool gave it enough to succeed. It held again on 26 Dec: Genie blamed an egg allergy for a dish nobody in the city sells, because the search did not say that nothing had been hidden. And it told a vegetarian avoiding soy that nothing was safe, because the search read "veg" as part of a dish name.
 
 ## Trade-offs and what I would do next
@@ -196,4 +216,4 @@ Two earlier failures came from checking the intents against the tools before any
 - **The yes classifier is strict.** Praise alone ("great"), "ok thanks" or an unusual affirmative makes Genie ask again, and say what to reply, rather than order. That is the right direction to fail.
 - **Stateless MCP.** A new `McpServer` per request keeps auth simple and works behind any load balancer; there are no server-initiated notifications. Live order updates go to the web app over SSE instead.
 - **MCP protocol version.** The server uses the official TypeScript SDK 1.32.3, which speaks MCP up to the 2025-11-25 revision and also accepts older clients. A newer revision (2026-07-28) exists. A client that speaks it agrees on 2025-11-25 during `initialize`, which is how MCP version negotiation is meant to work, so I kept the SDK release every test and eval ran on rather than upgrade in the last days. The hidden tests need `tools/list` and `tools/call` with a bearer token, and nothing more.
-- **Next:** Postgres behind the same service layer; OAuth for MCP so Claude connectors can sign users in without pasting tokens; an LLM-judged rubric for reply quality on top of the rule-based eval.
+- **Next:** Postgres behind the same service layer; client ID metadata documents for OAuth; an LLM-judged rubric for reply quality on top of the rule-based eval.

@@ -42,6 +42,8 @@ export const config = {
   dataDir: fileURLToPath(new URL('../data/', import.meta.url)),
   webDir: fileURLToPath(new URL('../web/dist/', import.meta.url)),
   isProd: env.NODE_ENV === 'production',
+  /** Only needed when a proxy hides the real host name; otherwise the address comes from the request. */
+  publicUrl: (env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
 
   /** A preview_order confirmation id is valid for this long. */
   confirmationTtlSeconds: num(env.CONFIRMATION_TTL_SECONDS, 600),

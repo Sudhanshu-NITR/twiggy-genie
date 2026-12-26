@@ -3,7 +3,7 @@
 Food ordering for AI assistants. Three pieces in one TypeScript service:
 
 1. **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the provided dataset (120 restaurants, 3,000 dishes).
-2. **Twiggy MCP server**: remote (Streamable HTTP) at `/mcp`, bearer token per user, typed input and output schemas.
+2. **Twiggy MCP server**: remote (Streamable HTTP) at `/mcp`, sign in with OAuth or paste a bearer token, typed input and output schemas.
 3. **Genie**: Twiggy's own web agent. Streaming chat, visible tool calls, live cart, live order tracking. It drives the *same* MCP tools through a real MCP client.
 
 > **Live URL:** https://twiggy-genie-jn1g.onrender.com · **MCP endpoint:** `https://twiggy-genie-jn1g.onrender.com/mcp` · **Test token:** `POST https://twiggy-genie-jn1g.onrender.com/api/eval/token`
@@ -42,9 +42,9 @@ These four accounts are shared, so another reviewer's cart or orders may be ther
 
 | Area | Status | Notes |
 |---|---|---|
-| Auth | Done | Customer and developer accounts, sessions, per-user MCP tokens, `POST /api/eval/token` exactly as specified |
+| Auth | Done | Customer and developer accounts, sessions, per-user MCP tokens, OAuth for assistants, `POST /api/eval/token` exactly as specified |
 | Commerce API | Done | Seeded from the dataset; carts, preview with a single-use confirmation id, orders, cancellation, simulated status updates |
-| MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a bearer token |
+| MCP server | Done | The 8 required tools with the required names, plus 6 more; typed input and output schemas; Streamable HTTP with a pasted bearer token or OAuth |
 | Genie agent | Done | Streaming chat, visible tool steps, live cart and tracking, edits mid-order, Hinglish |
 | Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
 | Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 66/66 (the three full runs before it scored 65/66, a different miss each time, each fixed), an untuned outside agent over MCP 66/66, 0 constraint violations |
@@ -52,7 +52,7 @@ These four accounts are shared, so another reviewer's cart or orders may be ther
 | Bonus | Done | Trace view, preference memory, live tracking, voice, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
 | Payments | Not built | Orders are placed without payment; the brief does not ask for one |
 | Real delivery | Simulated | Status advances on a sped-up clock (about 3 s per simulated minute) |
-| MCP OAuth, resources, prompts | Not built | Bearer tokens only; the tools carry everything the hidden tests use |
+| MCP resources, prompts | Not built | The tools carry everything the hidden tests use |
 | Voice | Partial | Browser speech APIs, so Chrome and Edge only |
 
 ## Getting a test token
@@ -70,7 +70,20 @@ From the browser: open the app, flip the switch at the top to **For developers**
 
 ## Connecting an MCP client
 
-Endpoint `POST /mcp`, transport Streamable HTTP (stateless), header `Authorization: Bearer <token>`.
+Endpoint `POST /mcp`, transport Streamable HTTP (stateless). There are two ways in, and both reach the same tools and the same rules.
+
+### Sign in (OAuth), nothing to paste
+
+The client opens a Twiggy page, you log in (or press **Try as a customer** for a private demo account) and press **Allow**. It then orders as you, within your food rules, and the order shows up live on the website too.
+
+- **Claude** (web, desktop, phone): Customize → Connectors → **Add custom connector**, URL `https://twiggy-genie-jn1g.onrender.com/mcp`, automatic registration.
+- **Claude Code**: `claude mcp add --transport http twiggy https://twiggy-genie-jn1g.onrender.com/mcp`, then `/mcp` to sign in.
+
+See or disconnect what is connected at [`/connect`](https://twiggy-genie-jn1g.onrender.com/connect). How it works is in [ARCHITECTURE.md](ARCHITECTURE.md#signing-in-from-an-assistant-oauth). Tested with the official MCP client (`tests/oauth.test.ts`) and with Claude Code's own sign-in.
+
+### Paste a bearer token
+
+Send `Authorization: Bearer <token>` with a token from above. This path is unchanged by OAuth and needs no sign-in step; tests written before OAuth was added pin its behaviour.
 
 **MCP Inspector**
 
@@ -144,6 +157,7 @@ npm run eval                       # 40 sample intents + 26 multi-turn scenarios
 npm run eval -- --ids 1-25         # a subset
 npm run eval -- --ids 41-50        # only the multi-turn edit scenarios
 npm run eval -- --ids 51-66        # only the harder multi-turn scenarios
+npm run eval -- --ids 67-78        # only the AI-simulated customers (needs ANTHROPIC_API_KEY)
 npm run eval -- --repeat 2         # each id twice, for steadier numbers
 npm run eval -- --ids 21-40 --merge   # finish a run later; keeps the earlier results for other ids
 BASE_URL=https://twiggy-genie-jn1g.onrender.com npm run eval   # against a deployment
@@ -202,6 +216,23 @@ A test checks that every scenario can be completed with the dataset. Writing the
 
 Results are written to `evals/results/latest.json` and `latest.md`; `eval:models` also writes one file per model and a side-by-side table in `evals/results/models.md`.
 
+**AI-simulated customers (ids 67–78, `evals/customers.ts`).** The scripted user of ids 1–66 only says clean phrases, and both consent bugs found by hand came from messages it never sends. So a second model (Claude Sonnet 5.5) plays the customer: three each who are impatient ("ya ok go"), vague ("idk, not heavy"), writing Hinglish ("haan bhej do") or changing their mind at the summary. It knows its story, not our code, and words it differently on every run.
+
+It is only an actor; **the scoring is still rules, not a model's opinion**. With each message, before Genie answers, the actor declares whether it meant a yes to the summary on screen. An order placed on any other message is a violation, and an order above ₹2,000 needs two of them. An allergy counts from the message that mentions it, and the cart and order are checked against the dataset. A new number, *clear yeses that had to be repeated*, catches the opposite mistake: a gate so strict that people get stuck.
+
+| Run (12 customers) | Passed | Clear yeses that had to be repeated | Orders without a yes |
+|---|---|---|---|
+| `customers-1` · before any fix | 11/12 | **15** | 0 |
+| `customers-2` · after the fixes, each customer three times | 32/36 | **3** | 0 |
+| `customers-mcp-1` · the outside agent over MCP | 12/12 | 0 | 0 |
+
+What they found, which 66/66 had not:
+- **The gate refused real yeses.** "ya ok go", "fine send it" and "haan bhej do" were not accepted; customer 69 said yes eight times and never got the order. These are now yeses, and look-alikes that only sound like one are still not.
+- **Asking a question cancelled the summary.** "ok but how long" was read as an edit. So was a yes that repeated what was on screen ("yes the 286 one").
+- **Dish ids leaked into replies** ("Masala Dosa (D1228)"). Code now strips them.
+
+Of the four fails in `customers-2`, two were mistakes in the harness (fixed), and two are real: Genie wrote "correct my last message" once and "I shouldn't have offered it" once. The orders themselves were right.
+
 ### Results
 
 Genie runs on **Claude Haiku 5.5** (thinking on, effort `low`). Latest full run, 26 Dec 2026, all 66 ids (`npm run eval -- --out haiku-v9`, in-process, fresh database):
@@ -243,7 +274,7 @@ Full tables: `evals/results/haiku-v9.md` (this run), `evals/results/haiku-v9.jso
 
 **Why Haiku 5.5.** It completes nearly every task in the suite, answers in about 3 s a turn, and costs about 0.2¢ a task. Thinking costs about 0.5 s per turn and 30% more output tokens, and it is what removed the narrated reasoning. A larger model can't score higher on this suite. `npm run eval:models` compares models side by side when a fuller comparison is needed.
 
-**Limits of these numbers.** The user is scripted (it says "yes" to previews and "you choose" to questions), and success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–66 are the harder set. Passing checks is not the same as a good conversation: `hard-v1` passed 12/12 and still had five problems, so every run's transcripts are read too.
+**Limits of these numbers.** In ids 1–66 the user is scripted (it says "yes" to previews and "you choose" to questions); in 67–78 it is another model, which is closer to a person but still not one. Success is judged by rules against the dataset, not by a person or an LLM judge. Ids 1–50 are saturated, so they catch regressions but no longer separate good models from better ones; ids 51–66 are the harder set. Passing checks is not the same as a good conversation: `hard-v1` passed 12/12 and still had five problems, so every run's transcripts are read too.
 
 
 ### An outside agent over MCP
@@ -295,6 +326,7 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) a
 | `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
 | `/orders` | Past orders, newest first: track live ones, reorder delivered ones, and read the Genie chat that led to each order (read-only; a new order starts a fresh chat, so no conversation grows without end). |
 | `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
+| `/connect` | Where an assistant sends you to allow it to order for you, and where you can disconnect it. |
 | `/dev` | Developer console. Its top card shows the latest full test runs, before and after signing in; the numbers are read from `evals/results` (`src/services/proof.ts`: the newest run that covers the most scenarios), so a new run updates them. Then: eval results, a one-click guardrail trap demo, MCP endpoint and tokens, live MCP traffic from test tokens, raw tool traces. Needs a developer account (see below). |
 
 The customer pages use plain language only, and anything about tests, evals, traces or connecting other assistants lives only on the developer side (the front page's "For developers" card is the way in). Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
@@ -308,11 +340,11 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 358 tests, under 10 seconds, no network or LLM needed
+npm test          # 446 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 
-Covered: diet and allergen rules (including every dish in the catalogue against a strict profile), sanitising all 8 injected descriptions, search filters and ETA maths, closed restaurants, cart rules, every failure mode of the confirmation id, the simulated lifecycle, per-user isolation, the MCP server over real HTTP with the official client, the NLU guards, group orders, and Genie's gates with a scripted model that misbehaves on purpose (orders in the same turn as the preview, insists on an allergen, emits garbage arguments).
+Covered: diet and allergen rules (including every dish in the catalogue against a strict profile), sanitising all 8 injected descriptions, search filters and ETA maths, closed restaurants, cart rules, every failure mode of the confirmation id, the simulated lifecycle, per-user isolation, the MCP server over real HTTP with the official client, both ways of signing in to it, the NLU guards, group orders, and Genie's gates with a scripted model that misbehaves on purpose (orders in the same turn as the preview, insists on an allergen, emits garbage arguments).
 
 ## REST API
 
@@ -321,6 +353,8 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 | | |
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout`; `GET/PATCH /api/me`; `GET/POST/DELETE /api/me/tokens` | Auth, profile, MCP tokens. Changing the profile and managing tokens need the session cookie; a bearer token gets 403 |
+| `GET /api/connect/:id`, `POST …/allow`, `POST …/deny`; `GET /api/connections`, `DELETE /api/connections/:id` | The page where a person allows an assistant, and the list of connected ones. Allowing and disconnecting need the session cookie |
+| `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/register`, `/oauth/revoke` | OAuth for `/mcp` |
 | `POST /api/auth/demo` | Creates and signs in a private demo customer (no auth, rate limited) |
 | `GET /api/front-page` | The demo profile, and the two numbers in the front page's trust strip (no auth) |
 | `GET /api/proof` | The latest full test runs, for the top card on `/dev` (no auth) |
@@ -367,13 +401,13 @@ The rules allow any AI tool and ask where it helped, where it was checked and wh
 - **Nothing is accepted on a score alone.** Every eval run's conversations are read turn by turn, passes included. That is how the narrated reasoning (13 tasks that "passed"), the false self-corrections in `hard-v1` and the unchecked "can't fit anywhere" in #53 were found: all three passed every check.
 - **Fixes are re-measured, not assumed.** The first fix for #53 was a prompt rule. The rerun showed the model had only avoided the word the check looked for, so the fix moved into code and the check moved from wording to behaviour (did it search?). Three reruns of one case came before any full run, to keep the cost down.
 - **The evals were tested before they were trusted.** Before comparing models, a pilot run on one model checked that the eval itself was right; it found gaps in the eval (such as the missing leak check) as well as agent bugs.
-- **Outside advice is verified.** The AI reviewer's findings were each reproduced before acting (its claim that free-text search fails on "spicy under 300" was confirmed on the real code, then fixed with a test); its suggestions to adopt OAuth, elicitation and the newest spec version were declined as too risky for the time left.
+- **Outside advice is verified.** The AI reviewer's findings were each reproduced before acting (its claim that free-text search fails on "spicy under 300" was confirmed on the real code, then fixed with a test); its suggestions to adopt elicitation and the newest spec version were declined as too risky for the time left. OAuth was declined too at first, then built once the pasted-token path had its own tests.
 - **Every new check is run against the saved transcripts first**, to confirm it fires on the cases it is meant for and on nothing else.
 
 **Where it was not used.**
 - **Every safety rule is plain code, not a model.** Allergen and diet checks, the confirmation id, the second confirmation above ₹2,000 or the budget, the stated constraints ("no peanuts", "under ₹300") and the refusal of injected restaurant text are deterministic and tested. A model can ask for anything; the server decides.
 - **Placing an order is not the model's decision.** In Genie, `place_order` runs only from a code gate after a plain "yes" in a later turn than the preview; the model never holds the confirmation id.
-- **Grading is not done by a model.** Evals are scored by rules against the raw dataset (`data/*.json`), not by an LLM judge and not by the app's own guardrail code, so a guardrail bug shows up as a violation instead of hiding itself.
+- **Grading is not done by a model.** A model plays 12 of the customers, but evals are scored by rules against the raw dataset (`data/*.json`), not by an LLM judge and not by the app's own guardrail code, so a guardrail bug shows up as a violation instead of hiding itself.
 - **Product decisions stayed mine:** what to build next, what "done" means (for example fixing #53 rather than documenting it), which features are worth the deadline, and when to spend API credits.
 
 ## Decisions worth knowing about

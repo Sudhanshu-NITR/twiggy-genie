@@ -169,10 +169,10 @@ export function revokeToken(token: string): void {
 
 export function listApiTokens(userId: string) {
   return all<{ id: string; label: string | null; created_at: number; expires_at: number; last_used_at: number | null }>(
-    "SELECT substr(token_hash,1,12) AS id, label, created_at, expires_at, last_used_at FROM auth_tokens WHERE user_id = ? AND kind = 'api' ORDER BY created_at DESC", userId);
+    "SELECT substr(token_hash,1,12) AS id, label, created_at, expires_at, last_used_at FROM auth_tokens WHERE user_id = ? AND kind = 'api' AND grant_id IS NULL ORDER BY created_at DESC", userId);
 }
 export function revokeApiToken(userId: string, idPrefix: string): void {
-  run("DELETE FROM auth_tokens WHERE user_id = ? AND kind = 'api' AND substr(token_hash,1,12) = ?", userId, idPrefix);
+  run("DELETE FROM auth_tokens WHERE user_id = ? AND kind = 'api' AND grant_id IS NULL AND substr(token_hash,1,12) = ?", userId, idPrefix);
 }
 
 /** "Look around without an account": a throwaway developer user, valid as long as an eval token. */

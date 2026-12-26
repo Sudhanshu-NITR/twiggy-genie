@@ -201,6 +201,15 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
 
       {tab === 'MCP connect' && (
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
+          <Tile span="col-span-2 lg:col-span-12">
+            <p className="text-[15px] font-bold">Connect by signing in (OAuth)</p>
+            <p className="text-[13px] text-mute mt-1">No token to paste: the client opens a Twiggy page, the person signs in and presses Allow, and it orders as them. Connected assistants are listed at <a href="/connect" className="font-bold underline underline-offset-2">/connect</a>, where each can be disconnected.</p>
+            <ul className="mt-3 flex flex-col gap-2 text-[13px]">
+              <li><b>Claude (web, desktop, phone):</b> Customize → Connectors → Add custom connector, then enter the endpoint. Leave the OAuth choice on automatic registration.</li>
+              <li><b>Claude Code:</b> <span className="dev text-[12px] [overflow-wrap:anywhere]">claude mcp add --transport http twiggy {endpoint}</span>, then <span className="dev text-[12px]">/mcp</span> to sign in.</li>
+            </ul>
+          </Tile>
+
           <Tile span="col-span-2 lg:col-span-6">
             <div className="flex items-center gap-3"><p className="text-[15px] font-bold">MCP endpoint</p><span className="flex items-center gap-1.5 rounded-full bg-leaf/10 text-leaf-ink text-[12px] font-bold px-2.5 py-0.5"><span className="h-1.5 w-1.5 rounded-full bg-leaf" />Live</span></div>
             <div className="mt-3 flex gap-2 text-[12px] font-semibold text-mute flex-wrap"><span className="dev text-ink">{info?.mcp.path ?? '/mcp'}</span><span>·</span><span>{info?.mcp.transport ?? 'Streamable HTTP'}</span><span>·</span><span>{info?.mcp.tools.length ?? '…'} tools</span><span>·</span><span>stateless, JSON responses</span></div>
@@ -210,7 +219,7 @@ export function DevConsole({ user, meta, onLogout }: { user: User; meta: Meta; o
           </Tile>
 
           <Tile span="col-span-2 lg:col-span-6">
-            <p className="text-[15px] font-bold">Bearer token</p>
+            <p className="text-[15px] font-bold">Or paste a bearer token</p>
             <p className="text-[12px] text-mute mt-1">A test token is a brand-new user with the profile below. POST <span className="dev">/api/eval/token</span>.</p>
             <div className="mt-3 grid grid-cols-3 gap-2 text-[12px] font-semibold text-mute">
               <div className="flex flex-col gap-1">diet<Select size="sm" mono label="Diet" value={profile.diet} onChange={(d) => setProfile({ ...profile, diet: d })} options={['veg', 'jain', 'eggetarian', 'nonveg'].map((d) => ({ value: d, label: d }))} /></div>

@@ -11,6 +11,7 @@ import * as auth from '../services/auth.js';
 import * as cart from '../services/cart.js';
 import * as catalog from '../services/catalog.js';
 import * as groups from '../services/groups.js';
+import * as oauth from '../services/oauth.js';
 import * as orders from '../services/orders.js';
 import { proof, trust } from '../services/proof.js';
 import { subscribe } from '../services/events.js';
@@ -23,6 +24,7 @@ import { normalizeRpcBody } from '../mcp/aliases.js';
 import { closeChatIfDone, loadSession, orderChat, resetSession, runTurn, transcriptOf, type GenieEvent } from '../genie/agent.js';
 import { OpenAiCompatibleClient, type LlmClient } from '../genie/llm.js';
 import { AnthropicClient } from '../genie/llm-anthropic.js';
+import { oauthRoutes, resourceMetadataUrl } from './oauth.js';
 
 const COOKIE = 'twiggy_session';
 type Authed = Request & { user: User; via: 'cookie' | 'bearer' };
@@ -109,6 +111,7 @@ export function createApp() {
     res.setHeader('X-Frame-Options', 'DENY');
     next();
   });
+  app.use(oauthRoutes()); // before the JSON parser: token requests are form-encoded and have their own parsers
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
 
@@ -123,7 +126,7 @@ export function createApp() {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Expose-Headers', 'mcp-session-id');
+    res.setHeader('Access-Control-Expose-Headers', 'mcp-session-id, www-authenticate');
     if (req.method === 'OPTIONS') { res.status(204).end(); return; }
     next();
   };
@@ -165,6 +168,14 @@ export function createApp() {
     res.status(201).json({ token: auth.issueToken(u(req).id, 'api', label), label, note: 'Shown once. Use it as the Bearer token for /mcp.' });
   });
   app.delete('/api/me/tokens/:id', requireSignIn, (req, res) => { auth.revokeApiToken(u(req).id, String(req.params.id)); res.json({ ok: true }); });
+
+  // ---------- connecting an assistant (OAuth consent page at /connect) ----------
+  const connectLimit = rateLimit('connect', 60, 60_000);
+  app.get('/api/connect/:id', connectLimit, (req, res) => { res.json({ request: oauth.describeRequest(String(req.params.id)) }); });
+  app.post('/api/connect/:id/allow', connectLimit, requireSignIn, (req, res) => { res.json({ redirect_to: oauth.allow(String(req.params.id), u(req).id) }); });
+  app.post('/api/connect/:id/deny', connectLimit, (req, res) => { res.json({ redirect_to: oauth.deny(String(req.params.id)) }); });
+  app.get('/api/connections', requireSignIn, (req, res) => { res.json({ connections: oauth.listConnections(u(req).id) }); });
+  app.delete('/api/connections/:id', requireSignIn, (req, res) => { oauth.disconnect(u(req).id, String(req.params.id)); res.json({ ok: true }); });
 
   // ---------- eval token (required contract) ----------
   app.options('/api/eval/token', openCors);
@@ -271,9 +282,11 @@ export function createApp() {
   // ---------- MCP (M3): Streamable HTTP, stateless, one server per authenticated request ----------
   app.options('/mcp', openCors);
   app.post('/mcp', openCors, rateLimit('mcp', 1200, 60_000), async (req, res) => {
-    const user = auth.authenticate(bearer(req));
+    const token = bearer(req);
+    const user = auth.authenticate(token);
     if (!user) {
-      res.status(401).setHeader('WWW-Authenticate', 'Bearer realm="twiggy-mcp"')
+      // The header tells an assistant where to send the user to sign in; the body is for people pasting a token.
+      res.status(401).setHeader('WWW-Authenticate', `Bearer realm="twiggy-mcp"${token ? ', error="invalid_token"' : ''}, resource_metadata="${resourceMetadataUrl(req)}"`)
         .json({ jsonrpc: '2.0', error: { code: -32001, message: 'Unauthorized. Send "Authorization: Bearer <token>". Get a test token from POST /api/eval/token.' }, id: null });
       return;
     }

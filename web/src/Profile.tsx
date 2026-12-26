@@ -131,7 +131,7 @@ export function Onboarding({ meta, side, start, onAuthed }: { meta: Meta; side: 
 }
 
 const PERKS: Array<[string, string]> = [
-  ['Connect over MCP', 'One endpoint, a bearer token, and your assistant can search, build a cart and order.'],
+  ['Connect over MCP', 'Add one address to Claude, sign in, and it can search, build a cart and order. Or paste a token.'],
   ['Test users on demand', 'Mint a token for any diet, allergies, city and budget.'],
   ['Evals and a live guardrail demo', 'See the latest eval run and watch the allergen, budget and injection traps hold.'],
   ['Raw traces', "Every tool call behind Genie's replies, with timings."],

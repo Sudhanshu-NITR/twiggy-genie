@@ -26,9 +26,31 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
   label        TEXT,
   created_at   INTEGER NOT NULL,
   expires_at   INTEGER NOT NULL,
-  last_used_at INTEGER
+  last_used_at INTEGER,
+  grant_id     TEXT                          -- set on access tokens an assistant got through OAuth (oauth_grants.id)
 );
 CREATE INDEX IF NOT EXISTS idx_tokens_user ON auth_tokens(user_id);
+
+-- OAuth for /mcp (services/oauth.ts). Codes and tokens are stored as SHA-256 only.
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, redirect_uris TEXT NOT NULL, created_at INTEGER NOT NULL, last_used_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS oauth_requests (   -- waiting for the user's answer on /connect
+  id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL, code_challenge TEXT NOT NULL, state TEXT, expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  code_hash TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  redirect_uri TEXT NOT NULL, code_challenge TEXT NOT NULL, expires_at INTEGER NOT NULL,
+  grant_id TEXT                               -- set once used; a second use ends that grant
+);
+CREATE TABLE IF NOT EXISTS oauth_grants (     -- one connected assistant
+  id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES oauth_clients(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  refresh_hash TEXT NOT NULL UNIQUE, previous_hash TEXT, rotated_at INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_grants_user ON oauth_grants(user_id);
 
 CREATE TABLE IF NOT EXISTS restaurants (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, cuisine TEXT NOT NULL,

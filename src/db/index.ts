@@ -23,6 +23,8 @@ function migrate(h: DatabaseSync): void {
   const cartCols = (h.prepare('PRAGMA table_info(cart_items)').all() as Array<{ name: string }>).map((c) => c.name);
   if (!cartCols.includes('for_guest')) h.exec('ALTER TABLE cart_items ADD COLUMN for_guest TEXT');
   if (!cartCols.includes('guest_rules')) h.exec('ALTER TABLE cart_items ADD COLUMN guest_rules TEXT');
+  const tokenCols = (h.prepare('PRAGMA table_info(auth_tokens)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!tokenCols.includes('grant_id')) h.exec('ALTER TABLE auth_tokens ADD COLUMN grant_id TEXT');
   const groupCols = (h.prepare('PRAGMA table_info(group_orders)').all() as Array<{ name: string }>).map((c) => c.name);
   if (!groupCols.includes('cancelled_at')) h.exec('ALTER TABLE group_orders ADD COLUMN cancelled_at INTEGER');
   const confCols = (h.prepare('PRAGMA table_info(confirmations)').all() as Array<{ name: string }>).map((c) => c.name);
