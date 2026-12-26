@@ -124,9 +124,10 @@ describe('Genie confirmation gate (in code)', () => {
     const t2 = await turn(user.id, 'great, is it spicy?', llm);
     expect(t2.events.some((e) => e.type === 'tool_call' && e.name === 'place_order')).toBe(false);
     expect(t2.events.some((e) => e.type === 'understood')).toBe(false);
-    expect(t2.events.at(-1)).toMatchObject({ type: 'done', awaiting_yes: true }); // the app keeps the yes button
+    expect(t2.events.at(-1)).toMatchObject({ type: 'done', awaiting_yes: true, yes_places: true }); // the app keeps the yes button and its "Or type yes" hint
     expect(t2.reply).toMatch(/Shall I place it\?$/); // the reply asked nothing, so code ends it with the question that is still open
-    await turn(user.id, 'ok what other options are there?', llm);
+    const t3 = await turn(user.id, 'ok what other options are there?', llm);
+    expect(t3.events.at(-1)).toMatchObject({ awaiting_yes: true, yes_places: false }); // so the box must not say "Or type yes"
     // Genie's last question was "which would you like?", so a bare yes answers that and not the order.
     const t4 = await turn(user.id, 'yes', llm);
     expect(t4.events.some((e) => e.type === 'tool_call' && e.name === 'place_order')).toBe(false);
@@ -149,6 +150,36 @@ describe('Genie confirmation gate (in code)', () => {
     expect(t3.stats.order_id).toBeNull();
     const t4 = await turn(user.id, 'yes', llm);
     expect(t4.stats.order_id).toMatch(/^ord_/);
+  });
+
+  it('a full-sentence yes places the order', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Placed.']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    expect((await turn(user.id, 'Yes, please place the order for me', llm)).stats.order_id).toMatch(/^ord_/);
+  });
+
+  it('agreement it cannot read as a yes gets told what to say', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Glad you like it.']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    const t2 = await turn(user.id, 'yes, looks tasty', llm);
+    expect(t2.stats.order_id).toBeNull();
+    expect(llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n')).toContain('Reply yes to place it');
+  });
+
+  it('after a refused edit, "I confirm the order" reopens the summary and the model knows it did not expire', async () => {
+    const user = evalUser();
+    const llm = new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?',
+      'Two would be over your limit. Keep one, or raise the limit?', [call('preview_order')], 'One dosa, ₹343. Shall I place it?', 'Placed.']);
+    await turn(user.id, 'one mysore masala dosa', llm);
+    await turn(user.id, 'make it two', llm);
+    const t3 = await turn(user.id, 'yes, I confirm the order', llm);
+    const sys = llm.requests.at(-1)!.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    expect(sys).toContain('set aside because the user asked to change the order');
+    expect(sys).toContain('It did not expire');
+    expect(t3.stats.order_id).toBeNull(); // a new summary first, then a new yes
+    expect((await turn(user.id, 'yes', llm)).stats.order_id).toMatch(/^ord_/);
   });
 
   it('a preview reply always ends by asking to place it', async () => {

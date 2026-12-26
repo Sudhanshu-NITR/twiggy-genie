@@ -22,7 +22,7 @@ import * as cartSvc from '../services/cart.js';
 import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
-import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, type Confirmation } from './nlu.js';
+import { isReviewRequest, classifyConfirmation, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes, type Confirmation } from './nlu.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
 import { allCards, featuredCards, toolUi, understoodChips, type DishCard, type ToolUi, type UnderstoodChip } from './ui.js';
@@ -38,8 +38,9 @@ export type GenieEvent =
   | { type: 'order'; order: unknown }
   /** The dishes the reply names, in order, so the cards match the words. Sent only when the reply names any. */
   | { type: 'featured'; dishes: DishCard[] }
-  /** `awaiting_yes`: a previewed order is still open after this turn, so the app keeps offering the yes button. */
-  | { type: 'done'; stats: TurnStats; awaiting_yes: boolean }
+  /** `awaiting_yes`: a previewed order is still open after this turn, so the app keeps offering the yes button.
+   *  `yes_places`: a bare "yes" would go to that order, because it is what Genie asked about last. */
+  | { type: 'done'; stats: TurnStats; awaiting_yes: boolean; yes_places: boolean }
   | { type: 'error'; message: string; ref?: string; code?: string };
 
 export interface TurnStats {
@@ -50,7 +51,9 @@ export interface TurnStats {
 interface Pending { confirmationId: string; total: number; reasons: string[]; issuedTurn: number; reaskedTurn?: number;
   /** Genie's last reply asked something else ("Want me to swap it?"), so a bare yes or no answers that, not the order. */
   askedElse?: boolean }
-interface GenieState { turn: number; pending?: Pending; cartSeen?: string; /** Orders placed in this conversation; their chat copy is kept current. */ orderIds?: string[] }
+interface GenieState { turn: number; pending?: Pending;
+  /** Why the last preview was closed without an order, until the next one opens: so Genie gives the real reason. */
+  setAside?: 'edit' | 'declined'; cartSeen?: string; /** Orders placed in this conversation; their chat copy is kept current. */ orderIds?: string[] }
 
 /** What the cart looked like when Genie last replied, to notice edits made with the app's buttons. */
 function cartKey(c: cartSvc.CartView): string {
@@ -240,12 +243,13 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       }
       if (ok && name === 'preview_order') {
         state.pending = { confirmationId: data.confirmation_id, total: data.total, reasons: data.reconfirmation_reasons, issuedTurn: state.turn };
+        delete state.setAside;
         stats.preview_shown = true;
         cartChanged = false;
         emit({ type: 'preview', preview: data });
       }
       if (ok && name === 'place_order') {
-        delete state.pending;
+        delete state.pending; delete state.setAside;
         stats.order_id = data.order.order_id;
         state.orderIds = [...new Set([...(state.orderIds ?? []), data.order.order_id])];
         emit({ type: 'order', order: data.order });
@@ -300,6 +304,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     if (state.pending && confirmation !== 'yes' && isEditRequest(text)) {
       // A "yes" after an edit request must never place the order as it was before the edit.
       delete state.pending;
+      state.setAside = 'edit';
       emit({ type: 'guardrail', rule: 'preview-stale', message: 'You asked to change the order, so the earlier preview was set aside. A new preview is needed before anything is placed.' });
       const qty = requestedQuantity(text);
       hints.push(`The user asked to change the order they had previewed, so that preview is void and a plain yes will not place it.${qty ? ` Their message asks for quantity ${qty} ("${text.trim()}"; in Hinglish "do" is two, "teen" three). If the cart has one dish, set it to ${qty} with update_cart_item.` : ''} Make the change in the cart now (pick sensible defaults rather than asking), then call preview_order again and ask them to confirm the new summary.`);
@@ -330,6 +335,13 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
 
     if (state.pending && confirmation === 'other' && !answersOffer && !isReviewRequest(text)) {
       hints.push('A preview is waiting and this message is not a yes to it, so nothing has been placed. Answer the message first. If it is a question about the previewed order, end with "Shall I place it?". If they want to see other options, search and show them, and ask at most one question.');
+      if (soundsLikeYes(text)) hints.push('The message sounds like agreement but is not a clear yes, so the order is still waiting. If you think they want it placed, end with "Reply yes to place it, or tell me what to change."');
+    }
+
+    // The summary was open until the user asked for a change or said no. If they now agree, say that, and never "it expired".
+    const reopen = !state.pending && !!state.setAside && confirmation === 'yes' && cartAtStart.items.length > 0;
+    if (reopen) {
+      hints.push(`No order summary is open: the last one was set aside because the user ${state.setAside === 'edit' ? 'asked to change the order' : 'said no to it'}. It did not expire, so do not say it did.${namesTheOrder(text) ? ' The user now wants the cart ordered as it is: call preview_order and ask them to confirm the new summary.' : ''}`);
     }
 
     let skipModel = false;
@@ -361,8 +373,9 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
       skipModel = true;
     } else if (state.pending && confirmation === 'no') {
       delete state.pending;
+      state.setAside = 'declined';
       hints.push('The user declined the previewed order. Nothing was placed and the cart is unchanged. Ask what they would like to change, or offer to clear the cart.');
-    } else if (!state.pending && confirmation === 'yes' && [...messages.slice(0, turnStart)].reverse().find((m) => m.role === 'assistant' && m.content)?.content?.includes('?')) {
+    } else if (!state.pending && confirmation === 'yes' && !(reopen && namesTheOrder(text)) && [...messages.slice(0, turnStart)].reverse().find((m) => m.role === 'assistant' && m.content)?.content?.includes('?')) {
       // A plain yes to an either/or question is not a choice, but asking again is worse: pick and move on.
       hints.push('The user answered your last question with a plain yes. If you offered one thing, do it. If you offered a choice, pick the option closest to what they first asked for, say in a few words which one you picked, and go on to a preview. Do not ask the question again.');
     } else if (isVague(text) && cartSvc.viewCart(user).items.length === 0 && !state.pending) {
@@ -449,7 +462,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     saveSession(user.id, messages, state);
     if (!state.pending) { const featured = featuredCards(reply, turnDishes); if (featured.length) emit({ type: 'featured', dishes: featured }); }
     stats.latency_ms = Date.now() - started;
-    emit({ type: 'done', stats, awaiting_yes: !!state.pending });
+    emit({ type: 'done', stats, awaiting_yes: !!state.pending, yes_places: !!state.pending && !state.pending.askedElse });
     return stats;
   } finally {
     busy.delete(userArg.id);

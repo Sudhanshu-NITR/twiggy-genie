@@ -61,7 +61,7 @@ export type GenieEvent =
   | { type: 'preview'; preview: Preview }
   | { type: 'order'; order: Order }
   | { type: 'featured'; dishes: DishCard[] }
-  | { type: 'done'; stats: { tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number }; awaiting_yes: boolean }
+  | { type: 'done'; stats: { tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number }; awaiting_yes: boolean; yes_places: boolean }
   | { type: 'error'; message: string; ref?: string; code?: string };
 
 /** POST a chat message and read Genie's reply as a stream of server-sent events. */

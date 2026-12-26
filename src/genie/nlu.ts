@@ -67,18 +67,18 @@ export type Confirmation = 'yes' | 'no' | 'other';
 
 const NO_RE = /\b(no|nope|nah|not|don'?t|dont|cancel|stop|wait|hold on|later|nahi|nahin|nhi|mat|ruko|ruk|rehne do)\b/;
 /** Words that agree. A yes needs at least one, and nothing in the message that is not here or in YES_FILLER. */
-const YES_WORDS = "yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|i do|i am sure|i'm sure|i agree|i want it|place it|place the order|place order|order it|book it|sounds good|looks good|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|kar dijiye|karo|mangwa do|manga do|mangwa lo|manga lo|chalega|sahi hai|done|y";
+const YES_WORDS = "i confirm|of course|sure thing|alright|all right|zaroor|bhej do|bhej dijiye|yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|i do|i am sure|i'm sure|i agree|i want it|place it|place the order|place order|order it|book it|sounds good|looks good|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|kar dijiye|karo|mangwa do|manga do|mangwa lo|manga lo|chalega|sahi hai|done|y";
 const YES_RE = new RegExp(`\\b(?:${YES_WORDS})\\b`);
 /** Words that may sit next to a yes without changing it. Praise alone ("great", "perfect") is not a yes. */
-const YES_FILLER = /\b(please|pls|plz|kindly|thanks|thank you|now|right now|then|just|it|that's|thats|that|this|the|my|and|let's|lets|order|place|with it|with this|with that|with the|great|perfect|fine|correct|right|cool|awesome|genie|bhai|yaar|na|abhi|bilkul)\b/g;
+const YES_FILLER = /\b(for me|that works|works for me|all good|is correct|is right|(?:everything )?(?:looks|sounds) (?:great|fine|right|correct)|you can|you may|i want to|i'd like to|i would like to|please|pls|plz|kindly|thanks|thank you|now|right now|then|just|it|that's|thats|that|this|the|my|and|let's|lets|order|place|with it|with this|with that|with the|great|perfect|fine|correct|right|cool|awesome|genie|bhai|yaar|na|abhi|bilkul)\b/g;
 /** Said on their own these close a chat as often as they agree to something: "ok thanks". */
-const SOFT_YES = /^(?:(?:ok|okay|okie|k|sure|done|ha|cool|great|perfect|fine|thanks|thank you)\s*)+$/;
+const SOFT_YES = /^(?:(?:ok|okay|okie|k|sure|sure thing|alright|all right|all good|that works|works for me|done|ha|cool|great|perfect|fine|thanks|thank you)\s*)+$/;
 const EDIT_RE = /\b(but|add|remove|swap|change|instead|make it|also|except|replace|without|extra|more|less|another|aur|lekin|par|badal|hata)\b/;
 /** A quantity is an edit, not a yes: "two", "3", "double", and Hinglish "do kar do" / "teen karo" ("make it two/three"). */
 const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|triple|half)\b|\b(ek|do|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\s+(kar|kardo|karo|kar\s+do|kar\s+de|plate|plates|piece|pieces|wala|wali)\b/;
 
-/** Is this message a plain yes or no to a pending confirmation? Anything with an edit in it is 'other'. */
-const normalise = (text: string) => text.toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+/** Lower case, no punctuation. A thumbs-up reads as "ok", so "👍" agrees and "thanks 👍" is still only a thank-you. */
+const normalise = (text: string) => text.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, ' ok ').toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** The message asks to change the order ("make it two", "change that to X instead", "do kar do"), so a preview shown before it no longer stands. */
 export function isEditRequest(text: string): boolean {
@@ -127,6 +127,11 @@ export function classifyConfirmation(text: string): Confirmation {
   if (!YES_RE.test(t) || /^ha(?: ha)+$/.test(t) || (/\bthank/.test(t) && SOFT_YES.test(t))) return 'other';
   const left = t.replace(new RegExp(YES_RE.source, 'g'), ' ').replace(YES_FILLER, ' ').trim();
   return left ? 'other' : 'yes';
+}
+
+/** Opens by agreeing but is not a plain yes ("yes, looks tasty"): Genie should say what a yes looks like instead of asking the same thing again. */
+export function soundsLikeYes(text: string): boolean {
+  return classifyConfirmation(text) === 'other' && !text.includes('?') && !isEditRequest(text) && new RegExp(`^(?:${YES_WORDS})\\b`).test(normalise(text));
 }
 
 /** The answer names the action ("yes, place it", "confirm the order", "no, cancel"), so it is about the order whatever was asked last. */

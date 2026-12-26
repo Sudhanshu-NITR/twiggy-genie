@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyConfirmation, extractConstraints, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity } from '../src/genie/nlu.js';
+import { classifyConfirmation, extractConstraints, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes } from '../src/genie/nlu.js';
 import { freshDb } from './helpers.js';
 
 freshDb();
@@ -32,6 +32,18 @@ describe('confirmation classifier', () => {
   it.each(['yes', 'Yes!', 'yep go ahead', 'ok', 'haan kar do', 'confirm', 'sure, place it', 'theek hai', 'Yes, place it', 'Yes, go ahead.', 'yes please', 'yes, thanks', 'great, go ahead', 'ok perfect, place the order', 'haan ji', 'haan bhai order kar do', 'yes yes', 'sounds good', 'yes I\'m sure', 'yes that\'s right', 'ok fine', 'haan mangwa do'])('yes: %s', (t) => { expect(classifyConfirmation(t)).toBe('yes'); });
   it.each(['no', 'nahi', "don't", 'wait', 'cancel it', 'not now', 'don’t place it'])('no: %s', (t) => { expect(classifyConfirmation(t)).toBe('no'); });
   it.each(['yes but make it two', 'ok add a dessert too', 'what is the ETA?', 'swap the paneer for something less spicy', 'make it two', '', 'do kar do', 'teen karo', 'two', 'ok 3', 'haan double kar do'])('other: %s', (t) => { expect(classifyConfirmation(t)).toBe('other'); });
+});
+
+// Full-sentence yeses. The first rule after the review rejected these, and repeating one never placed the order.
+describe('a yes said in a full sentence is still a yes', () => {
+  it.each(['Yes, please place the order for me', 'yes, I confirm the order', 'I confirm', 'of course', 'sure thing', 'yes that works', 'yes, all good', 'yes that is correct', 'haan bhej do', '👍', '👍🏽', 'ok 👍',
+    'yes, that works for me', 'alright, place it', 'yes you can place the order', 'yes, I want to place the order', "yes, I'd like to order it", 'yes everything looks great', 'haan zaroor',
+  ])('%s', (t) => { expect(classifyConfirmation(t)).toBe('yes'); });
+  it.each(['thanks 👍', 'ok all good thanks', 'alright thanks', 'ok that works for lunch', 'yes for my friend', 'i confirm nothing', 'yes that works for two people', 'of course I am allergic to nuts', 'all good', 'that works',
+    'sure thing, what is in it', 'yes I want to order biryani', 'yes everything', 'ok you can tell me more', '👍 is it spicy?', 'alright and the price', 'yes is that right?',
+  ])('not a yes: %s', (t) => { expect(classifyConfirmation(t)).toBe('other'); });
+  it.each([['of course not', 'no'], ['👎', 'other']])('%s -> %s', (t, want) => { expect(classifyConfirmation(t)).toBe(want); });
+  it.each([['yes, looks tasty', true], ['ok my kids will love it', true], ['yes', false], ['yes, is it spicy?', false], ['ok add a lassi', false], ['the paneer one', false]])('%s sounds like a yes: %s', (t, want) => { expect(soundsLikeYes(t as string)).toBe(want); });
 });
 
 // A judge's agent placed a ₹2,160 order with the second of these. Each one opens with an agreeing word and is not a yes.

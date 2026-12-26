@@ -155,6 +155,8 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [expired, setExpired] = useState(false);
+  /** Genie's last question was about placing the order, so a typed "yes" would do it. */
+  const [yesPlaces, setYesPlaces] = useState(false);
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [listening, setListening] = useState(false);
@@ -225,10 +227,10 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
           break;
         case 'guardrail': setSteps((s) => [...s, { kind: 'guard', rule: e.rule, message: e.message }]); if (e.rule === 'ask-first') patch((a) => ({ ...a, asked: true })); break;
         case 'cart': onCart(e.cart); break;
-        case 'preview': patch((a) => ({ ...a, preview: e.preview })); setPreview(e.preview); break;
+        case 'preview': patch((a) => ({ ...a, preview: e.preview })); setPreview(e.preview); setYesPlaces(true); break;
         case 'order': setPreview(null); onOrder(e.order); break;
         case 'featured': patch((a) => ({ ...a, featured: e.dishes })); break;
-        case 'done': stats = e.stats; if (!e.awaiting_yes) setPreview(null); break;
+        case 'done': stats = e.stats; setYesPlaces(e.yes_places); if (!e.awaiting_yes) setPreview(null); break;
         case 'error': patch((a) => ({ ...a, error: e.message, errorRef: e.ref })); steps = [...steps, { kind: 'guard', rule: 'error', message: `${e.code ? `${e.code}: ` : ''}${e.message}${e.ref ? ` (ref ${e.ref})` : ''}` }]; break;
       }
     };
@@ -460,7 +462,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
         {quick.length > 0 && !busy && <div className="flex gap-2 mb-2 overflow-x-auto">{quick.map((q) => <Chip key={q} tone="outline" onClick={() => send(q)}>{q}</Chip>)}</div>}
         <form className="input flex items-center gap-2 !rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-saffron" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" enterKeyHint="send" autoComplete="off" disabled={offline}
-            placeholder={listening ? 'Listening…' : preview ? 'Or type yes' : live && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
+            placeholder={listening ? 'Listening…' : preview && yesPlaces ? 'Or type yes' : live && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
             className="flex-1 min-w-0 bg-transparent text-[14px] h-9 placeholder:text-mute focus:outline-none" />
           {SR && !input.trim() ? (
             <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak to Genie'} aria-pressed={listening} className={cx('w-9 h-9 rounded-full grid place-items-center shrink-0', listening ? 'bg-chilli text-on-ink' : 'btn-ink')}>
