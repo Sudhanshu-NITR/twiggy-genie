@@ -150,7 +150,7 @@ function RestaurantRows({ list, disabled, onPick }: { list: RestaurantCard[]; di
 type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null; start: () => void; stop: () => void };
 
 /** A reply as it should sound: no markup, no order id, and "₹1,286," as "1,286 rupees,". */
-const forSpeech = (text: string) => text.replace(/\(?(?:\border(?: id)?:?\s*)?\bord_\w+\)?/gi, 'order').replace(/[*_#`]/g, '').replace(/₹\s?(\d+(?:,\d+)*)/g, '$1 rupees');
+const forSpeech = (text: string) => text.replace(/\(?\border(?: id| number)?:?\s*#\w{4}\b\)?/gi, 'order').replace(/[*_#`]/g, '').replace(/₹\s?(\d+(?:,\d+)*)/g, '$1 rupees');
 
 /** What to say when the microphone doesn't work out. Typing always does. */
 const MIC_NOTE: Record<string, string> = {

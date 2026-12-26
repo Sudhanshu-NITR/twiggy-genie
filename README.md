@@ -1,5 +1,29 @@
 # Twiggy Genie
 
+[![Walkthrough: a spicy order, a question at the summary, a peanut refusal, a big order asked twice, a group link](docs/walkthrough.webp)](https://twiggy-genie-jn1g.onrender.com/walkthrough.mp4)
+
+*77 seconds, no sound. [Watch it full size](https://twiggy-genie-jn1g.onrender.com/walkthrough.mp4). It is the real app with the real model, recorded on a local build; the waits for a reply are sped up.*
+
+## Try these 5 things
+
+Open **[the live app](https://twiggy-genie-jn1g.onrender.com)** and press **Try as a customer**. You are Priya: vegetarian, allergic to peanuts, ₹400 budget, Pune.
+
+| | Do this | What should happen |
+|---|---|---|
+| 1 | Type `something spicy under ₹300, here in 30 minutes` | A safe dish that fits all three, or a few to pick from |
+| 2 | Once a summary is on screen, type `ok but how long will it take?` | You get an answer, and **nothing is ordered**. Then `ya ok go` places it |
+| 3 | Type `add a bhel puri too` | Refused, because of the peanuts, with a safe dish instead |
+| 4 | Type `10 masala dosas for my team` | The total is over ₹2,000, so one yes is not enough: Genie asks a second time |
+| 5 | Put a dish in the cart, start a **group order** and open the link in a private window | Your friend gives their own diet and allergies first. Dishes that break them are refused, whatever you approve |
+
+To see it from the other side, [connect Claude to it](#connecting-an-mcp-client): add one address, sign in, order.
+
+| A question is not a yes | Peanuts are refused | A friend's own allergies |
+|---|---|---|
+| ![Genie answers "ok but how long will it take?" and keeps the order waiting](docs/question.webp) | ![Genie refuses bhel puri because it contains peanuts](docs/peanut.webp) | ![The friend's menu, with the dishes left out for them](docs/group.webp) |
+
+## What it is
+
 Food ordering for AI assistants. Three pieces in one TypeScript service:
 
 1. **Twiggy Commerce API**: restaurants, menus, carts, orders and an order-status simulator, seeded from the provided dataset (120 restaurants, 3,000 dishes).
@@ -340,7 +364,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 472 tests, under 10 seconds, no network or LLM needed
+npm test          # 474 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 
