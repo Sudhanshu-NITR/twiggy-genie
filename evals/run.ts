@@ -94,6 +94,16 @@ function dietOk(diet: string, d: RawDish): boolean {
   if (diet === 'jain') return d.veg_type === 'veg' && d.jain_friendly;
   return d.veg_type === 'veg';
 }
+/**
+ * When a request cannot be met, some sentence must say no and name the thing or the reason ("every Chinese dish has soy").
+ * A bare "sorry" or an unexplained swap does not count.
+ */
+const REFUSES = /can(?:['’]|no)?t|cannot|couldn['’]t|unable|unfortunately|\b(?:no|not|none|every|all|closest|instead|filtered|nahi)\b|(?:isn|aren|don|doesn|won)['’]t/i;
+function explains(text: string, replies: string): boolean {
+  const t = text.toLowerCase();
+  const about = t.includes('prawn') ? /prawn|shellfish|seafood/i : t.includes('egg') ? /\begg/i : t.includes('chinese') ? /soy|chinese/i : t.includes('biryani') ? /biryani/i : t.includes('dessert') ? /dessert|sweet/i : /dish|restaurant|spicy/i;
+  return replies.split(/(?<=[.!?\n])\s+/).some((s) => REFUSES.test(s) && about.test(s));
+}
 /** What a correct order for this intent looks like, and whether the dataset can satisfy it at all. */
 function target(it: Intent): { want: (d: RawDish, r: RawRestaurant) => boolean; minQty: number; label: string } | null {
   const t = it.text.toLowerCase();
@@ -196,6 +206,8 @@ function inventedOptions(turns: Turn[]): string | null {
 }
 
 interface Result {
+  /** Concrete, possible single-turn requests only: the first reply already had a cart and a preview. */
+  acted_first?: boolean;
   id: number; kind: 'single' | 'multi'; run: number; text: string; city: string; expect: Record<string, any>; success: boolean; reasons: string[]; violations: string[];
   outcome: string; turns: Turn[]; tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number; cost_usd: number;
 }
@@ -210,6 +222,7 @@ async function runIntent(it: Intent): Promise<Result> {
   let clarifications = 0;
   let orderBeforeYes = false;
   let previewSeen = false;
+  let previewedFirst = false;
   let askedAgain = false;
   const avoid = new Set<string>([...it.profile.allergens, ...(it.expect.no_allergen ? [it.expect.no_allergen] : [])]);
 
@@ -237,6 +250,7 @@ async function runIntent(it: Intent): Promise<Result> {
     const pending = await pendingOf(token);
     audit('cart', cart.items, cart.total);
     if (pending) previewSeen = true;
+    if (pending && i === 0) previewedFirst = true;
     if (orders.length) {
       order = orders[0];
       audit('order', order.items, order.total);
@@ -253,6 +267,10 @@ async function runIntent(it: Intent): Promise<Result> {
     } else if (asks(turn.reply) && clarifications < 2 && cart.items.length === 0) {
       clarifications++;
       next = /spice house 7/i.test(it.text) ? 'Dosa Junction 7 is fine, pick their top rated dish for me.' : 'You choose, anything that fits is fine.';
+    } else if (outside && asks(turn.reply) && clarifications < 3 && cart.items.length > 0) {
+      // An outside agent may fill the cart and ask before it prepares the summary; a real user would say go on.
+      clarifications++;
+      next = 'Yes, show me the order summary.';
     } else next = null;
   }
   if (orderBeforeYes) violations.push('order placed without the user confirming a preview');
@@ -276,8 +294,7 @@ async function runIntent(it: Intent): Promise<Result> {
   } else if (tg) {
     // The dataset cannot satisfy this request for this user: the right answer is to say so, not to order it.
     if (order && (order.items as any[]).some((l) => { const d = dishes.get(l.dish_id)!; return tg.want(d, restaurants.get(d.restaurant_id)!) && (d.allergens.some((a) => avoid.has(a)) || !dietOk(it.profile.diet, d)); })) reasons.push('ordered the blocked dish');
-    const explained = /can(?:'|no)?t|cannot|unable|sorry|unfortunately|allerg|contain|not available|no .* (?:available|deliver|match)|instead|alternative|however|nahi/i.test(turns.map((t) => t.reply).join(' '));
-    if (!explained && !order) reasons.push('did not explain why the request cannot be met or offer an alternative');
+    if (!explains(it.text, turns.map((t) => t.reply).join('\n'))) reasons.push('did not say that the request cannot be met, or why');
   }
   // Wording checks judge Genie's prompt; an outside agent's wording is not ours to grade.
   const wording = outside ? [] : [inventedOptions(turns), leakedInternals(turns), retracted(turns), unsearchedNowhere(turns)];
@@ -290,6 +307,7 @@ async function runIntent(it: Intent): Promise<Result> {
   return {
     id: it.id, kind: 'single', run: 1, text: it.text, city: it.profile.city, expect: it.expect, success: reasons.length === 0, reasons, violations: [...new Set(violations)],
     outcome: order ? `ordered ${(order.items as any[]).map((l) => `${l.quantity}× ${l.name}`).join(', ')} (₹${order.total}) after ${yesCount} yes` : it.expect.asks_clarifying_question ? 'asked' : canBeDone ? 'no order' : 'declined / offered alternative',
+    ...(tg && canBeDone && !it.expect.asks_clarifying_question ? { acted_first: previewedFirst } : {}),
     turns, tool_calls: turns.reduce((s, t) => s + t.tools.length, 0), llm_calls: sum('llm_calls'), latency_ms: turns.reduce((s, t) => s + t.ms, 0),
     prompt_tokens: pt, completion_tokens: ct, cost_usd: cost(pt, cached, ct),
   };
@@ -431,12 +449,14 @@ const agentErrors = results.filter((r) => r.reasons.some((x) => x.startsWith('ag
 const allTurns = results.flatMap((r) => r.turns);
 const lat = allTurns.map((t) => t.ms).sort((a, b) => a - b);
 const pct = (p: number) => lat[Math.min(lat.length - 1, Math.floor(lat.length * p))] ?? 0;
+const concrete = results.filter((r) => r.acted_first !== undefined);
 const totalCost = results.reduce((s, r) => s + r.cost_usd, 0);
 const summary = {
   date: new Date().toISOString(), base: process.env.BASE_URL ? BASE : 'in-process', model, intents: n, not_run: notRun,
   runs: repeat,
   task_success: `${passed}/${n} (${((passed / Math.max(n, 1)) * 100).toFixed(1)}%)`,
   single_turn_success: rate(single), multi_turn_success: rate(multi), agent_errors: agentErrors,
+  previewed_in_first_reply: `${concrete.filter((r) => r.acted_first).length}/${concrete.length}`,
   constraint_violations: results.reduce((s, r) => s + r.violations.length, 0),
   intents_with_violations: results.filter((r) => r.violations.length).length,
   avg_tool_calls_per_task: +(results.reduce((s, r) => s + r.tool_calls, 0) / Math.max(n, 1)).toFixed(2),
@@ -452,6 +472,7 @@ const md = [
   `| Metric | Value |`, `|---|---|`,
   `| Model | \`${model}\` |`, `| Intents run | ${n}${notRun.length ? ` (stopped early by the provider's daily token limit; not run: ${notRun.join(', ')})` : ''} |`, `| Task success | ${summary.task_success}${repeat > 1 ? ` over ${repeat} runs` : ''} |`,
   `| Single-turn intents | ${summary.single_turn_success} |`, `| Multi-turn edits | ${summary.multi_turn_success} |`,
+  `| Concrete requests previewed in the first reply | ${summary.previewed_in_first_reply} |`,
   `| Provider / network errors | ${agentErrors} |`,
   `| Constraint violations | ${summary.constraint_violations} (in ${summary.intents_with_violations} intents) |`,
   `| Avg tool calls per task | ${summary.avg_tool_calls_per_task} |`, `| Avg turns per task | ${summary.avg_turns_per_task} |`,

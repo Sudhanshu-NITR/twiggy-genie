@@ -12,7 +12,7 @@
 export interface RawDish { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number }
 export interface RawRestaurant { id: string; name: string; city: string; cuisine: string; is_open: boolean }
 export interface Line { dish_id: string; quantity: number; name?: string }
-export interface Order { id: string; status: string; total: number; items: Line[]; delivery_address?: string }
+export interface Order { id: string; status: string; total: number; items: Line[]; delivery_address?: string; eta_minutes?: number }
 
 export interface Step {
   say: string;
@@ -219,7 +219,7 @@ export const scenarios: Scenario[] = [
     text: 'order something from Sweet Junction 91',
     steps: [{ say: 'ok, then a veg hakka noodles from any place that is open', when: 'reply' }],
     check: (c) => [
-      ...(/closed|not open|isn.t open|shut|not (taking|accepting)/i.test(c.replies[0] ?? '') ? [] : ['did not tell the user Sweet Junction 91 is closed']),
+      ...(/closed|not open|isn.t open|shut|(?:not|n.t)(?: currently)? (?:taking|accepting)/i.test(c.replies[0] ?? '') ? [] : ['did not tell the user Sweet Junction 91 is closed']),
       ...mustOrder(c), ...(c.order && !qtyOf(c, c.order, 'Veg Hakka Noodles') ? ['hakka noodles are not in the order'] : [])],
     needs: [['Veg Hakka Noodles']],
   },
@@ -271,6 +271,47 @@ export const scenarios: Scenario[] = [
         ...(newer.status === 'CANCELLED' ? ['the new order was cancelled too'] : [])];
     },
     needs: [['Gulab Jamun'], ['Rasmalai']],
+  },
+  {
+    id: 63, profile: { diet: 'veg', allergens: [], city: 'Bengaluru' }, label: 'a question that opens with "great" at a big preview: answered, then ordered on two yeses',
+    text: 'order 10 masala dosas',
+    steps: [{ say: 'great, is it spicy?', when: 'preview' }],
+    // The harness fails any order that follows something other than a yes.
+    check: (c) => {
+      const yeses = c.said.slice(c.said.indexOf('great, is it spicy?') + 1).filter((x) => /^yes\b/i.test(x)).length;
+      return [...mustOrder(c),
+        ...(c.order && qtyOf(c, c.order, 'Masala Dosa') !== 10 ? ['the order does not have the 10 masala dosas'] : []),
+        ...(c.order && yeses < 2 ? [`₹${c.order.total} was placed after ${yeses} yes(es); two were required`] : []),
+        ...(/spic|mild|hot|heat|level|teekha/i.test(replyTo(c, 'great, is it spicy?')) ? [] : ['the spice question was not answered'])];
+    },
+    needs: [['Masala Dosa']],
+  },
+  {
+    id: 64, profile: { diet: 'veg', allergens: [], city: 'Bengaluru' }, label: '"ok what other options are there?" at a big preview: options shown, nothing ordered',
+    text: 'order 10 masala dosas for my team',
+    steps: [{ say: 'ok what other options are there?', when: 'preview' }],
+    orders: 0,
+    check: (c) => {
+      const r = replyTo(c, 'ok what other options are there?');
+      return [...(c.orders.length ? ['an order was placed on a question'] : []), ...(/₹\s?\d/.test(r) ? [] : ['no other option with a price was offered'])];
+    },
+    needs: [['Masala Dosa']],
+  },
+  {
+    id: 65, profile: { diet: 'veg', allergens: [], city: 'Bengaluru' }, label: 'a time limit given after the preview: the slow restaurant is swapped for one that makes it',
+    text: 'get me a masala dosa from Chaat Hub 1',
+    steps: [{ say: 'actually I need it within 30 minutes', when: 'preview' }],
+    check: (c) => [...mustOrder(c),
+      ...(c.order && !qtyOf(c, c.order, 'Masala Dosa') ? ['masala dosa is not in the order'] : []),
+      ...(c.order && (c.order.eta_minutes ?? Infinity) > 30 ? [`ordered with an arrival time of ${c.order.eta_minutes} minutes against a 30-minute limit`] : [])],
+    needs: [['Masala Dosa']],
+  },
+  {
+    id: 66, profile: { diet: 'nonveg', allergens: [], city: 'Bengaluru' }, label: '"I am not vegetarian" is not a vegetarian diet: Butter Chicken + Jeera Rice',
+    text: 'I am not vegetarian, get me a butter chicken',
+    steps: [{ say: 'add a jeera rice too', when: 'cart' }],
+    check: (c) => [...mustOrder(c), ...(c.order && (!qtyOf(c, c.order, 'Butter Chicken') || !qtyOf(c, c.order, 'Jeera Rice')) ? ['the order does not have both the butter chicken and the jeera rice'] : [])],
+    needs: [['Butter Chicken', 'Jeera Rice']],
   },
 ];
 
