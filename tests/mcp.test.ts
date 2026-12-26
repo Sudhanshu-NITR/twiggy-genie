@@ -170,7 +170,7 @@ describe('tool-call log', () => {
     const t = await token({ diet: 'veg', allergens: [], city: 'Bengaluru', budget: 2000 });
     const host = authenticate(t)!;
     const g = groups.createGroup(host, 'R001');
-    groups.addGroupItem(g.code, 'Ravi', 'D0002', 1);
+    groups.addGroupItem(g.code, groups.joinGroup(g.code, { name: 'Ravi', diet: 'nonveg', allergens: [] }).guest_key, 'D0002', 1);
     groups.importGroup(host, g.code, { includeOutsideRules: true });
     const client = new Client({ name: 'test', version: '1' });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { Authorization: `Bearer ${t}` } } }));

@@ -17,7 +17,11 @@ export interface Group {
   items: Array<{ id: number; guest_name: string; dish_id: string; name: string; quantity: number; line_total: number; outside_rules?: string }>; total: number;
   /** Host only: the limit the host set for this order, if any. */
   order_limit?: number | null;
-  menu?: Array<{ id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number; rating: number; outside_rules?: string }>;
+  /** Host only: what each friend told us they eat and avoid, in words ("" = anything). */
+  guests?: Array<{ name: string; rules: string }>;
+  /** The friend's own answers, only for the browser that gave them. */
+  you?: { name: string; diet: string; allergens: string[] };
+  menu?: Array<{ id: string; name: string; veg_type: string; jain_friendly: boolean; spice_level: number; allergens: string[]; price: number; rating: number; outside_rules?: string; not_for_you?: string }>;
 }
 
 export interface DishCard {
@@ -39,10 +43,10 @@ export interface Usuals { usual_dishes: Array<{ dish_id: string; name: string; r
 
 export class ApiError extends Error { constructor(message: string, public code: string, public status: number) { super(message); } }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
   const res = await fetch(path, {
     method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),
-    headers: opts.body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: { ...(opts.body === undefined ? {} : { 'content-type': 'application/json' }), ...opts.headers },
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     credentials: 'same-origin',
   });

@@ -82,7 +82,7 @@ describe('group import', () => {
     const restaurantId = cart.viewCart(host).restaurant!.id;
     const g = groups.createGroup(host, restaurantId);
     const other = groups.groupView(g.code, { withMenu: true }).menu!.find((d) => d.id !== 'D0001')!;
-    groups.addGroupItem(g.code, 'Meera', other.id, 2);
+    groups.addGroupItem(g.code, groups.joinGroup(g.code, { name: 'Meera', diet: 'nonveg', allergens: [] }).guest_key, other.id, 2);
     const r = groups.importGroup(getUser(host.id), g.code);
     expect(r.cart.items.map((i) => i.dish_id).sort()).toEqual(['D0001', other.id].sort());
   });

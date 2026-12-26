@@ -1,14 +1,16 @@
 /** Group order: the host's shared-cart page and the public page friends open from the link. */
 import { useEffect, useState } from 'react';
 import { api, go, rupees, type Cart, type Group, type User } from './api';
-import { allergen, friendlyError, plural } from './copy';
+import { DIET, allergen, cap, friendlyError, plural } from './copy';
+import { AllergenChips, DietChoices } from './Profile';
 import { Avatar, HelpTip, Logo, PillButton, Spice, StatTile, ThemeToggle, Tick, Tile, VegMark, cx } from './ui';
 
-interface Person { name: string; you: boolean; lines: Array<{ label: string; amount: number }>; amount: number }
+interface Person { name: string; you: boolean; lines: Array<{ label: string; amount: number }>; amount: number; rules?: string }
 
 function people(group: Group, cart: Cart | null): Person[] {
   const mine = cart?.restaurant?.id === group.restaurant.id ? cart.items : [];
   const out: Person[] = [{ name: 'You', you: true, lines: mine.map((i) => ({ label: `${i.name} ×${i.quantity}`, amount: i.line_total })), amount: mine.reduce((s, i) => s + i.line_total, 0) }];
+  for (const g of group.guests ?? []) out.push({ name: g.name, you: false, lines: [], amount: 0, rules: g.rules || 'eats anything, no allergies' });
   for (const i of group.items) {
     let p = out.find((x) => !x.you && x.name === i.guest_name);
     if (!p) out.push((p = { name: i.guest_name, you: false, lines: [], amount: 0 }));
@@ -61,7 +63,8 @@ export function GroupPage({ group, cart, onImported, onCancelled }: { group: Gro
               <li key={p.name} className="flex items-center gap-4 py-4 border-b border-line last:border-0">
                 <Avatar name={p.name} size={44} dim={!p.amount} />
                 <div className="flex-1 min-w-0"><div className="font-bold text-[15px]">{p.name}</div>
-                  <div className="text-[13.5px] text-mute">{p.lines.length ? p.lines.map((l) => l.label).join(', ') : p.you ? 'Nothing in your cart from here yet' : 'still choosing…'}</div></div>
+                  <div className="text-[13.5px] text-mute">{p.lines.length ? p.lines.map((l) => l.label).join(', ') : p.you ? 'Nothing in your cart from here yet' : 'still choosing…'}</div>
+                  {!p.you && (p.rules ? <div className="text-[12px] text-leaf-ink font-semibold">{cap(p.rules)} · checked on every dish</div> : <div className="text-[12px] text-amber-fg font-semibold">Hasn't told us what they eat or avoid, so please check with them</div>)}</div>
                 <span className={cx('text-[15px] font-bold', !p.amount && 'text-mute')}>{rupees(p.amount)}</span>
               </li>
             ))}
@@ -101,7 +104,7 @@ export function GroupPage({ group, cart, onImported, onCancelled }: { group: Gro
         <Tile className="flex flex-col gap-2">
           <div className="label">Genie</div>
           <p className="text-[14px] font-bold flex items-center gap-2"><Tick /> Your food rules still apply</p>
-          <p className="text-[13px] text-mute">Anything your friends add outside your diet and allergies{group.host_rules ? ` (${group.host_rules})` : ''} is flagged here and only goes in if you say so. Genie never adds such dishes for you.</p>
+          <p className="text-[13px] text-mute">Anything your friends add outside your diet and allergies{group.host_rules ? ` (${group.host_rules})` : ''} is flagged here and only goes in if you say so. Each friend's own diet and allergies are checked too, and those always hold.</p>
         </Tile>
         {outside.length > 0 && (
           <div role="alert" className="col-span-2 lg:col-span-8 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13.5px]">
@@ -129,67 +132,118 @@ export function GroupPage({ group, cart, onImported, onCancelled }: { group: Gro
   );
 }
 
-/** Public page behind a shared link: friends add dishes under their name, no account needed. */
+interface Joined { guest_key: string; removed: Array<{ name: string; reason: string }>; group: Group }
+
+/** What a friend answers before they can pick: name, how they eat, allergies ("none" has to be said, not assumed). */
+function AboutYou({ group, onSave, onCancel }: { group: Group; onSave: (a: { name: string; diet: string; allergens: string[] }) => Promise<string | null>; onCancel?: () => void }) {
+  const [name, setName] = useState(() => group.you?.name ?? localStorage.getItem('twiggy_guest') ?? '');
+  const [diet, setDiet] = useState(group.you?.diet ?? '');
+  const [allergens, setAllergens] = useState<string[]>(group.you?.allergens ?? []);
+  const [none, setNone] = useState(!!group.you && !group.you.allergens.length);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!name.trim()) { setError(`Tell us your name, so ${group.host_name} knows whose dish it is.`); document.getElementById('guest-name')?.focus(); return; }
+    if (!diet) { setError('Choose how you eat.'); return; }
+    if (!allergens.length && !none) { setError('Pick anything you can\'t eat, or "Nothing, I\'m fine".'); return; }
+    setBusy(true);
+    const problem = await onSave({ name: name.trim(), diet, allergens });
+    setBusy(false);
+    setError(problem ?? '');
+  };
+  return (
+    <div className="mt-5">
+      <label className="block text-[12px] font-semibold text-mute sm:max-w-[340px]">Your name<input id="guest-name" className="input field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
+      <div className="label mt-5 mb-3" id="guest-diet">How do you eat?</div>
+      <DietChoices value={diet} onChange={(d) => { setDiet(d); setError(''); }} labelledBy="guest-diet" />
+      <div className="label mt-5 mb-3">Anything you can't eat?</div>
+      <AllergenChips value={allergens} onChange={(a) => { setAllergens(a); setNone(false); setError(''); }}>
+        <button type="button" aria-pressed={none} onClick={() => { setNone(!none); setAllergens([]); setError(''); }} className={cx('chip px-4 py-2.5 text-[13px]', none && 'font-bold !bg-leaf-bg !text-leaf-ink')}>{none ? '✓ ' : ''}Nothing, I'm fine</button>
+      </AllergenChips>
+      <p className="text-[12px] text-mute mt-4">We check every dish you pick against this, right up to the order. Only {group.host_name} sees your answers, not the others in the group.</p>
+      {error && <p role="alert" className="mt-3 text-chilli-ink font-semibold text-[13px]">{error}</p>}
+      <div className="mt-4 flex gap-2"><PillButton kind="primary" size="lg" disabled={busy} onClick={() => void save()}>{onCancel ? 'Save' : 'Show me the menu'}</PillButton>{onCancel && <PillButton size="lg" onClick={onCancel}>Cancel</PillButton>}</div>
+    </div>
+  );
+}
+
+/** Public page behind a shared link: friends say what they eat, then add dishes under their name. No account needed. */
 export function GuestPage({ code }: { code: string }) {
   const [group, setGroup] = useState<Group | null>(null);
-  const [name, setName] = useState(() => localStorage.getItem('twiggy_guest') ?? '');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [filter, setFilter] = useState('');
+  const [editing, setEditing] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [left, setLeft] = useState(false);
 
+  const slot = `twiggy_group_${code.toUpperCase()}`;
+  const call = (path: string, opts: { method?: string; body?: unknown } = {}) => api<{ group: Group }>(`/api/groups/${code}${path}`, { ...opts, headers: { 'x-guest-key': localStorage.getItem(slot) ?? '' } });
   useEffect(() => {
-    const load = () => api<{ group: Group }>(`/api/groups/${code}`).then((r) => setGroup(r.group)).catch((e) => setError(friendlyError((e as Error).message)));
+    const load = () => call('').then((r) => setGroup(r.group)).catch((e) => setError(friendlyError((e as Error).message)));
     void load();
     const t = setInterval(load, 4000);
     return () => clearInterval(t);
   }, [code]);
 
   if (!group) return <div className="min-h-screen grid place-items-center text-mute font-semibold px-6 text-center">{error || 'Finding your group…'}</div>;
-  const add = async (dishId: string) => {
-    setError('');
-    if (!name.trim()) { setError('Tell us your name first, so your friend knows whose dish it is.'); document.getElementById('guest-name')?.focus(); return; }
-    localStorage.setItem('twiggy_guest', name.trim());
-    try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/items`, { body: { guest_name: name, dish_id: dishId, quantity: 1 } })).group, menu: group.menu }); }
-    catch (e) { setError(friendlyError((e as Error).message)); }
+  const you = group.you;
+  const save = async (answers: { name: string; diet: string; allergens: string[] }) => {
+    try {
+      const r = (await call('/join', { body: answers })) as Joined;
+      localStorage.setItem(slot, r.guest_key);
+      localStorage.setItem('twiggy_guest', answers.name);
+      setGroup(r.group); setEditing(false); setError('');
+      setNotice(r.removed.length ? `Taken out because ${r.removed.length === 1 ? "it doesn't" : "they don't"} fit what you told us: ${r.removed.map((x) => `${x.name} (${x.reason})`).join(', ')}.` : '');
+      return null;
+    } catch (e) { return friendlyError((e as Error).message); }
   };
-  const remove = async (id: number) => { try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/items/${id}`, { method: 'DELETE' })).group, menu: group.menu }); } catch (e) { setError(friendlyError((e as Error).message)); } };
+  const act = async (path: string, opts: { method?: string; body?: unknown }) => {
+    setError(''); setNotice('');
+    try { setGroup({ ...(await call(path, opts)).group, menu: group.menu }); return true; }
+    catch (e) { setError(friendlyError((e as Error).message)); return false; }
+  };
+  const add = (dishId: string) => act('/items', { body: { dish_id: dishId, quantity: 1 } });
+  const remove = (id: number) => act(`/items/${id}`, { method: 'DELETE' });
   const leave = async () => {
-    setError('');
-    try { setGroup({ ...(await api<{ group: Group }>(`/api/groups/${code}/leave`, { body: { guest_name: name.trim() } })).group, menu: group.menu }); setLeft(true); }
-    catch (e) { setError(friendlyError((e as Error).message)); }
+    if (await act('/leave', { body: {} })) { localStorage.removeItem(slot); setNotice("You've left this group order: your dishes are out and your answers are deleted. Changed your mind? Just join again."); }
     setConfirmLeave(false);
   };
   const closed = group.status !== 'OPEN';
   const cancelled = group.status === 'CANCELLED';
   const menu = (group.menu ?? []).filter((d) => d.name.toLowerCase().includes(filter.toLowerCase()));
-  const mine = group.items.filter((i) => i.guest_name === name.trim());
+  const fits = menu.filter((d) => !d.not_for_you);
+  const unfit = menu.filter((d) => d.not_for_you);
+  const mine = you ? group.items.filter((i) => i.guest_name === you.name) : [];
+  const asking = !closed && (!you || editing);
 
   return (
     <div className="min-h-screen px-4 lg:px-7 pt-4 lg:pt-5 pb-10 max-w-[1280px] mx-auto">
       <header className="flex items-center gap-2 mb-5"><Logo /><span className="font-extrabold text-[17px]">Twiggy Genie</span><span className="ml-2 px-3 py-1.5 rounded-full bg-tile text-[12px] font-semibold">Group order</span><span className="ml-auto"><ThemeToggle /></span></header>
       <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
-        <Tile span="col-span-2 lg:col-span-8">
+        <Tile span={cx('col-span-2', asking ? 'lg:col-span-12' : 'lg:col-span-8')}>
           <h1 className="text-[24px] lg:text-[28px] font-extrabold tracking-tight leading-tight">{cancelled ? `${group.host_name}'s group order from ${group.restaurant.name} was cancelled` : `${group.host_name} is ordering from ${group.restaurant.name}`}</h1>
-          <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}.{!closed && ` Add what you'd like. ${group.host_name} checks the order and places it.`}</p>
-          {group.host_rules && !closed && <p className="mt-3 bg-leaf-bg text-leaf-ink rounded-inner px-4 py-3 text-[13px] font-semibold">{group.host_name}'s food rules: {group.host_rules}. You can add anything; dishes outside these rules are marked, and {group.host_name} decides whether to include them.</p>}
-          {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">{cancelled ? `${group.host_name} cancelled this group order. Nothing will be ordered from it.` : `This group order is closed. ${group.host_name} has taken it from here.`}</p> : (
-            <div className="grid sm:grid-cols-2 gap-3 mt-4">
-              <label className="text-[12px] font-semibold text-mute">Your name<input id="guest-name" className="input field mt-1 text-ink" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder="So they know whose dish it is" /></label>
-              <label className="text-[12px] font-semibold text-mute">Find a dish<input className="input field mt-1 text-ink" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="paneer, dosa…" /></label>
+          <p className="text-mute mt-2">{group.restaurant.cuisine} · ★ {group.restaurant.rating}.{!closed && ` ${you ? 'Add what you\'d like.' : 'Tell us what you eat, then pick your dishes.'} ${group.host_name} checks the order and places it.`}</p>
+          {group.host_rules && you && !closed && !editing && <p className="mt-3 bg-leaf-bg text-leaf-ink rounded-inner px-4 py-3 text-[13px] font-semibold">{group.host_name}'s food rules: {group.host_rules}. You don't have to follow them: dishes outside these rules are marked, and {group.host_name} decides whether to include them.</p>}
+          {closed ? <p className="mt-4 bg-amber-bg text-amber-fg rounded-inner px-4 py-3 text-[13px] font-semibold">{cancelled ? `${group.host_name} cancelled this group order. Nothing will be ordered from it.` : `This group order is closed. ${group.host_name} has taken it from here.`}</p> : asking ? <AboutYou key={you?.name ?? 'new'} group={group} onSave={save} onCancel={you && (() => setEditing(false))} /> : you && (
+            <div className="mt-4 flex flex-wrap items-end gap-3">
+              <div className="flex-1 min-w-[220px] min-h-[48px] rounded-inner bg-tile-2 px-4 py-3 text-[13px] flex items-center gap-3">
+                <p className="flex-1"><b>{you.name}</b> · {DIET[you.diet]?.name}{you.allergens.length ? `, no ${you.allergens.map(allergen).join(', no ')}` : ', no allergies'}</p>
+                <button type="button" className="font-bold underline underline-offset-2" onClick={() => setEditing(true)}>Change</button>
+              </div>
+              <label className="flex-1 min-w-[220px] text-[12px] font-semibold text-mute">Find a dish<input className="input field mt-1 text-ink" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="paneer, dosa…" /></label>
             </div>
           )}
-          {left && !mine.length && !closed && <p role="status" className="mt-3 text-[13px] font-semibold">You've left this group order and your dishes are out. Changed your mind? Just add something again.</p>}
+          {notice && <p role="status" className="mt-3 text-[13px] font-semibold">{notice}</p>}
           {error && <p role="alert" className="mt-3 text-chilli-ink font-semibold text-[13px]">{error}</p>}
         </Tile>
-        <StatTile label="Group total" value={rupees(cancelled ? 0 : group.total)} span="col-span-1 lg:col-span-2" note={cancelled ? 'nothing ordered' : undefined} />
-        <StatTile label="Your share" value={rupees(cancelled ? 0 : mine.reduce((s, i) => s + i.line_total, 0))} span="col-span-1 lg:col-span-2" note={cancelled ? 'nothing to pay' : mine.length ? plural(mine.length, 'dish', 'dishes') : 'nothing yet'} />
+        {!asking && <><StatTile label="Group total" value={rupees(cancelled ? 0 : group.total)} span="col-span-1 lg:col-span-2" note={cancelled ? 'nothing ordered' : undefined} />
+        <StatTile label="Your share" value={rupees(cancelled ? 0 : mine.reduce((s, i) => s + i.line_total, 0))} span="col-span-1 lg:col-span-2" note={cancelled ? 'nothing to pay' : mine.length ? plural(mine.length, 'dish', 'dishes') : 'nothing yet'} /></>}
 
-        {!closed && (
+        {!closed && you && !editing && (
           <Tile span="col-span-2 lg:col-span-8">
-            <h2 className="font-extrabold text-[17px] mb-2">Menu</h2>
+            <h2 className="font-extrabold text-[17px] mb-2">Menu for you</h2>
             <ul>
-              {menu.map((d) => (
+              {fits.map((d) => (
                 <li key={d.id} className="flex items-center gap-3 py-3 border-b border-line last:border-0">
                   <VegMark type={d.veg_type} />
                   <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{d.name}</div>
@@ -198,11 +252,17 @@ export function GuestPage({ code }: { code: string }) {
                   <PillButton size="sm" onClick={() => add(d.id)}>Add</PillButton>
                 </li>
               ))}
-              {menu.length === 0 && <li className="text-mute py-3">Nothing on the menu matches that.</li>}
+              {fits.length === 0 && <li className="text-mute py-3">{unfit.length ? 'Nothing here fits what you told us.' : 'Nothing on the menu matches that.'}</li>}
             </ul>
+            {unfit.length > 0 && (
+              <details className="mt-3 text-[13px]">
+                <summary className="cursor-pointer font-semibold text-mute hover:text-ink">{plural(unfit.length, 'dish', 'dishes')} left out for you</summary>
+                <ul className="mt-1">{unfit.map((d) => <li key={d.id} className="flex items-center gap-3 py-2 text-mute"><VegMark type={d.veg_type} /><span className="flex-1">{d.name}</span><span>{d.not_for_you}</span></li>)}</ul>
+              </details>
+            )}
           </Tile>
         )}
-        <Tile span={cx('col-span-2', closed ? 'lg:col-span-12' : 'lg:col-span-4')} className="self-start">
+        <Tile span={cx('col-span-2', closed || asking ? 'lg:col-span-12' : 'lg:col-span-4')} className="self-start">
           <h2 className="font-extrabold text-[17px] mb-2">{cancelled ? 'What was picked (not ordered)' : "Everyone's picks"}</h2>
           {group.items.length ? (
             <ul aria-live="polite">
@@ -212,7 +272,7 @@ export function GuestPage({ code }: { code: string }) {
                   <div className="flex-1 min-w-0"><div className="font-semibold">{i.name} ×{i.quantity}</div>
                     <div className="text-[12px] text-mute">{i.guest_name}{i.outside_rules && !closed && <span className="text-amber-fg font-semibold"> · needs {group.host_name}'s OK: {i.outside_rules}</span>}</div></div>
                   <span className="font-semibold">{rupees(i.line_total)}</span>
-                  {!closed && i.guest_name === name.trim() && <button type="button" className="text-[12px] font-bold text-chilli-ink" onClick={() => remove(i.id)}>Remove</button>}
+                  {!closed && i.guest_name === you?.name && <button type="button" className="text-[12px] font-bold text-chilli-ink" onClick={() => remove(i.id)}>Remove</button>}
                 </li>
               ))}
             </ul>

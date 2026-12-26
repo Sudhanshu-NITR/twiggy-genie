@@ -260,10 +260,13 @@ export function createApp() {
   app.delete('/api/groups/:code', requireUser, (req, res) => { res.json({ group: groups.cancelGroup(u(req), String(req.params.code)) }); });
   app.post('/api/groups/:code/import', requireUser, (req, res) => { res.json(groups.importGroup(u(req), String(req.params.code), { includeOutsideRules: (req as Authed).via === 'cookie' && req.body?.include_outside_rules === true, raiseLimit: req.body?.raise_limit === true })); });
   const groupLimit = rateLimit('group', 120, 60_000);
-  app.get('/api/groups/:code', groupLimit, (req, res) => { res.json({ group: groups.groupView(String(req.params.code), { withMenu: true }) }); });
-  app.post('/api/groups/:code/items', groupLimit, (req, res) => { res.status(201).json({ group: groups.addGroupItem(String(req.params.code), req.body?.guest_name, req.body?.dish_id, req.body?.quantity) }); });
-  app.post('/api/groups/:code/leave', groupLimit, (req, res) => { res.json({ group: groups.leaveGroup(String(req.params.code), req.body?.guest_name) }); });
-  app.delete('/api/groups/:code/items/:id', groupLimit, (req, res) => { res.json({ group: groups.removeGroupItem(String(req.params.code), Number(req.params.id)) }); });
+  // The key a friend's browser got when it joined. A header, so it never lands in a URL or a log.
+  const guestKey = (req: Request) => req.header('x-guest-key');
+  app.get('/api/groups/:code', groupLimit, (req, res) => { res.json({ group: groups.groupView(String(req.params.code), { withMenu: true, guestKey: guestKey(req) }) }); });
+  app.post('/api/groups/:code/join', groupLimit, (req, res) => { res.json(groups.joinGroup(String(req.params.code), req.body ?? {}, guestKey(req))); });
+  app.post('/api/groups/:code/items', groupLimit, (req, res) => { res.status(201).json({ group: groups.addGroupItem(String(req.params.code), guestKey(req), req.body?.dish_id, req.body?.quantity) }); });
+  app.post('/api/groups/:code/leave', groupLimit, (req, res) => { res.json({ group: groups.leaveGroup(String(req.params.code), guestKey(req)) }); });
+  app.delete('/api/groups/:code/items/:id', groupLimit, (req, res) => { res.json({ group: groups.removeGroupItem(String(req.params.code), guestKey(req), Number(req.params.id)) }); });
 
   // ---------- MCP (M3): Streamable HTTP, stateless, one server per authenticated request ----------
   app.options('/mcp', openCors);

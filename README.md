@@ -308,7 +308,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 352 tests, under 10 seconds, no network or LLM needed
+npm test          # 358 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 
@@ -330,7 +330,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 | `POST /api/orders/preview`, `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Orders |
 | `GET /api/events` | SSE: cart, order status and group updates |
 | `POST /api/genie/chat` (SSE), `GET /api/genie/session`, `POST /api/genie/reset`, `GET /api/genie/suggestions` | Genie |
-| `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/items`, `POST /api/groups/:code/leave`, `POST /api/groups/:code/import`, `DELETE /api/groups/:code` | Group orders (`leave`: a friend takes all their dishes out; `DELETE`: the host cancels before ordering) |
+| `POST /api/groups`, `GET /api/groups/:code`, `POST /api/groups/:code/join`, `POST /api/groups/:code/items`, `POST /api/groups/:code/leave`, `POST /api/groups/:code/import`, `DELETE /api/groups/:code` | Group orders (`join`: a friend gives their name, diet and allergies and gets the `x-guest-key` their later calls need; `leave`: a friend takes all their dishes out; `DELETE`: the host cancels before ordering) |
 
 `POST /api/auth/signup` takes `role: "developer"`, `POST /api/auth/login` takes `as: "developer"` (customer accounts get 403), and `POST /api/auth/developer-guest` creates a guest developer. `GET /api/dev/info` and `POST /api/dev/traps` back the developer console and need a developer session. The trap demo runs the real MCP tool handlers for throwaway users and involves no model.
 
@@ -341,7 +341,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 - **G3 live tracking**: order status changes are pushed over SSE into the chat and the order tracker.
 - **Voice**: speech in (Web Speech API) and replies read aloud, English (India) or Hindi. Works in Chrome and Edge.
 - **Hinglish**: Genie replies in the user's language; the code-level guards understand "haan", "nahi", "bina", "se allergy", "ke andar".
-- **Group orders**: the host shares a link, friends add dishes without an account, the host pulls them into the cart and confirms as usual. Before the host reviews, their page warns about any dish outside their food rules (include it or leave it out) and about going over a limit they set for the order (raise it or keep it). Until then, a friend can leave (all their dishes come out) and the host can cancel the group (the link stops taking dishes, friends see it was cancelled, the host's own cart is untouched).
+- **Group orders**: the host shares a link, friends add dishes without an account, the host pulls them into the cart and confirms as usual. **Every dish is checked for the person eating it**: before picking, each friend says how they eat and what they're allergic to ("none" has to be said), and the server refuses a dish that breaks their rules when they add it, when the host brings the group in, and again on preview and place. The host's approval never overrides a friend's allergy, and only the host sees a friend's answers. Before the host reviews, their page warns about any dish outside their food rules (include it or leave it out) and about going over a limit they set for the order (raise it or keep it). Until then, a friend can leave (all their dishes come out) and the host can cancel the group (the link stops taking dishes, friends see it was cancelled, the host's own cart is untouched).
 - **Time of day and weather**: suggestion chips and the agent's context use IST meal periods and the current weather in the user's city (Open-Meteo, with wttr.in as the fallback because Open-Meteo limits by IP and free hosts share theirs). `/healthz` says which source is in use, or why there is none.
 
 ## Deployment
@@ -389,5 +389,5 @@ The rules allow any AI tool and ask where it helped, where it was checked and wh
 
 - SQLite in one process: fine for this scale, not horizontally scalable. The service layer is the only code that touches SQL.
 - Allergen safety depends on the dataset's tags plus a small list of ingredients implied by dish names. Unknown allergens ("sesame") are matched by name only.
-- Group orders check dishes against the host's diet and allergens. A friend's dish outside them is flagged on both pages and only goes in if the host includes it; that cart line is marked as the friend's (`for_guest`) and is the one case where the diet and allergen check is skipped, because the host isn't eating it. Only the group import can create such a line: Genie and MCP can't, and the host can't add more of it. Friends' own allergies are not checked.
+- Group orders check dishes against the host's diet and allergens. A friend's dish outside them is flagged on both pages and only goes in if the host includes it; that cart line is marked as the friend's (`for_guest`) and skips the host's diet and allergens, because the host isn't eating it. It never skips the friend's own. Only the group import can create such a line: Genie and MCP can't, and the host can't add more of it. Friends' rules rest on what each friend tells the page; nobody can check that for them.
 - Voice uses the browser's speech APIs; there is no server-side speech model.

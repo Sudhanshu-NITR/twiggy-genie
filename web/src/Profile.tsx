@@ -1,5 +1,5 @@
 /** Sign up, log in and the food profile. The same bento tiles are used for onboarding and for editing later. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ALLERGENS, ApiError, api, go, rupees, type Meta, type User } from './api';
 import { DIET, allergen, cap, friendlyError } from './copy';
 import { TestResults } from './Proof';
@@ -12,44 +12,67 @@ const DIET_ICON: Record<string, string> = {
   eggetarian: 'M12 5c-3.3 0-6 3.6-6 8s2.7 8 6 8 6-3.6 6-8-2.7-8-6-8z', nonveg: 'M4 12c3-5 13-5 16 0-3 5-13 5-16 0zM15 12h.01',
 };
 
-export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Food>) => void; cities: string[] }) {
+/** The four ways of eating. Nothing is picked when `value` is empty. */
+export function DietChoices({ value, onChange, labelledBy }: { value: string; onChange: (diet: string) => void; labelledBy: string }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-labelledby={labelledBy}>
+      {Object.entries(DIET).map(([k, d]) => {
+        const on = value === k;
+        return (
+          <div key={k} role="radio" aria-checked={on} tabIndex={0} onClick={() => onChange(k)} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange(k); } }}
+            className="choice p-4 flex items-center gap-3 cursor-pointer">
+            <span className={cx('w-10 h-10 rounded-full grid place-items-center shrink-0 transition-colors duration-150', on ? 'bg-leaf-bg text-leaf-ink' : 'bg-tile-2')}>
+              <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><path d={DIET_ICON[k]} /></svg>
+            </span>
+            <span className="font-bold text-[15px]">{d.name}</span>
+            {d.help && <HelpTip text={d.help} />}
+            {on && <span className="ml-auto w-5 h-5 rounded-full bg-leaf text-on-ink grid place-items-center text-[11px]" aria-hidden>✓</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Foods to avoid, with room for one that isn't listed. `children` go first in the row. */
+export function AllergenChips({ value, onChange, children }: { value: string[]; onChange: (allergens: string[]) => void; children?: ReactNode }) {
+  // What is being typed counts at once, without Enter: it's an allergy, so pressing Save must not lose it.
   const [other, setOther] = useState('');
+  const [typed, setTyped] = useState<string | null>(null);
+  const toggle = (a: string) => onChange(value.includes(a) ? value.filter((x) => x !== a) : [...value, a]);
+  const type = (text: string) => {
+    const rest = value.filter((x) => x !== typed);
+    const v = text.trim().toLowerCase();
+    const add = v.length > 0 && !rest.includes(v);
+    setOther(text); setTyped(add ? v : null); onChange(add ? [...rest, v] : rest);
+  };
+  const all = [...new Set([...ALLERGENS, ...value.filter((x) => x !== typed)])];
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {children}
+      {all.map((a) => {
+        const on = value.includes(a);
+        return <button type="button" key={a} aria-pressed={on} onClick={() => toggle(a)} className={cx('chip danger px-4 py-2.5 text-[13px]', on && 'font-bold')}>{on ? '✕ ' : ''}{cap(allergen(a))}</button>;
+      })}
+      <form className="inline-flex" onSubmit={(e) => { e.preventDefault(); setOther(''); setTyped(null); }}>
+        <input value={other} onChange={(e) => type(e.target.value)} maxLength={24} placeholder="+ Add other" aria-label="Add another food to avoid" className="input !rounded-full !border-dashed !border-mute px-4 py-2.5 w-36 text-[13px] font-semibold" />
+      </form>
+    </div>
+  );
+}
+
+export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Food>) => void; cities: string[] }) {
   const [locMsg, setLocMsg] = useState('');
-  const toggle = (a: string) => set({ allergens: f.allergens.includes(a) ? f.allergens.filter((x) => x !== a) : [...f.allergens, a] });
-  const all = [...new Set([...ALLERGENS, ...f.allergens])];
   return (
     <div className="grid grid-cols-2 lg:grid-cols-12 gap-4">
       <Tile span="col-span-2 lg:col-span-6" label="How do you eat?">
         <div className="label mb-4" id="diet-label">How do you eat?</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-labelledby="diet-label">
-          {Object.entries(DIET).map(([k, d]) => {
-            const on = f.diet === k;
-            return (
-              <div key={k} role="radio" aria-checked={on} tabIndex={0} onClick={() => set({ diet: k })} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set({ diet: k }); } }}
-                className="choice p-4 flex items-center gap-3 cursor-pointer">
-                <span className={cx('w-10 h-10 rounded-full grid place-items-center shrink-0 transition-colors duration-150', on ? 'bg-leaf-bg text-leaf-ink' : 'bg-tile-2')}>
-                  <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden><path d={DIET_ICON[k]} /></svg>
-                </span>
-                <span className="font-bold text-[15px]">{d.name}</span>
-                {d.help && <HelpTip text={d.help} />}
-                {on && <span className="ml-auto w-5 h-5 rounded-full bg-leaf text-on-ink grid place-items-center text-[11px]" aria-hidden>✓</span>}
-              </div>
-            );
-          })}
-        </div>
+        <DietChoices value={f.diet} onChange={(diet) => set({ diet })} labelledBy="diet-label" />
       </Tile>
 
       <Tile span="col-span-2 lg:col-span-6" label="Anything you can't eat?">
         <div className="label mb-4">Anything you can't eat?</div>
-        <div className="flex flex-wrap gap-2.5">
-          {all.map((a) => {
-            const on = f.allergens.includes(a);
-            return <button type="button" key={a} aria-pressed={on} onClick={() => toggle(a)} className={cx('chip danger px-4 py-2.5 text-[13px]', on && 'font-bold')}>{on ? '✕ ' : ''}{cap(allergen(a))}</button>;
-          })}
-          <form className="inline-flex" onSubmit={(e) => { e.preventDefault(); const v = other.trim().toLowerCase(); if (v && !f.allergens.includes(v)) set({ allergens: [...f.allergens, v] }); setOther(''); }}>
-            <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={24} placeholder="+ Add other" aria-label="Add another food to avoid" className="input !rounded-full !border-dashed !border-mute px-4 py-2.5 w-36 text-[13px] font-semibold" />
-          </form>
-        </div>
+        <AllergenChips value={f.allergens} onChange={(allergens) => set({ allergens })} />
         <p className="text-[12px] text-mute mt-4">Genie leaves these out of every search and every cart.</p>
       </Tile>
 

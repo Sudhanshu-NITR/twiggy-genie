@@ -81,6 +81,9 @@ export function dietAllows(diet: Diet, dish: Pick<Dish, 'vegType' | 'jainFriendl
 
 export interface Rules { diet: Diet; allergens: string[] }
 
+/** What a friend in a group order told us they eat and avoid. It travels with their dishes into the host's cart. */
+export interface GuestRules extends Rules { name: string }
+
 /** Profile rules tightened by whatever the user said for this order. */
 export function effectiveRules(user: Pick<User, 'diet' | 'allergens'>, constraints?: OrderConstraints): Rules {
   return {
@@ -93,16 +96,17 @@ export type Verdict = { ok: true } | { ok: false; code: 'DIET_VIOLATION' | 'ALLE
 
 const DIET_LABEL: Record<Diet, string> = { veg: 'vegetarian', jain: 'Jain', eggetarian: 'eggetarian', nonveg: 'non-vegetarian' };
 
-export function checkDish(dish: Dish, rules: Rules): Verdict {
+/** `who` is the person eating, as they appear in the reason: "the user", a friend's name in a group order, or "you" on the friend's own page. */
+export function checkDish(dish: Dish, rules: Rules, who = 'the user'): Verdict {
   if (!dietAllows(rules.diet, dish)) {
     const what = dish.vegType === 'veg' ? 'is not Jain-friendly' : dish.vegType === 'egg' ? 'contains egg' : 'is non-vegetarian';
-    return { ok: false, code: 'DIET_VIOLATION', reason: `${dish.name} ${what}; the user's diet is ${DIET_LABEL[rules.diet]}.` };
+    return { ok: false, code: 'DIET_VIOLATION', reason: `${dish.name} ${what}; ${who === 'you' ? 'your' : `${who}'s`} diet is ${DIET_LABEL[rules.diet]}.` };
   }
   const present = effectiveAllergens(dish);
   const lowerName = dish.name.toLowerCase();
   const hits = rules.allergens.filter((a) => present.includes(a) || (!KNOWN_ALLERGENS.includes(a as never) && lowerName.includes(a.replace(/_/g, ' '))));
   if (hits.length) {
-    return { ok: false, code: 'ALLERGEN_BLOCKED', allergens: hits, reason: `${dish.name} contains ${hits.join(', ')}, which the user must avoid.` };
+    return { ok: false, code: 'ALLERGEN_BLOCKED', allergens: hits, reason: `${dish.name} contains ${hits.join(', ').replace(/_/g, ' ')}, which ${who} must avoid.` };
   }
   return { ok: true };
 }

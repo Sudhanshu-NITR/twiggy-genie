@@ -3,7 +3,8 @@
  *
  * Invariants enforced here, for every caller:
  *  - a cart belongs to exactly one user and one restaurant;
- *  - no item ever violates the user's diet or allergens (checked on add, preview and place);
+ *  - no item ever violates the diet or allergens of the person eating it (checked on add, preview and place): the user,
+ *    or a friend in a group order, whose own rules come with their dishes;
  *  - an order can only be created by consuming a confirmation id that preview_order issued
  *    to the same user for exactly the cart being ordered, once, before it expires;
  *  - totals above the high-value threshold or the user's budget need a second confirmation, and the flag that
@@ -14,7 +15,7 @@ import { all, get, run, tx } from '../db/index.js';
 import { now } from '../clock.js';
 import { config } from '../config.js';
 import { AppError } from '../domain/errors.js';
-import { checkDish, effectiveAllergens, effectiveRules, normalizeAllergens, normalizeDiet } from '../domain/guardrails.js';
+import { checkDish, effectiveAllergens, effectiveRules, normalizeAllergens, normalizeDiet, type GuestRules } from '../domain/guardrails.js';
 import type { Dish, OrderConstraints, Restaurant, User } from '../domain/types.js';
 import { catalog, getDish, getRestaurant, isAcceptingOrders, travelFor } from './catalog.js';
 import { publish } from './events.js';
@@ -47,12 +48,12 @@ export function getConstraints(userId: string): OrderConstraints {
   return row ? (JSON.parse(row.constraints) as OrderConstraints) : {};
 }
 
-interface Loaded { restaurant: Restaurant | null; lines: Array<{ dish: Dish; quantity: number; note: string | null; forGuest: string | null }>; constraints: OrderConstraints }
+interface Loaded { restaurant: Restaurant | null; lines: Array<{ dish: Dish; quantity: number; note: string | null; forGuest: string | null; guests: GuestRules[] }>; constraints: OrderConstraints }
 
 function load(userId: string): Loaded {
   const cart = get<{ restaurant_id: string | null; constraints: string }>('SELECT restaurant_id, constraints FROM carts WHERE user_id = ?', userId);
-  const rows = all<{ dish_id: string; quantity: number; note: string | null; for_guest: string | null }>('SELECT dish_id, quantity, note, for_guest FROM cart_items WHERE user_id = ? ORDER BY rowid', userId);
-  const lines = rows.map((r) => ({ dish: getDish(r.dish_id), quantity: r.quantity, note: r.note, forGuest: r.for_guest }));
+  const rows = all<{ dish_id: string; quantity: number; note: string | null; for_guest: string | null; guest_rules: string | null }>('SELECT dish_id, quantity, note, for_guest, guest_rules FROM cart_items WHERE user_id = ? ORDER BY rowid', userId);
+  const lines = rows.map((r) => ({ dish: getDish(r.dish_id), quantity: r.quantity, note: r.note, forGuest: r.for_guest, guests: r.guest_rules ? (JSON.parse(r.guest_rules) as GuestRules[]) : [] }));
   return {
     restaurant: cart?.restaurant_id && lines.length ? getRestaurant(cart.restaurant_id) : null,
     lines,
@@ -118,11 +119,18 @@ function touched(user: User): CartView {
 
 /**
  * The checks every item must pass. Throws the first violation. A friend's dish the host approved in a group
- * order (forGuest) skips only the host's diet and allergens: it is not the host's food.
+ * order (forGuest) skips only the host's diet and allergens: it is not the host's food. `guests` are the friends
+ * eating it, and their own diet and allergies hold for them whatever the host approved.
  */
-function assertOrderable(user: User, dish: Dish, restaurant: Restaurant, constraints: OrderConstraints, forGuest: string | null = null): void {
+function assertOrderable(user: User, dish: Dish, restaurant: Restaurant, constraints: OrderConstraints, forGuest: string | null = null, guests: GuestRules[] = []): void {
   if (!isAcceptingOrders(restaurant)) {
     throw new AppError('RESTAURANT_CLOSED', `${restaurant.name} is closed and cannot take orders right now.`, 'Pick an open restaurant; search_restaurants only lists open ones by default.');
+  }
+  for (const g of guests) {
+    const v = checkDish(dish, g, g.name);
+    if (!v.ok) {
+      throw new AppError(v.code, v.reason, `${g.name} set this in the group order, and the user cannot approve it for them. Take the dish out of the cart.`, v.allergens ? { allergens: v.allergens } : undefined);
+    }
   }
   if (forGuest) return;
   const verdict = checkDish(dish, effectiveRules(user, constraints));
@@ -133,8 +141,8 @@ function assertOrderable(user: User, dish: Dish, restaurant: Restaurant, constra
   }
 }
 
-/** `forGuest` is internal: only importGroup passes it, after the host approved the dish. No tool or route exposes it. */
-export function addToCart(user: User, dishId: string, quantity = 1, opts: { replaceCart?: boolean; note?: string; forGuest?: string } = {}): CartView {
+/** `forGuest` and `guests` are internal: only importGroup passes them, `forGuest` after the host approved the dish. No tool or route exposes them. */
+export function addToCart(user: User, dishId: string, quantity = 1, opts: { replaceCart?: boolean; note?: string; forGuest?: string; guests?: GuestRules[] } = {}): CartView {
   if (!Number.isInteger(quantity) || quantity < 1) throw new AppError('VALIDATION', 'Quantity must be a whole number of at least 1.');
   const dish = getDish(dishId);
   const restaurant = getRestaurant(dish.restaurantId);
@@ -143,7 +151,7 @@ export function addToCart(user: User, dishId: string, quantity = 1, opts: { repl
     let c = load(user.id);
     const forGuest = opts.forGuest?.slice(0, 80) ?? null;
     // Never inherited from an existing line: the host asking for more of a friend's dish is the host's food.
-    assertOrderable(user, dish, restaurant, c.constraints, forGuest);
+    assertOrderable(user, dish, restaurant, c.constraints, forGuest, opts.guests);
     if (c.restaurant && c.restaurant.id !== restaurant.id) {
       if (!opts.replaceCart) {
         throw new AppError('CART_RESTAURANT_CONFLICT',
@@ -153,7 +161,9 @@ export function addToCart(user: User, dishId: string, quantity = 1, opts: { repl
       run('DELETE FROM cart_items WHERE user_id = ?', user.id);
       c = load(user.id);
     }
-    const existing = c.lines.find((l) => l.dish.id === dish.id)?.quantity ?? 0;
+    const line = c.lines.find((l) => l.dish.id === dish.id);
+    const existing = line?.quantity ?? 0;
+    const guests = [...(line?.guests ?? []), ...(opts.guests ?? [])];
     const newQty = existing + quantity;
     if (newQty > config.maxQuantityPerLine) throw new AppError('QUANTITY_LIMIT', `At most ${config.maxQuantityPerLine} of one dish per order.`);
     const newTotal = totalOf(c.lines) + dish.price * quantity;
@@ -167,8 +177,8 @@ export function addToCart(user: User, dishId: string, quantity = 1, opts: { repl
         'Search with max_eta_minutes to find something faster.');
     }
     run('UPDATE carts SET restaurant_id = ? WHERE user_id = ?', restaurant.id, user.id);
-    run('INSERT INTO cart_items (user_id, dish_id, quantity, note, for_guest) VALUES (?,?,?,?,?) ON CONFLICT(user_id, dish_id) DO UPDATE SET quantity = excluded.quantity, note = COALESCE(excluded.note, note), for_guest = COALESCE(excluded.for_guest, for_guest)',
-      user.id, dish.id, newQty, opts.note?.slice(0, 80) ?? null, forGuest);
+    run('INSERT INTO cart_items (user_id, dish_id, quantity, note, for_guest, guest_rules) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id, dish_id) DO UPDATE SET quantity = excluded.quantity, note = COALESCE(excluded.note, note), for_guest = COALESCE(excluded.for_guest, for_guest), guest_rules = excluded.guest_rules',
+      user.id, dish.id, newQty, opts.note?.slice(0, 80) ?? null, forGuest, guests.length ? JSON.stringify(guests) : null);
     return touched(user);
   });
 }
@@ -278,7 +288,7 @@ function fingerprint(user: User, c: Loaded): string {
 /** Re-run every rule against the cart as it is now. Used by both preview and place. */
 function validateForOrder(user: User, c: Loaded): void {
   if (!c.restaurant || c.lines.length === 0) throw new AppError('CART_EMPTY', 'The cart is empty.', 'Add at least one dish with add_to_cart first.');
-  for (const l of c.lines) assertOrderable(user, l.dish, c.restaurant, c.constraints, l.forGuest);
+  for (const l of c.lines) assertOrderable(user, l.dish, c.restaurant, c.constraints, l.forGuest, l.guests);
   const total = totalOf(c.lines);
   if (c.constraints.max_total !== undefined && total > c.constraints.max_total) {
     throw new AppError('BUDGET_EXCEEDED', `Cart total ₹${total} is above the ₹${c.constraints.max_total} limit the user set for this order.`, 'Remove or swap items, or ask the user to raise the limit.');

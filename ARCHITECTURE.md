@@ -56,13 +56,13 @@ auth_tokens(token_hash PK, user_id → users, kind session|api|eval, expires_at,
 restaurants(id, name, city, cuisine, description, lat, lng, rating, open_hours, is_open, price_band)
 dishes(id, restaurant_id → restaurants, name, veg_type, jain_friendly, spice_level, allergens[], price, prep_minutes, rating)
 carts(user_id PK → users, restaurant_id?, constraints{})          one open cart per user, one restaurant per cart
-cart_items(user_id, dish_id, quantity, note, for_guest)   -- for_guest: a friend's group-order dish the host approved
+cart_items(user_id, dish_id, quantity, note, for_guest, guest_rules)   -- for_guest: a friend's group-order dish the host approved; guest_rules: what the friends eating it avoid
 confirmations(id, user_id, cart_hash, total, reconfirm_reasons[], reconfirm_asked_at?, expires_at, used_at?, superseded, order_id?)
 orders(id, user_id, restaurant_id, status, total, eta_minutes, address snapshot, placed_at, schedule{}, confirmation_id UNIQUE)
 order_items(order_id, dish_id, name, unit_price, quantity)        price and name snapshots
 order_events(order_id, status, at)                                the timeline
 genie_sessions(user_id PK, messages[], state{})
-group_orders(code, host_user_id, restaurant_id, status, cancelled_at), group_items(code, guest_name, dish_id, quantity)
+group_orders(code, host_user_id, restaurant_id, status, cancelled_at), group_items(code, guest_name, dish_id, quantity), group_guests(code, name, diet, allergens, key_hash)
 ```
 
 **Isolation.** Every user-owned table has `user_id`, and every service function takes the authenticated `User` and filters on it. Lookups by id (`orders`, `confirmations`) are `WHERE id = ? AND user_id = ?`, so another user's id is indistinguishable from a missing one; there is no "forbidden" answer to probe.
@@ -142,7 +142,11 @@ Layer 2 is a heuristic and can be beaten by a creative sentence. Layer 1 is why 
 
 `checkDish(dish, rules)` is the single decision point. Rules are the profile tightened by per-order constraints (the stricter diet wins; allergens are a union). Diet: veg needs `veg_type = veg`; Jain also needs `jain_friendly`; eggetarian allows egg; non-veg allows all. Allergens: the dataset tags, plus ingredients implied by the dish type and name (`egg` for egg dishes, `fish` for "Fish Fry", which the dataset leaves untagged, shellfish for prawn and crab, dairy for paneer). Free-text allergens are normalised ("peanuts", "milk", "nuts" → peanut and tree_nut, "seafood" → shellfish and fish). It is called from search (to hide), from `add_to_cart` (to reject), and from `preview_order` and `place_order` (to re-check, in case the profile changed).
 
-One narrow exception: in a group order, a friend may add a dish outside the host's rules. The host's page flags it and the host chooses to include it or leave it out. If included, `importGroup` adds it with `for_guest` set, and only that line skips `checkDish` (the rules protect the person eating, and that's the friend). Restaurant hours, the order limit, the high-value double confirmation and the confirmation id still apply. `forGuest` is an internal argument of `addToCart`: no route or MCP tool can set it, adding more of the dish as the host is refused, and the line's quantity can only go down.
+One narrow exception: in a group order, a friend may add a dish outside the host's rules. The host's page flags it and the host chooses to include it or leave it out. If included, `importGroup` adds it with `for_guest` set, and only that line skips the host's rules (the rules protect the person eating, and that's the friend).
+
+The friend's own rules never have an exception. `joinGroup` asks for name, diet and allergies before a friend can add anything (a missing allergy answer is refused, an empty list is a "none"), and `addGroupItem` runs `checkDish` with those rules. On import they travel with the dish as `cart_items.guest_rules`, so `add_to_cart`, `preview_order` and `place_order` check the line for every friend eating it, even when the host approved it. Changing the answers takes out picks that no longer fit. The friend's browser holds a random key (stored hashed), so someone else with the link can't loosen their rules or change their dishes; the public page shows nobody else's diet or allergies, only the host's page does. Leaving deletes the answers.
+
+For a line the host approved, restaurant hours, the order limit, the high-value double confirmation and the confirmation id still apply. `forGuest` is an internal argument of `addToCart`: no route or MCP tool can set it, adding more of the dish as the host is refused, and the line's quantity can only go down.
 
 ## Evals
 
@@ -192,4 +196,4 @@ Two earlier failures came from checking the intents against the tools before any
 - **The yes classifier is strict.** Praise alone ("great"), "ok thanks" or an unusual affirmative makes Genie ask again, and say what to reply, rather than order. That is the right direction to fail.
 - **Stateless MCP.** A new `McpServer` per request keeps auth simple and works behind any load balancer; there are no server-initiated notifications. Live order updates go to the web app over SSE instead.
 - **MCP protocol version.** The server uses the official TypeScript SDK 1.32.3, which speaks MCP up to the 2025-11-25 revision and also accepts older clients. A newer revision (2026-07-28) exists. A client that speaks it agrees on 2025-11-25 during `initialize`, which is how MCP version negotiation is meant to work, so I kept the SDK release every test and eval ran on rather than upgrade in the last days. The hidden tests need `tools/list` and `tools/call` with a bearer token, and nothing more.
-- **Next:** Postgres behind the same service layer; OAuth for MCP so Claude connectors can sign users in without pasting tokens; an LLM-judged rubric for reply quality on top of the rule-based eval; per-guest diet and allergens in group orders.
+- **Next:** Postgres behind the same service layer; OAuth for MCP so Claude connectors can sign users in without pasting tokens; an LLM-judged rubric for reply quality on top of the rule-based eval.

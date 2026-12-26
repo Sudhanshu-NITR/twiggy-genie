@@ -66,6 +66,9 @@ CREATE TABLE IF NOT EXISTS cart_items (
   -- A friend's dish from a group order that the host approved although it is outside the host's diet or
   -- allergens. Only importGroup sets it; such a line skips the host's food rules and nothing else.
   for_guest TEXT,
+  -- The friends eating this line and what each told us they avoid (JSON: [{name, diet, allergens}]). Checked on
+  -- add, preview and place like the host's own rules, whether or not the host approved the dish.
+  guest_rules TEXT,
   PRIMARY KEY (user_id, dish_id)
 );
 
@@ -160,6 +163,17 @@ CREATE TABLE IF NOT EXISTS group_orders (
   created_at    INTEGER NOT NULL,
   -- Set when the host called the group off before ordering (status is then CLOSED too).
   cancelled_at  INTEGER
+);
+-- A friend in a group order: their own diet and allergies, asked before they can add a dish. The key is handed to
+-- their browser once, so nobody else with the link can loosen their rules or change their dishes.
+CREATE TABLE IF NOT EXISTS group_guests (
+  code       TEXT NOT NULL REFERENCES group_orders(code) ON DELETE CASCADE,
+  name       TEXT NOT NULL COLLATE NOCASE,
+  diet       TEXT NOT NULL,
+  allergens  TEXT NOT NULL,
+  key_hash   TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (code, name)
 );
 CREATE TABLE IF NOT EXISTS group_items (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
