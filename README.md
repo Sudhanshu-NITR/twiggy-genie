@@ -25,7 +25,9 @@ Requires Node 22.13 or newer (uses the built-in `node:sqlite`; no database to in
 
 ## Test logins
 
-Sign in on the front page with any of these (password for all: `twiggy-demo-2026`), or create your own account.
+The quickest way in is **Try as a customer** on the front page: one click, no sign-up. Each click makes a fresh private account (Priya: vegetarian, peanut allergy, ₹400 budget, Pune), signed in for 3 days, so nobody else's cart is in it.
+
+For other food rules, choose **Log in** and use any of these (password for all: `twiggy-demo-2026`), or create your own account.
 
 | Email | Who | Good for trying |
 |---|---|---|
@@ -34,7 +36,7 @@ Sign in on the front page with any of these (password for all: `twiggy-demo-2026
 | `jain@twiggy.demo` | Jain, gluten allergy, no budget, Delhi | "8 millet khichdi for the office": the total is over ₹2,000, so it is confirmed twice |
 | `dev@twiggy.demo` | Developer account (use **For developers** on the front page) | the console at `/dev`: evals, guardrail trap demo, MCP tokens, live MCP traffic |
 
-The accounts are shared, so another reviewer's cart or orders may be there. Their food profiles are put back as listed each time the server starts (`ensureDemoAccounts` in `src/services/auth.ts`; set `DEMO_ACCOUNTS=off` to skip).
+These four accounts are shared, so another reviewer's cart or orders may be there. Their food profiles are put back as listed each time the server starts (`ensureDemoAccounts` in `src/services/auth.ts`; set `DEMO_ACCOUNTS=off` to skip).
 
 ## Feature status
 
@@ -283,7 +285,9 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) a
 
 | Route | What it is |
 |---|---|
-| `/` | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). Once an order is delivered or cancelled, the chat offers **Start a new order** (a fresh chat) or **Order it again**. |
+| `/` (signed out) | The front page: **Try as a customer**, a looping demo video, how it works, and a proof strip. The strip's numbers are read from the saved runs in `evals/results` (`src/services/proof.ts`: the newest run that covers the most scenarios), so a new run updates them. |
+| `/login`, `/signup` | Log in or create an account. |
+| `/` (signed in) | Chat with Genie in the hero tile; the tiles around it change with what is happening: browsing (cart, budget ring, arrival time, "Looking out for you", your usual, time and weather picks), confirming (confirm card, paused cart, price-held countdown) and tracking (progress, arrival ring, route). Once an order is delivered or cancelled, the chat offers **Start a new order** (a fresh chat) or **Order it again**. |
 | `/profile` | How you eat: diet, allergens, budget, address. The same tiles are step 2 of sign-up. |
 | `/orders` | Past orders, newest first: track live ones, reorder delivered ones, and read the Genie chat that led to each order (read-only; a new order starts a fresh chat, so no conversation grows without end). |
 | `/group/:code` | Host's group order: shared cart by person, invite link, split the bill. `/g/:code` is the public page friends open. |
@@ -291,14 +295,16 @@ The interface follows the "Warm Bento" design in [`design/`](design/DESIGN.md) a
 
 The customer pages use plain language only. Tool names, tokens, ids, JSON and latency appear only in `/dev`. The server sends a customer-safe summary with every tool result (`src/genie/ui.ts`), and `web/src/copy.ts` turns it into sentences such as "Checked 18 restaurants nearby" or "Skipped 2 dishes with peanuts".
 
-Customers and developers sign in separately. The front page has an **Order food / For developers** switch. Developer sign-up asks for no food profile, and **Look around without an account** creates a guest developer that expires after 3 days. A customer account that opens `/dev` sees a short "this part is for developer accounts" page, and the customer pages never link to the console. `POST /api/eval/token` stays public, as the contract requires.
+Customers and developers sign in separately. **For developers** on the front page opens the console's own entrance at `/dev`. Developer sign-up asks for no food profile, and **Look around without an account** creates a guest developer that expires after 3 days. A customer account that opens `/dev` sees a short "this part is for developer accounts" page, and the pages a signed-in customer sees never link to the console. `POST /api/eval/token` stays public, as the contract requires.
 
 The "Review order" button is handled in code (`isReviewRequest`): it produces the preview without a model call, and the order still needs a yes.
+
+**The demo video.** Put the recording at `web/src/demo/genie-demo.mp4` and rebuild; `web/src/demo/README.md` has the size and format. Without one, the front page shows a still example chat.
 
 ## Tests
 
 ```bash
-npm test          # 342 tests, under 10 seconds, no network or LLM needed
+npm test          # 345 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 
@@ -311,6 +317,8 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 | | |
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout`; `GET/PATCH /api/me`; `GET/POST/DELETE /api/me/tokens` | Auth, profile, MCP tokens. Changing the profile and managing tokens need the session cookie; a bearer token gets 403 |
+| `POST /api/auth/demo` | Creates and signs in a private demo customer (no auth, rate limited) |
+| `GET /api/front-page` | The demo profile and the proof strip's numbers (no auth) |
 | `POST /api/eval/token` | Test token (no auth) |
 | `GET /api/restaurants`, `/api/dishes`, `/api/restaurants/:id/menu` | Search (`q`, `cuisine`, `veg`, `max_price`, `min_rating`, `max_eta`, `min_spice`, `max_spice`, `sort`) and menus |
 | `GET/DELETE /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:dishId`, `PUT /api/cart/constraints` | Cart |

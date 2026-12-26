@@ -93,7 +93,7 @@ export const ALLERGENS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'shell
 
 /** Client-side navigation without a router library. */
 export function go(path: string): void {
-  if (location.pathname + location.search !== path) history.pushState(null, '', path);
+  if (location.pathname + location.search + location.hash !== path) history.pushState(null, '', path);
   dispatchEvent(new PopStateEvent('popstate'));
   scrollTo(0, 0);
 }

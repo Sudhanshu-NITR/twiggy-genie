@@ -86,22 +86,22 @@ export function FoodTiles({ f, set, cities }: { f: Food; set: (patch: Partial<Fo
 
 const startFood = (u?: User): Food => ({ diet: u?.diet ?? 'veg', allergens: u?.allergens ?? [], budget: u ? u.budget : 500, city: u?.city ?? 'Bengaluru', address: u?.address ?? '', coords: null });
 
-/** The front page has two doors: ordering food (customers) and the developer console. The URL says which: / or /dev. */
-export function Onboarding({ meta, side, onAuthed }: { meta: Meta; side: 'customer' | 'developer'; onAuthed: (u: User) => void }) {
+/** Signing in has two doors: ordering food (customers) and the developer console. The URL says which: /login and /signup, or /dev. */
+export function Onboarding({ meta, side, start, onAuthed }: { meta: Meta; side: 'customer' | 'developer'; start: 'signup' | 'login'; onAuthed: (u: User) => void }) {
   return (
     <div className="min-h-screen px-4 lg:px-10 pt-5 pb-10 max-w-[1280px] mx-auto">
       <div className="flex items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 min-w-0"><Logo /><span className="font-extrabold text-[16px] sm:text-[17px] tracking-tight whitespace-nowrap max-[399px]:hidden">Twiggy Genie</span></div>
+        <button type="button" onClick={() => go('/')} aria-label="Twiggy Genie, front page" className="flex items-center gap-2 min-w-0 rounded-full"><Logo /><span className="font-extrabold text-[16px] sm:text-[17px] tracking-tight whitespace-nowrap max-[399px]:hidden">Twiggy Genie</span></button>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div className="segmented flex text-[12px] sm:text-[13px] font-bold" role="tablist" aria-label="Who are you?">
-          {([['customer', 'Order food', '/'], ['developer', 'For developers', '/dev']] as const).map(([k, label, path]) => (
+          {([['customer', 'Order food', '/login'], ['developer', 'For developers', '/dev']] as const).map(([k, label, path]) => (
             <button key={k} type="button" role="tab" aria-selected={side === k} onClick={() => go(path)} className={cx('px-3 sm:px-4 py-1.5 rounded-full whitespace-nowrap transition-[color,background-color,box-shadow] duration-150', side === k ? 'text-ink' : 'text-mute hover:text-ink')}>{k === 'developer' ? <><span className="max-sm:hidden">For developers</span><span className="sm:hidden">Developers</span></> : label}</button>
           ))}
         </div>
         <ThemeToggle />
         </div>
       </div>
-      {side === 'customer' ? <CustomerEntrance meta={meta} onAuthed={onAuthed} /> : <DeveloperEntrance onAuthed={onAuthed} />}
+      {side === 'customer' ? <CustomerEntrance meta={meta} start={start} onAuthed={onAuthed} /> : <DeveloperEntrance onAuthed={onAuthed} />}
     </div>
   );
 }
@@ -162,8 +162,8 @@ function DeveloperEntrance({ onAuthed }: { onAuthed: (u: User) => void }) {
   );
 }
 
-function CustomerEntrance({ meta, onAuthed }: { meta: Meta; onAuthed: (u: User) => void }) {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+function CustomerEntrance({ meta, start, onAuthed }: { meta: Meta; start: 'signup' | 'login'; onAuthed: (u: User) => void }) {
+  const [mode, setMode] = useState<'signup' | 'login'>(start);
   const [step, setStep] = useState(1);
   const [acct, setAcct] = useState({ name: '', email: '', password: '' });
   const [food, setFood] = useState<Food>(startFood());

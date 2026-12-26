@@ -214,3 +214,56 @@ describe('cards match what Genie says', () => {
     expect(featured.dishes.map((x) => x.id)).toEqual([named]);
   });
 });
+
+describe('the front page', () => {
+  const run = (model: string, date: string, results: Array<[id: number, success: boolean, violations?: string[]]>) =>
+    JSON.stringify({ summary: { model, date, latency_per_turn_ms: { avg: 3240 } }, results: results.map(([id, success, violations = []]) => ({ id, success, violations })) });
+
+  it('takes its numbers from the newest full run, never a partial one, and counts the misses', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { readProof } = await import('../src/services/proof.js');
+    const dir = `${mkdtempSync(`${tmpdir()}/proof-`)}/`;
+    expect(readProof(dir)).toBeNull();
+    expect(readProof(`${dir}missing/`)).toBeNull();
+    writeFileSync(`${dir}old.json`, run('haiku', '2026-12-24T00:00:00Z', [[1, true], [2, true], [3, true]]));
+    writeFileSync(`${dir}new.json`, run('haiku', '2026-12-26T00:00:00Z', [[1, true], [2, false], [3, true, ['broke a rule']]]));
+    writeFileSync(`${dir}new.md`, 'table');
+    writeFileSync(`${dir}partial.json`, run('haiku', '2026-12-27T00:00:00Z', [[2, true]]));
+    writeFileSync(`${dir}broken.json`, '{');
+    expect(readProof(dir)).toEqual({ genie: { passed: 2, total: 3, date: '2026-12-26T00:00:00Z', report: 'new.md', seconds_per_reply: 3.2 }, outside: null, violations: 1, conversations: 3 });
+    writeFileSync(`${dir}mcp.json`, run('outside agent over MCP: haiku', '2026-12-25T00:00:00Z', [[1, true], [2, true], [3, true]]));
+    expect(readProof(dir)).toMatchObject({ outside: { passed: 3, total: 3, report: 'mcp.json' }, violations: 1, conversations: 6 });
+  });
+
+  it('the committed eval runs give a proof strip', async () => {
+    const { readProof } = await import('../src/services/proof.js');
+    const p = readProof()!;
+    expect(p.genie.total).toBeGreaterThanOrEqual(66);
+    expect(p.outside!.total).toBeGreaterThanOrEqual(66);
+  });
+
+  it('"Try as a customer" signs each visitor in to their own copy of the demo profile', async () => {
+    const { createApp } = await import('../src/http/app.js');
+    const server = createApp().listen(0);
+    await new Promise((r) => server.once('listening', r));
+    const base = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const demo = async () => {
+      const r = await fetch(`${base}/api/auth/demo`, { method: 'POST' });
+      return { status: r.status, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]!, user: ((await r.json()) as { user: { id: string } }).user };
+    };
+    try {
+      const a = await demo(), b = await demo();
+      expect(a.status).toBe(201);
+      expect(a.user).toMatchObject({ name: 'Priya', role: 'customer', diet: 'veg', allergens: ['peanut'], budget: 400, city: 'Pune' });
+      expect(a.user.id).not.toBe(b.user.id);
+      expect((await fetch(`${base}/api/me`, { headers: { cookie: a.cookie } })).status).toBe(200);
+      expect((await fetch(`${base}/api/dev/info`, { headers: { cookie: a.cookie } })).status).toBe(403);
+      // Test users' tool calls are visible to every developer; a visitor's must not be.
+      expect(getUser(a.user.id).isEval).toBe(false);
+      const page = (await (await fetch(`${base}/api/front-page`)).json()) as { demo: unknown; proof: unknown };
+      expect(page.demo).toMatchObject({ name: 'Priya', city: 'Pune' });
+      expect(page.proof).toBeTruthy();
+    } finally { server.close(); }
+  });
+});

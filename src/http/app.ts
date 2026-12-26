@@ -12,6 +12,7 @@ import * as cart from '../services/cart.js';
 import * as catalog from '../services/catalog.js';
 import * as groups from '../services/groups.js';
 import * as orders from '../services/orders.js';
+import { proof } from '../services/proof.js';
 import { subscribe } from '../services/events.js';
 import { devInfo, runTraps } from '../services/dev.js';
 import { suggestionsFor } from '../services/suggestions.js';
@@ -144,6 +145,12 @@ export function createApp() {
     setSession(res, token);
     res.status(201).json({ user: publicUser(user) });
   });
+  app.post('/api/auth/demo', rateLimit('demo', 20, 60_000), (_req, res) => {
+    const { user, token } = auth.createDemoCustomer();
+    setSession(res, token);
+    res.status(201).json({ user: publicUser(user) });
+  });
+  app.get('/api/front-page', (_req, res) => { res.json({ demo: auth.DEMO_CUSTOMER, proof: proof() }); });
   app.post('/api/auth/logout', (req, res) => {
     if (req.cookies?.[COOKIE]) auth.revokeToken(req.cookies[COOKIE]);
     res.clearCookie(COOKIE, { path: '/' });

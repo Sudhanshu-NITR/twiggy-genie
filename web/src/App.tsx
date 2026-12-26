@@ -5,6 +5,7 @@ import { Chat, type ChatHandle, type Suggest } from './Chat';
 import { DIET, allergen } from './copy';
 import { DevConsole } from './Dev';
 import { GroupPage, GuestPage } from './Group';
+import { Landing } from './Landing';
 import { Onboarding, ProfilePage } from './Profile';
 import { AgainTile, ArrivesTile, BigOrderTile, BudgetStat, CartTile, EtaStat, PlanTile, GroupTeaser, HeldStat, LookingOut, PicksTile, ProgressTile, RouteTile, UsualTile } from './tiles';
 import { Avatar, Logo, PillButton, ThemeToggle, Tile, cx } from './ui';
@@ -32,7 +33,11 @@ export function App() {
   if (user === undefined) return <div className="min-h-screen grid place-items-center text-mute font-semibold">Setting the table…</div>;
   const logout = async (then = '/') => { await api('/api/auth/logout', { method: 'POST' }).catch(() => {}); setUser(null); go(then); };
   const isDev = path.startsWith('/dev');
-  if (user === null) return <Onboarding meta={meta} side={isDev ? 'developer' : 'customer'} onAuthed={(u) => { setUser(u); go(isDev ? '/dev' : '/'); }} />;
+  if (user === null) {
+    const enter = (u: User) => { setUser(u); go(isDev ? '/dev' : '/'); };
+    if (path === '/') return <Landing meta={meta} onAuthed={enter} />;
+    return <Onboarding key={path} meta={meta} side={isDev ? 'developer' : 'customer'} start={path === '/signup' ? 'signup' : 'login'} onAuthed={enter} />;
+  }
   if (isDev && user.role === 'developer') return <DevConsole user={user} meta={meta} onLogout={() => logout('/dev')} />;
   if (isDev) return <DevLocked user={user} onSwitch={() => logout('/dev')} />;
   return <Signed path={path} user={user} setUser={setUser} meta={meta} />;

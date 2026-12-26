@@ -184,6 +184,20 @@ export function createGuestDeveloper(): { user: User; token: string } {
   });
 }
 
+/** Who "Try as a customer" signs you in as: the README's first demo profile. */
+export const DEMO_CUSTOMER = { name: 'Priya', diet: 'veg', allergens: ['peanut'], budget: 400, city: 'Pune' } satisfies ProfileInput;
+
+/**
+ * "Try as a customer": a private copy of the demo profile for each visitor, so two people trying it at once never share
+ * a cart or a chat. Not marked as a test user: the developer console shows test users' tool calls to every developer.
+ */
+export function createDemoCustomer(): { user: User; token: string } {
+  return tx(() => {
+    const user = insertUser(parseProfile(DEMO_CUSTOMER), null, null, false);
+    return { user, token: issueToken(user.id, 'session', undefined, config.evalTokenTtlHours) };
+  });
+}
+
 /** POST /api/eval/token: a fresh, isolated user with the given profile and a bearer token for /mcp. */
 export function createEvalUser(profile: ProfileInput): { user: User; token: string } {
   const p = parseProfile({ ...profile, name: profile.name ?? 'Eval user', city: profile.city ?? 'Bengaluru' });
