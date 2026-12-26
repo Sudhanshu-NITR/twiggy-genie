@@ -23,6 +23,7 @@ import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { isReviewRequest, classifyConfirmation, countsWhatTheyAskedFor, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes, type Confirmation } from './nlu.js';
+import { stripIds, withoutIds } from './clean.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
 import { allCards, featuredCards, toolUi, understoodChips, type DishCard, type ToolUi, type UnderstoodChip } from './ui.js';
@@ -215,7 +216,8 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     let reply = '';
     let cartChanged = false;
     const turnDishes: DishCard[] = [];
-    const say = (delta: string) => { reply += delta; emit({ type: 'text', delta }); };
+    const say = (delta: string) => { if (!delta) return; reply += delta; emit({ type: 'text', delta }); };
+    const streamed = withoutIds(say);
 
     /** Execute one tool through MCP, emitting the trace. */
     const exec = async (name: string, args: Record<string, unknown>, by: 'model' | 'system', id = `sys_${stats.tool_calls}_${state.turn}`) => {
@@ -268,9 +270,9 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         return { ok: false, text: JSON.stringify({ error: { code: 'CONFIRMATION_REQUIRED', message } }) };
       };
       const p = state.pending;
-      if (!p) return refuse('preview-first', 'No preview is waiting for confirmation. Call preview_order, show the summary and ask the user to confirm.');
+      if (!p) return refuse('preview-first', 'No order summary is open. Call preview_order, show the summary and end with "Shall I place it?". Nothing failed or expired, so do not say that it did.');
       if (p.issuedTurn === state.turn) return refuse('wait-for-yes', 'The preview was created in this reply, so the user has not seen it yet. Show the summary, ask for confirmation and end your reply.');
-      if (confirmation !== 'yes') return refuse('wait-for-yes', "The user's latest message is not a plain yes. Ask them to confirm the previewed order.");
+      if (confirmation !== 'yes') return refuse('wait-for-yes', "The user's latest message is not a plain yes. Ask them again in one short line, for example \"Shall I place it? A yes is all I need.\" Do not say that anything failed or was rejected, and do not mention a system.");
       if (p.reaskedTurn === state.turn) return refuse('ask-again', 'The second confirmation question was just asked; wait for the answer.');
       // The first yes goes without the flag. For a big order the server refuses it, and that refusal is what makes the second yes count.
       const r = await exec('place_order', { confirmation_id: p.confirmationId, ...(p.reaskedTurn !== undefined ? { user_reconfirmed: true } : {}) }, by, callId);
@@ -286,7 +288,8 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
 
     // --- 1. code-level pre-processing of the user's words ---
     const cartAtStart = cartSvc.viewCart(user);
-    let confirmation = classifyConfirmation(text);
+    const onScreen = state.pending && { dishes: cartAtStart.items.map((i) => i.name), restaurant: cartAtStart.restaurant?.name ?? '', total: cartAtStart.total, eta: cartAtStart.eta_minutes, limit: cartAtStart.constraints.max_total };
+    let confirmation = classifyConfirmation(text, onScreen);
     const stated = extractConstraints(text);
     // "wait, I'm allergic to soy" and "no peanuts" open like a no, but they set a rule: it must be recorded by code, not left to the model.
     if (confirmation === 'no' && Object.keys(stated).length) confirmation = 'other';
@@ -304,7 +307,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     if (state.cartSeen !== undefined && state.cartSeen !== cartKey(cartAtStart)) {
       hints.push(`Since your last reply the user changed the cart themselves with the app's buttons. The cart in STATE is the truth now${cartAtStart.items.length ? `: ${cartAtStart.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')} from ${cartAtStart.restaurant?.name}` : ': it is empty'}. Anything earlier in this conversation about what is in the cart is out of date. "This restaurant" or "the same restaurant" means ${cartAtStart.restaurant?.name ?? 'the restaurant last discussed'}.`);
     }
-    if (state.pending && confirmation !== 'yes' && isEditRequest(text)) {
+    if (state.pending && confirmation !== 'yes' && isEditRequest(text, onScreen)) {
       // A "yes" after an edit request must never place the order as it was before the edit.
       delete state.pending;
       state.setAside = 'edit';
@@ -320,13 +323,19 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     // "is it spicy?" at a preview asks about the dish; it is not a wish for spicy food.
     const chips = answeringPending ? [] : understoodChips(text, stated).filter((c) => !state.pending || c.kind !== 'taste');
     if (chips.length) emit({ type: 'understood', chips });
-    if (!answeringPending && Object.keys(stated).length) {
+    // Repeating a rule that already holds ("it's under 250, so go ahead") changes nothing. Setting it again would void the summary.
+    const nothingNew = Object.entries(stated).every(([k, v]) => k === 'avoid_allergens' ? (v as string[]).every((a) => [...user.allergens, ...(cartAtStart.constraints.avoid_allergens ?? [])].includes(a)) : cartAtStart.constraints[k as keyof typeof stated] === v);
+    if (!answeringPending && !nothingNew) {
       const before = JSON.stringify(cartSvc.getConstraints(user.id));
       const r = await exec('set_order_constraints', stated as Record<string, unknown>, 'system');
       if (r.ok && JSON.stringify(r.data.cart.constraints) !== before) {
         emit({ type: 'guardrail', rule: 'constraints', message: `Recorded from your message and now enforced by the server: ${JSON.stringify(r.data.cart.constraints)}` });
         // Told about an allergy mid-chat, the model apologised for "missing" it and "corrected" suggestions that had been right.
         if (turnStart > 0) hints.push(`The user has only just told you this, in this message: "${text.trim()}". Nobody knew it before, so nothing you suggested earlier was a mistake. Do not say sorry, that you should have caught or checked it, or that you are correcting a message. Open with the fact and what you did about it, for example "Got it, no dairy. That rules out the Kadai Paneer, so I've taken it out." If another dish you offered is ruled out too, just say so: "The Chaat House one has dairy too."`);
+        // Kept in the history like any other call. Without it the model later finds no trace of the removal and "corrects" its own true "I've taken it out".
+        const id = `sys_rules_${state.turn}`;
+        messages.push({ role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name: 'set_order_constraints', arguments: JSON.stringify(stated) }, ...injectedCallExtras() }] });
+        messages.push({ role: 'tool', tool_call_id: id, content: r.text });
         if (r.data.removed?.length) hints.push(`These cart items were removed because they break the new constraints: ${r.data.removed.map((x: any) => x.name).join(', ')}. Tell the user.`);
         const cartNow: cartSvc.CartView = r.data.cart;
         const limit = cartNow.constraints?.max_total;
@@ -410,7 +419,8 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
           // Earlier tool results are sent in full: cutting them hid the evidence for the model's own earlier
           // claims (it then "corrected" true statements) and changed the prompt prefix every turn, which
           // broke prompt caching. saveSession caps the history instead.
-          res = await llm.chat({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: liveState }, ...messages], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: say });
+          res = await llm.chat({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'system', content: liveState }, ...messages], tools: defs, toolChoice: lastStep ? 'none' : toolChoice, onText: streamed.push });
+          streamed.flush();
         } catch (e) {
           if (stats.order_id) { say(`Your order ${stats.order_id} is placed. I'll keep you posted on its status here.`); break; }
           throw e;
@@ -420,7 +430,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
         stats.completion_tokens += res.usage.completionTokens;
         stats.cached_tokens += res.usage.cachedTokens ?? 0;
         const calls: ToolCall[] = toolChoice === 'none' || lastStep ? [] : res.toolCalls;
-        messages.push({ role: 'assistant', content: res.content || null, ...(calls.length ? { tool_calls: calls } : {}) });
+        messages.push({ role: 'assistant', content: stripIds(res.content ?? '') || null, ...(calls.length ? { tool_calls: calls } : {}) });
         if (!calls.length) break;
         if (res.content) say('\n\n');
         for (const call of calls) {

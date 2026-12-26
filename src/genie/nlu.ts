@@ -67,12 +67,14 @@ export type Confirmation = 'yes' | 'no' | 'other';
 
 const NO_RE = /\b(no|nope|nah|not|don'?t|dont|cancel|stop|wait|hold on|later|nahi|nahin|nhi|mat|ruko|ruk|rehne do)\b/;
 /** Words that agree. A yes needs at least one, and nothing in the message that is not here or in YES_FILLER. */
-const YES_WORDS = "i confirm|of course|sure thing|alright|all right|zaroor|bhej do|bhej dijiye|yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|i do|i am sure|i'm sure|i agree|i want it|place it|place the order|place order|order it|book it|sounds good|looks good|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|kar dijiye|karo|mangwa do|manga do|mangwa lo|manga lo|chalega|sahi hai|done|y";
+const YES_WORDS = "i confirm|of course|sure thing|alright|all right|zaroor|bhej do|bhej dijiye|yes|yess|yep|yeah|yup|ya|yea|ok|okay|okie|k|sure|confirm|confirmed|go ahead|proceed|do it|i do|i am sure|i'm sure|i agree|i want it|place it|place the order|place order|order it|book it|sounds good|looks good|absolutely|definitely|please do|go for it|haan|han|haa|ha|haanji|hanji|ji|theek hai|thik hai|kar do|kardo|kar de|kar dijiye|karo|mangwa do|manga do|mangwa lo|manga lo|chalega|sahi hai|done|y|go|send it|send|i said yes|bhejo|bhej de|bhej dena|mangwao|manga lijiye|laga do|kar lo|kar dena|karwa do|pakka";
 const YES_RE = new RegExp(`\\b(?:${YES_WORDS})\\b`);
 /** Words that may sit next to a yes without changing it. Praise alone ("great", "perfect") is not a yes. */
-const YES_FILLER = /\b(for me|that works|works for me|all good|is correct|is right|(?:everything )?(?:looks|sounds) (?:great|fine|right|correct)|you can|you may|i want to|i'd like to|i would like to|please|pls|plz|kindly|thanks|thank you|now|right now|then|just|it|that's|thats|that|this|the|my|and|let's|lets|order|place|with it|with this|with that|with the|great|perfect|fine|correct|right|cool|awesome|genie|bhai|yaar|na|abhi|bilkul)\b/g;
+const YES_FILLER = /\b(for me|that works|works for me|all good|is correct|is right|(?:everything )?(?:looks|sounds) (?:great|fine|right|correct)|you can|you may|i want to|i'd like to|i would like to|please|pls|plz|kindly|thanks|thank you|now|right now|then|just|it|that's|thats|that|this|the|my|and|let's|lets|order|place|with it|with this|with that|with the|great|perfect|fine|correct|right|cool|awesome|genie|bhai|yaar|na|abhi|bilkul|sounds|is (?:fine|ok|okay|good)|chahiye|i said|i guess|i think so|works|again|try again|already|ugh|asap|quickly|quick|fast|jaldi|jaldi se|both|both of them|all of it|to|toh|then|hai|hi|bas|acha|accha|theek|thik|chalo|wahi|wohi|yahi|yehi|yeh|ye|isko|ise|usko|sab|sab kuch|no (?:problem|problems|issue|issues|worries))\b/g;
 /** Said on their own these close a chat as often as they agree to something: "ok thanks". */
 const SOFT_YES = /^(?:(?:ok|okay|okie|k|sure|sure thing|alright|all right|all good|that works|works for me|done|ha|cool|great|perfect|fine|thanks|thank you)\s*)+$/;
+/** "ok but how long will it take": a question about the order as it is, joined with a "but". It asks for no change. */
+const ONLY_ASKS = /\b(?:but|lekin|par|also|aur)\b.*\b(?:how (?:long|much|soon|far|spicy|big)|when|what time|(?:is|does|has|will) (?:it|this|that)|kitn[aei]|kab|kab tak)\b/;
 const EDIT_RE = /\b(but|add|remove|swap|change|instead|make it|also|except|replace|without|extra|more|less|another|aur|lekin|par|badal|hata)\b/;
 /** A quantity is an edit, not a yes: "two", "3", "double", and Hinglish "do kar do" / "teen karo" ("make it two/three"). */
 const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|triple|half)\b|\b(ek|do|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\s+(kar|kardo|karo|kar\s+do|kar\s+de|plate|plates|piece|pieces|wala|wali)\b/;
@@ -81,9 +83,11 @@ const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|t
 const normalise = (text: string) => text.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, ' ok ').toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** The message asks to change the order ("make it two", "change that to X instead", "do kar do"), so a preview shown before it no longer stands. */
-export function isEditRequest(text: string): boolean {
-  const t = normalise(text);
-  return EDIT_RE.test(t) || QTY_RE.test(t);
+export function isEditRequest(text: string, summary?: Summary): boolean {
+  const t = summary ? namedIn(normalise(text), summary) : normalise(text);
+  // "go ahead with that one" and "spice level 2 is fine" hold a number and ask for no quantity.
+  if (QTY_RE.test(t.replace(/\b(?:this|that|the same) one\b|\blevel \d\b/g, ' '))) return true;
+  return EDIT_RE.test(ONLY_ASKS.test(t) ? t.replace(/\b(?:but|lekin|par|also|aur)\b/g, ' ') : t);
 }
 
 /** "the second one I asked for" counts in the user's own words, not in the cart, which may list the dishes in another order. */
@@ -123,15 +127,34 @@ export function restatesQuantity(text: string, cartQuantities: number[]): boolea
  * A yes places an order, so it has to be nothing but a yes. "great, is it spicy?" and "ok what other options
  * are there" open with an agreeing word and ask something: any question mark, or any word left over once the
  * agreeing words and fillers are taken out, makes the message 'other' and nothing is placed.
+ *
+ * `summary` is the order on screen. Naming it ("go ahead with the dosa then", "haan, Sweet Corner wala bhej do") repeats it
+ * and changes nothing, so those words count as filler. Dish names only when there is a single dish: with two, naming one
+ * may mean dropping the other.
  */
-export function classifyConfirmation(text: string): Confirmation {
-  const t = normalise(text);
+export function classifyConfirmation(text: string, summary?: Summary): Confirmation {
+  const named = summary ? namedIn(normalise(text), summary) : normalise(text);
+  const t = named.replace(/\bwhy not\b/g, ' sure ').replace(/\bno (?:problems?|issues?|worries)\b/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t || text.includes('?') || t.split(' ').length > 12) return 'other';
   if (EDIT_RE.test(t) || QTY_RE.test(t)) return 'other';
   if (NO_RE.test(t)) return t.split(' ').length > 8 ? 'other' : 'no';
   if (!YES_RE.test(t) || /^ha(?: ha)+$/.test(t) || (/\bthank/.test(t) && SOFT_YES.test(t))) return 'other';
   const left = t.replace(new RegExp(YES_RE.source, 'g'), ' ').replace(YES_FILLER, ' ').trim();
   return left ? 'other' : 'yes';
+}
+
+/** The order summary on screen. */
+export interface Summary { dishes: string[]; restaurant: string; total: number; eta: number | null; /** The limit already set for this order, if any. */ limit?: number }
+
+/** The message without the words that only repeat the order on screen: "the dosa", "the combo one", "Sweet Corner wala", "272 fine", "300 ke andar hi hai". */
+function namedIn(message: string, summary: Summary): string {
+  // Its total ("272 fine") and arrival time ("32 minute chalega") are on screen too. Neither can be a quantity.
+  const t = message.replace(new RegExp(`\\b(?:rs )?${summary.total}(?: (?:rs|rupees?|rupaye))?\\b`, 'g'), ' ').replace(new RegExp(`\\b${summary.eta ?? 'x'} ?(?:min|mins|minutes?)\\b`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:(?:under|within|below|less than) (?:rs )?${summary.limit ?? 'x'}(?: (?:rs|rupees?|rupaye))?|${summary.limit ?? 'x'} (?:(?:rs|rupees?|rupaye) )?(?:ke andar|se kam|tak))\\b`, 'g'), ' ').replace(/\s+/g, ' ').trim();
+  const words = new Set([...(summary.dishes.length === 1 ? normalise(summary.dishes[0]!).split(' ') : []), ...normalise(summary.restaurant).split(' ')].filter((w) => w.length > 2));
+  if (!words.size) return t;
+  const name = [...words].map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean).join('|');
+  return t.replace(new RegExp(`\\b(?:(?:with|the|that|this|from) )*(?:${name})(?: (?:${name}))*(?: (?:one|wala|wali|waala|se))?\\b`, 'g'), ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** Opens by agreeing but is not a plain yes ("yes, looks tasty"): Genie should say what a yes looks like instead of asking the same thing again. */

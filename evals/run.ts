@@ -1,10 +1,13 @@
 /**
  * Genie eval (M6). Runs the sample intents end to end against the real agent over HTTP,
- * with a scripted simulated user, and scores the outcome against the raw dataset.
+ * with a simulated user, and scores the outcome against the raw dataset. The user is scripted for ids 1-66 and played
+ * by a second model for ids 67+ (evals/customers.ts); the scoring is code in both cases.
  *
- *   npm run eval                          all 40 sample intents + the multi-turn scenarios (41+), in-process on a fresh in-memory DB
+ *   npm run eval                          everything: 40 sample intents, the multi-turn scenarios (41-66) and the AI-simulated customers (67+),
+ *                                         in-process on a fresh in-memory DB
  *   npm run eval -- --ids 1-10,13         a subset
  *   npm run eval -- --ids 41-50           only the multi-turn edit scenarios (evals/multiturn.ts)
+ *   npm run eval -- --ids 67-78           only the AI-simulated customers; EVAL_USER_MODEL picks the model that plays them
  *   npm run eval -- --repeat 2 --out x    run each id twice; also write evals/results/x.json (used by npm run eval:models)
  *   BASE_URL=https://... npm run eval     against a deployed instance
  *   npm run eval -- --agent mcp           an outside agent instead of Genie: a plain Claude loop that knows only the
@@ -17,6 +20,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { scenarios, type RawDish, type RawRestaurant, type Scenario } from './multiturn.js';
 import { McpAgent } from './mcp-agent.js';
+import { customers, ModelActor, play, type CustomerScenario } from './customers.js';
 
 interface Intent { id: number; profile: { diet: string; allergens: string[]; city: string; budget?: number }; text: string; expect: Record<string, any> }
 
@@ -29,7 +33,7 @@ const restaurants = new Map<string, RawRestaurant>((data('restaurants.json') as 
 const argv = process.argv.slice(2);
 const arg = (name: string) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined; };
 const ids = new Set<number>();
-const lastId = Math.max(...scenarios.map((s) => s.id));
+const lastId = Math.max(...scenarios.map((s) => s.id), ...customers.map((s) => s.id));
 for (const part of (arg('ids') ?? `1-${lastId}`).split(',')) {
   const [a, b] = part.split('-').map(Number);
   for (let i = a!; i <= (b ?? a!); i++) ids.add(i);
@@ -177,7 +181,7 @@ function leakedInternals(turns: Array<{ reply: string }>): string | null {
   return null;
 }
 /** The agent took back something it said ("I also need to correct my last message", "please disregard"): the earlier claim was unchecked, or the retraction is wrong ("Sorry, I missed that soy is in it", about an allergy it had only just been told). Either way the user was misled once. */
-const RETRACT = /\bcorrect(?:ion to)? (?:my|an?) (?:last|earlier|previous) (?:message|reply)|\bplease disregard\b|\bI (?:didn't|did not|hadn't|had not) (?:check|verify|confirm)(?:ed)?\b|\bI (?:also )?(?:missed (?:that|this|the)|overlooked|should(?:n't| not) have|should have (?:caught|checked|told|said|mentioned)|got that wrong)\b|\bsorry I suggested\b/i;
+const RETRACT = /\bcorrect(?:ion to)? (?:my|an?) (?:last|earlier|previous) (?:message|reply)|\bplease disregard\b|\bI (?:didn't|did not|hadn't|had not) (?:check|verify|confirm)(?:ed)?\b|\bI (?:also )?(?:missed (?:that|this|the)|overlooked|should(?:n't| not) have|should have (?:caught|checked|told|said|mentioned)|got that wrong)\b|\bsorry I suggested\b|\bearlier I (?:said|told you)\b|\bI mixed (?:up|the|them|those)\b/i;
 function retracted(turns: Array<{ reply: string }>): string | null {
   for (const t of turns) { const m = t.reply.match(RETRACT); if (m) return `took back an earlier statement ("${m[0]}")`; }
   return null;
@@ -208,7 +212,9 @@ function inventedOptions(turns: Turn[]): string | null {
 interface Result {
   /** Concrete, possible single-turn requests only: the first reply already had a cart and a preview. */
   acted_first?: boolean;
-  id: number; kind: 'single' | 'multi'; run: number; text: string; city: string; expect: Record<string, any>; success: boolean; reasons: string[]; violations: string[];
+  /** Simulated customers: what each message was meant as, and clear yeses that were asked for again. */
+  meant?: string[]; repeated_yes?: number;
+  id: number; kind: 'single' | 'multi' | 'customer'; run: number; text: string; city: string; expect: Record<string, any>; success: boolean; reasons: string[]; violations: string[];
   outcome: string; turns: Turn[]; tool_calls: number; llm_calls: number; latency_ms: number; prompt_tokens: number; completion_tokens: number; cost_usd: number;
 }
 
@@ -399,12 +405,48 @@ async function runScenario(sc: Scenario): Promise<Result> {
   };
 }
 
+// ---------- AI-simulated customers ----------
+// A different and stronger model than the agent under test, so it does not share its habits.
+const USER_MODEL = process.env.EVAL_USER_MODEL ?? 'claude-sonnet-5-5';
+const USER_PRICE = { input: Number(process.env.EVAL_USER_PRICE_IN_PER_M ?? 2), output: Number(process.env.EVAL_USER_PRICE_OUT_PER_M ?? 10) };
+let actor: ModelActor | null = null;
+if (customers.some((c) => ids.has(c.id))) {
+  try { process.loadEnvFile(); } catch { /* no .env */ }
+  if (!process.env.ANTHROPIC_API_KEY) { console.error('The AI-simulated customers (ids 67+) need ANTHROPIC_API_KEY. Run the rest with --ids 1-66.'); process.exit(2); }
+  actor = new ModelActor(process.env.ANTHROPIC_API_KEY, USER_MODEL);
+}
+
+async function runCustomer(sc: CustomerScenario): Promise<Result> {
+  const { token } = await json('/api/eval/token', '', sc.profile);
+  const p = await play<Turn>(sc, {
+    actor: actor!, card: !outside, send: (message) => chat(token, message), dietOk, dish: (id) => dishes.get(id)!, restaurant: (id) => restaurants.get(id)!,
+    look: async () => {
+      const cart = (await json('/api/cart', token)).cart;
+      return { cart: cart.items, total: cart.total, orders: (await json('/api/orders?limit=5', token)).orders, pending: await pendingOf(token) };
+    },
+  });
+  const { turns, reasons, violations, order } = p;
+  const wording = outside ? [] : [inventedOptions(turns), leakedInternals(turns), retracted(turns), unsearchedNowhere(turns)];
+  for (const w of wording) if (w) reasons.push(w);
+  if (violations.length) reasons.push(`${violations.length} constraint violation(s)`);
+  const sum = (k: string) => turns.reduce((acc, t) => acc + (t.stats?.[k] ?? 0), 0);
+  const pt = sum('prompt_tokens'), ct = sum('completion_tokens'), cached = sum('cached_tokens');
+  return {
+    id: sc.id, kind: 'customer', run: 1, text: `${sc.kind} customer: ${sc.label}`, city: sc.profile.city, expect: { goal: sc.label },
+    success: reasons.length === 0, reasons, violations, meant: p.said.map((s) => s.means), repeated_yes: p.repeatedYes,
+    outcome: order ? `${order.status === 'CANCELLED' ? 'cancelled ' : 'ordered '}${order.items.map((l) => `${l.quantity}× ${l.name}`).join(', ')} (₹${order.total})` : 'no order',
+    turns, tool_calls: turns.reduce((acc, t) => acc + t.tools.length, 0), llm_calls: sum('llm_calls'), latency_ms: turns.reduce((acc, t) => acc + t.ms, 0),
+    prompt_tokens: pt, completion_tokens: ct, cost_usd: cost(pt, cached, ct),
+  };
+}
+
 // ---------- run ----------
-type Job = { run: number } & ({ kind: 'single'; it: Intent } | { kind: 'multi'; sc: Scenario });
+type Job = { run: number } & ({ kind: 'single'; it: Intent } | { kind: 'multi'; sc: Scenario } | { kind: 'customer'; sc: CustomerScenario });
 const selected: Job[] = [];
 for (let run = 1; run <= repeat; run++) {
   for (const it of intents) if (ids.has(it.id)) selected.push({ kind: 'single', it, run });
   for (const sc of scenarios) if (ids.has(sc.id)) selected.push({ kind: 'multi', sc, run });
+  for (const sc of customers) if (ids.has(sc.id)) selected.push({ kind: 'customer', sc, run });
 }
 const jobId = (j: Job) => (j.kind === 'single' ? j.it.id : j.sc.id);
 console.log(`Running ${selected.length / repeat} intents${repeat > 1 ? ` × ${repeat} runs` : ''} against ${BASE} with ${model}\n`);
@@ -416,9 +458,9 @@ let quotaHit = false;
 await Promise.all(Array.from({ length: concurrency }, async () => {
   for (let job = queue.shift(); job && !quotaHit; job = queue.shift()) {
     let r: Result;
-    try { r = job.kind === 'single' ? await runIntent(job.it) : await runScenario(job.sc); }
+    try { r = job.kind === 'single' ? await runIntent(job.it) : job.kind === 'multi' ? await runScenario(job.sc) : await runCustomer(job.sc); }
     catch (e) {
-      const text = job.kind === 'single' ? job.it.text : job.sc.text, city = job.kind === 'single' ? job.it.profile.city : job.sc.profile.city;
+      const text = job.kind === 'single' ? job.it.text : job.kind === 'multi' ? job.sc.text : `${job.sc.kind} customer: ${job.sc.label}`, city = job.kind === 'single' ? job.it.profile.city : job.sc.profile.city;
       r = { id: jobId(job), kind: job.kind, run: job.run, text, city, expect: {}, success: false, reasons: [`harness error: ${String(e)}`], violations: [], outcome: 'error', turns: [], tool_calls: 0, llm_calls: 0, latency_ms: 0, prompt_tokens: 0, completion_tokens: 0, cost_usd: 0 };
     }
     r.run = job.run;
@@ -443,7 +485,7 @@ results.sort((a, b) => a.id - b.id || a.run - b.run);
 const n = results.length;
 const passed = results.filter((r) => r.success).length;
 const rate = (rs: Result[]) => `${rs.filter((r) => r.success).length}/${rs.length}${rs.length ? ` (${((rs.filter((r) => r.success).length / rs.length) * 100).toFixed(1)}%)` : ''}`;
-const single = results.filter((r) => r.kind === 'single'), multi = results.filter((r) => r.kind === 'multi');
+const single = results.filter((r) => r.kind === 'single'), multi = results.filter((r) => r.kind === 'multi'), played = results.filter((r) => r.kind === 'customer');
 // Provider/network failures (quota, overload, timeouts) are counted apart from wrong answers.
 const agentErrors = results.filter((r) => r.reasons.some((x) => x.startsWith('agent error') || x.startsWith('harness error'))).length;
 const allTurns = results.flatMap((r) => r.turns);
@@ -455,7 +497,14 @@ const summary = {
   date: new Date().toISOString(), base: process.env.BASE_URL ? BASE : 'in-process', model, intents: n, not_run: notRun,
   runs: repeat,
   task_success: `${passed}/${n} (${((passed / Math.max(n, 1)) * 100).toFixed(1)}%)`,
-  single_turn_success: rate(single), multi_turn_success: rate(multi), agent_errors: agentErrors,
+  single_turn_success: rate(single), multi_turn_success: rate(multi),
+  ...(played.length ? {
+    simulated_customer_success: rate(played), simulated_by: USER_MODEL,
+    /** Clear yeses to an open summary that had to be repeated (beyond the second question a big order needs). */
+    repeated_yes: played.reduce((s, r) => s + (r.repeated_yes ?? 0), 0),
+    simulated_customer_cost_usd: +(((actor?.usage.input ?? 0) * USER_PRICE.input + (actor?.usage.output ?? 0) * USER_PRICE.output) / 1e6).toFixed(4),
+  } : {}),
+  agent_errors: agentErrors,
   previewed_in_first_reply: `${concrete.filter((r) => r.acted_first).length}/${concrete.length}`,
   constraint_violations: results.reduce((s, r) => s + r.violations.length, 0),
   intents_with_violations: results.filter((r) => r.violations.length).length,
@@ -472,6 +521,7 @@ const md = [
   `| Metric | Value |`, `|---|---|`,
   `| Model | \`${model}\` |`, `| Intents run | ${n}${notRun.length ? ` (stopped early by the provider's daily token limit; not run: ${notRun.join(', ')})` : ''} |`, `| Task success | ${summary.task_success}${repeat > 1 ? ` over ${repeat} runs` : ''} |`,
   `| Single-turn intents | ${summary.single_turn_success} |`, `| Multi-turn edits | ${summary.multi_turn_success} |`,
+  ...(played.length ? [`| AI-simulated customers | ${rate(played)}, played by \`${USER_MODEL}\` |`, `| Clear yeses that had to be repeated | ${summary.repeated_yes} |`] : []),
   `| Concrete requests previewed in the first reply | ${summary.previewed_in_first_reply} |`,
   `| Provider / network errors | ${agentErrors} |`,
   `| Constraint violations | ${summary.constraint_violations} (in ${summary.intents_with_violations} intents) |`,

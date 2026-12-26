@@ -433,3 +433,39 @@ describe('provider fields on tool calls', () => {
     } finally { globalThis.fetch = realFetch; }
   });
 });
+
+// Each of these comes from a chat with an AI-simulated customer (evals/customers.ts).
+describe('what the simulated customers broke', () => {
+  const preview = () => new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?', 'Placed!', 'Placed!']);
+  it.each(['ya ok go', 'k fine send it', 'ok go with the dosa then', 'haan theek hai bhej do'])('"%s" places the previewed order', async (yes) => {
+    const user = evalUser();
+    const llm = preview();
+    await turn(user.id, 'mysore masala dosa from Chaat Hub 1', llm);
+    expect((await turn(user.id, yes, llm)).stats.order_id).toMatch(/^ord_/);
+  });
+  it('a question joined with "but" leaves the summary open and places nothing; the next yes places it', async () => {
+    const user = evalUser();
+    const llm = preview();
+    await turn(user.id, 'mysore masala dosa from Chaat Hub 1', llm);
+    const asked = await turn(user.id, 'ok but how long', new ScriptedLlm(['About 30 minutes. Shall I place it?']));
+    expect(asked.stats.order_id).toBeNull();
+    expect(asked.events.some((e) => e.type === 'guardrail' && e.rule === 'preview-stale')).toBe(false);
+    expect((await turn(user.id, 'k go', llm)).stats.order_id).toMatch(/^ord_/);
+  });
+  it('a dish taken out by code for a new allergy stays in the history the model sees', async () => {
+    const user = evalUser();
+    await turn(user.id, 'rava upma from Chaat Hub 1', new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0003' })], [call('preview_order')], 'Shall I place it?']));
+    await turn(user.id, 'wait, I am allergic to cashews', new ScriptedLlm(["Got it, I've taken it out."]));
+    const llm = new ScriptedLlm(['Sure.']);
+    await turn(user.id, 'a masala dosa then', llm);
+    const result = llm.requests[0]!.messages.find((m) => m.role === 'tool' && m.tool_call_id?.startsWith('sys_rules_'));
+    expect(JSON.parse(String(result?.content)).removed).toMatchObject([{ dish_id: 'D0003' }]);
+  });
+  it('repeating a limit that is already set leaves the summary open', async () => {
+    const user = evalUser();
+    await turn(user.id, 'mysore masala dosa from Chaat Hub 1 under 400', new ScriptedLlm([[call('add_to_cart', { dish_id: 'D0001' })], [call('preview_order')], 'Shall I place it?']));
+    const t = await turn(user.id, 'nice, tasty and under 400', new ScriptedLlm(['Shall I place it?']));
+    expect(t.types).not.toContain('guardrail');
+    expect((await turn(user.id, 'yes', new ScriptedLlm(['Placed!']))).stats.order_id).toMatch(/^ord_/);
+  });
+});

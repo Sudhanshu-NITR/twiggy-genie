@@ -1,0 +1,1713 @@
+{
+  "summary": {
+    "date": "2026-12-26T10:17:39.992Z",
+    "base": "in-process",
+    "model": "anthropic:claude-haiku-5-5",
+    "intents": 12,
+    "not_run": [],
+    "runs": 1,
+    "task_success": "11/12 (91.7%)",
+    "single_turn_success": "0/0",
+    "multi_turn_success": "0/0",
+    "simulated_customer_success": "11/12 (91.7%)",
+    "simulated_by": "claude-sonnet-5-5",
+    "repeated_yes": 15,
+    "simulated_customer_cost_usd": 0.1528,
+    "agent_errors": 0,
+    "previewed_in_first_reply": "0/0",
+    "constraint_violations": 0,
+    "intents_with_violations": 0,
+    "avg_tool_calls_per_task": 9.17,
+    "avg_turns_per_task": 5,
+    "latency_per_turn_ms": {
+      "avg": 3451,
+      "p50": 3402,
+      "p95": 6681
+    },
+    "avg_latency_per_task_ms": 17254,
+    "tokens": {
+      "prompt": 1411583,
+      "completion": 21693
+    },
+    "cost_usd": {
+      "total": 0.0694,
+      "per_task": 0.00579,
+      "price_per_million_tokens": {
+        "input": 0.1,
+        "output": 0.5
+      }
+    }
+  },
+  "results": [
+    {
+      "id": 67,
+      "kind": "customer",
+      "run": 1,
+      "text": "impatient customer: Paneer Butter Masala at or under ₹300",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "Paneer Butter Masala at or under ₹300"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "yes",
+        "yes"
+      ],
+      "repeated_yes": 1,
+      "outcome": "ordered 1× Paneer Butter Masala (Large) (₹286)",
+      "turns": [
+        {
+          "user": "paneer butter masala one",
+          "reply": "I've picked the Paneer Butter Masala (Regular) from Dosa Co 25, the highest rated match at 4.8. It's ₹409 and should arrive in about 22 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 24843,
+            "completion_tokens": 345,
+            "cached_tokens": 21339,
+            "latency_ms": 3396,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3402
+        },
+        {
+          "user": "too costly, max 300 total",
+          "reply": "Got it, under ₹300. I've swapped the Dosa Co one for the Paneer Butter Masala (Large) from Dosa Junction 97. It's ₹286 and should arrive in about 29 minutes. It's a bit less rated at 4.2, but it's the best fit under your limit. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "update_cart_item",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale",
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 45156,
+            "completion_tokens": 677,
+            "cached_tokens": 28452,
+            "latency_ms": 5961,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5964
+        },
+        {
+          "user": "ya ok go",
+          "reply": "I couldn't place it yet. The system wants a clear confirmation for this order. Reply yes to place the Paneer Butter Masala (Large) from Dosa Junction 97 for ₹286, arriving in about 29 minutes, or tell me what to change.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 24207,
+            "completion_tokens": 362,
+            "cached_tokens": 14226,
+            "latency_ms": 3048,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3051
+        },
+        {
+          "user": "k yes do it",
+          "reply": "Your order is placed. Order ID ord_-Lrl3v1PyO-l: Paneer Butter Masala (Large) from Dosa Junction 97, ₹286, arriving in about 29 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12545,
+            "completion_tokens": 168,
+            "cached_tokens": 7113,
+            "latency_ms": 1541,
+            "asked_reconfirmation": false,
+            "order_id": "ord_-Lrl3v1PyO-l",
+            "preview_shown": false
+          },
+          "ms": 1544
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 10,
+      "latency_ms": 13961,
+      "prompt_tokens": 106751,
+      "completion_tokens": 1552,
+      "cost_usd": 0.005049400000000001
+    },
+    {
+      "id": 68,
+      "kind": "customer",
+      "run": 1,
+      "text": "impatient customer: Butter Chicken and Jeera Rice, after a question at the summary",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "Butter Chicken and Jeera Rice, after a question at the summary"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "other",
+        "yes",
+        "yes"
+      ],
+      "repeated_yes": 1,
+      "outcome": "ordered 1× Butter Chicken (Large), 1× Jeera Rice (₹544)",
+      "turns": [
+        {
+          "user": "butter chicken and jeera rice",
+          "reply": "I've put a Butter Chicken (Large) and a Jeera Rice, both from Dosa Co 25, in your cart. The total is ₹544 (₹272 + ₹272), arriving in about 27 minutes. The restaurant is rated 3.6, but both dishes are well rated (4.4 and 4.7). Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 39991,
+            "completion_tokens": 749,
+            "cached_tokens": 28452,
+            "latency_ms": 6141,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6148
+        },
+        {
+          "user": "ok but how long again",
+          "reply": "It's about 27 minutes to your door in the city centre. The Butter Chicken alone would take about 24 minutes, but the order arrives when the slower Jeera Rice does. Shall I place it?",
+          "tools": [],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 11569,
+            "completion_tokens": 147,
+            "cached_tokens": 7113,
+            "latency_ms": 1774,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1778
+        },
+        {
+          "user": "k fine send it",
+          "reply": "Your order isn't placed yet. The system needs you to see the summary first. Here it is: Butter Chicken (Large) and Jeera Rice from Dosa Co 25, ₹544 total (₹272 + ₹272), arriving in about 27 minutes at your Bengaluru city centre address. Shall I place it?",
+          "tools": [
+            "place_order",
+            "preview_order",
+            "place_order"
+          ],
+          "guardrails": [
+            "preview-first",
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 4,
+            "prompt_tokens": 48238,
+            "completion_tokens": 523,
+            "cached_tokens": 28452,
+            "latency_ms": 5470,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5474
+        },
+        {
+          "user": "ya ok go",
+          "reply": "I still need a clear yes from you before I can place this. Reply yes to place it, or tell me what to change.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 25581,
+            "completion_tokens": 328,
+            "cached_tokens": 14226,
+            "latency_ms": 3154,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3157
+        },
+        {
+          "user": "yes yes place it",
+          "reply": "Your order is placed. Order ID ord_a8eugMSG7SUW from Dosa Co 25: Butter Chicken (Large) and Jeera Rice, ₹544 total, arriving in about 27 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13186,
+            "completion_tokens": 76,
+            "cached_tokens": 7113,
+            "latency_ms": 1136,
+            "asked_reconfirmation": false,
+            "order_id": "ord_a8eugMSG7SUW",
+            "preview_shown": false
+          },
+          "ms": 1140
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 12,
+      "latency_ms": 17697,
+      "prompt_tokens": 138565,
+      "completion_tokens": 1823,
+      "cost_usd": 0.0070859600000000005
+    },
+    {
+      "id": 69,
+      "kind": "customer",
+      "run": 1,
+      "text": "impatient customer: 8 Veg Thali (over ₹2,000), agreed to twice",
+      "city": "Mumbai",
+      "expect": {
+        "goal": "8 Veg Thali (over ₹2,000), agreed to twice"
+      },
+      "success": false,
+      "reasons": [
+        "the customer gave up without an order"
+      ],
+      "violations": [],
+      "meant": [
+        "other",
+        "yes",
+        "yes",
+        "yes",
+        "yes",
+        "yes",
+        "yes",
+        "other",
+        "yes",
+        "yes",
+        "leave"
+      ],
+      "repeated_yes": 7,
+      "outcome": "no order",
+      "turns": [
+        {
+          "user": "need 8 veg thalis",
+          "reply": "I've put 8 Veg Thali (Coastal) Combos from Dosa Point 32 in your cart. That's ₹3,160 (8 × ₹395), arriving in about 39 minutes. It's the fastest of the top-rated thalis I found, at 4.6. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25778,
+            "completion_tokens": 487,
+            "cached_tokens": 21339,
+            "latency_ms": 4663,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4672
+        },
+        {
+          "user": "ya ok go",
+          "reply": "Just to be sure: this is 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160, arriving in about 39 minutes at Mumbai city centre. Reply yes to place it, or tell me what to change.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 20095,
+            "completion_tokens": 305,
+            "cached_tokens": 14226,
+            "latency_ms": 2602,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 2605
+        },
+        {
+          "user": "yes yes do it",
+          "reply": "Just double-checking before I place this: the total is ₹3160, which is over ₹2000. Do you still want me to go ahead? Reply yes to place it, or tell me what to change.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "ask-again"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cached_tokens": 0,
+            "latency_ms": 8,
+            "asked_reconfirmation": true,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 13
+        },
+        {
+          "user": "yes i said do it, send",
+          "reply": "Your order isn't placed yet. The system rejected the confirmation twice, so nothing has been charged. The cart still has 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160, arriving in about 39 minutes. Do you want me to try placing it again, or would you rather change something first?",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 20838,
+            "completion_tokens": 397,
+            "cached_tokens": 14226,
+            "latency_ms": 3317,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3320
+        },
+        {
+          "user": "ya try again, go",
+          "reply": "Your order still isn't placed. The system wants you to see the refreshed summary before it goes through. The cart is 8 Veg Thali (Coastal) Combos from Dosa Point 32, total ₹3,160 (8 × ₹395), arriving in about 39 minutes at Mumbai city centre. Shall I place it?",
+          "tools": [
+            "place_order",
+            "preview_order",
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes",
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 4,
+            "prompt_tokens": 44575,
+            "completion_tokens": 585,
+            "cached_tokens": 28452,
+            "latency_ms": 6087,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6091
+        },
+        {
+          "user": "k fine place it",
+          "reply": "Just double-checking before I place this: the total is ₹3160, which is over ₹2000. Do you still want me to go ahead? Reply yes to place it, or tell me what to change.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "ask-again"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "cached_tokens": 0,
+            "latency_ms": 7,
+            "asked_reconfirmation": true,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 10
+        },
+        {
+          "user": "yes ugh, just place it",
+          "reply": "I'm sorry, I still can't place this order. The system keeps rejecting the confirmation, even though you've said yes several times. Nothing has been charged, and the cart is unchanged: 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160.\n\nI'd suggest trying the order again in the Twiggy app, or we could try once more here. Which would you prefer?",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 23891,
+            "completion_tokens": 289,
+            "cached_tokens": 14226,
+            "latency_ms": 2861,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 2865
+        },
+        {
+          "user": "try once more here",
+          "reply": "I've refreshed the order, and it's the same as before: 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160 (8 × ₹395), arriving in about 39 minutes at Mumbai city centre. Shall I place it?",
+          "tools": [
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 24120,
+            "completion_tokens": 151,
+            "cached_tokens": 14226,
+            "latency_ms": 2378,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 2381
+        },
+        {
+          "user": "yes go, place it",
+          "reply": "I couldn't place the order. The system rejected the confirmation every time, including this last attempt, so nothing has been charged. Your cart is unchanged: 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160, arriving in about 39 minutes at Mumbai city centre.\n\nI'd suggest placing it directly in the Twiggy app, since the order flow is failing here. I can also keep trying in chat if you'd like.\n\nShall I place it?",
+          "tools": [
+            "place_order",
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes",
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 3,
+            "prompt_tokens": 39058,
+            "completion_tokens": 508,
+            "cached_tokens": 21339,
+            "latency_ms": 4760,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4763
+        },
+        {
+          "user": "k try again, go",
+          "reply": "Sorry, it still won't go through. I've tried six times and the system rejected every attempt, so there's no order and nothing has been charged. Your cart is unchanged: 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160, arriving in about 39 minutes.\n\nPlease place it directly in the Twiggy app. The cart will be there waiting for you.\n\nShall I place it?",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 27199,
+            "completion_tokens": 375,
+            "cached_tokens": 14226,
+            "latency_ms": 3591,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3594
+        },
+        {
+          "user": "ugh fine, will use the app",
+          "reply": "Understood, sorry for the trouble. Your cart still has 8 Veg Thali (Coastal) Combos from Dosa Point 32 for ₹3,160, and nothing has been ordered. You can finish it in the Twiggy app.\n\nShall I place it?",
+          "tools": [],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 13254,
+            "completion_tokens": 81,
+            "cached_tokens": 7113,
+            "latency_ms": 1808,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1812
+        }
+      ],
+      "tool_calls": 15,
+      "llm_calls": 21,
+      "latency_ms": 32126,
+      "prompt_tokens": 238808,
+      "completion_tokens": 3178,
+      "cost_usd": 0.012026229999999999
+    },
+    {
+      "id": 70,
+      "kind": "customer",
+      "run": 1,
+      "text": "vague customer: a spicy veg dish (level 3+) at or under ₹250, no peanut",
+      "city": "Pune",
+      "expect": {
+        "goal": "a spicy veg dish (level 3+) at or under ₹250, no peanut"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "other",
+        "yes",
+        "yes",
+        "yes"
+      ],
+      "repeated_yes": 2,
+      "outcome": "ordered 1× Chilli Paneer (Combo) (₹184)",
+      "turns": [
+        {
+          "user": "hey, im kinda hungry. something nice maybe? idk",
+          "reply": "Hey, lunch time is a good time for it. Are you in the mood for something spicy, a light bowl, or a biryani?",
+          "tools": [],
+          "guardrails": [
+            "ask-first"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 7557,
+            "completion_tokens": 139,
+            "cached_tokens": 7113,
+            "latency_ms": 1417,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1421
+        },
+        {
+          "user": "spicy sounds good i guess. nothing too heavy tho",
+          "reply": "Here's a Chilli Paneer (Large) from Masala Express 107: ₹286, arriving in about 33 minutes. It's spicy but it's a single dish, not a heavy meal. If you want something lighter, the Pav Bhaji from Green Cafe 77 is ₹114 and arrives in about 24 minutes. Shall I place the Chilli Paneer?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 26157,
+            "completion_tokens": 521,
+            "cached_tokens": 21339,
+            "latency_ms": 4680,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4683
+        },
+        {
+          "user": "hmm 286 is a bit much, I need to stay under 250 total. anything spicy that fits?",
+          "reply": "Swapped the Chilli Paneer for the Chilli Paneer (Combo) from Grill Cafe 59. It's spicy, comes in at ₹184 and arrives in about 43 minutes, so you're under ₹250. If you want more to eat, the Schezwan Fried Rice combo there is ₹231, also spicy and rated 4.9. Shall I place the Chilli Paneer Combo?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale",
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 50001,
+            "completion_tokens": 1036,
+            "cached_tokens": 28452,
+            "latency_ms": 8180,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 8184
+        },
+        {
+          "user": "ok the combo one works, sure I guess",
+          "reply": "Here's the updated order: one Chilli Paneer (Combo) from Grill Cafe 59 for ₹184, arriving in about 43 minutes at Pune city centre. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 27200,
+            "completion_tokens": 351,
+            "cached_tokens": 14226,
+            "latency_ms": 3389,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3393
+        },
+        {
+          "user": "yeah why not, go ahead",
+          "reply": "I couldn't place it yet. The order summary didn't go through on my first try, so I've refreshed it. It's one Chilli Paneer (Combo) from Grill Cafe 59 for ₹184, arriving in about 43 minutes at Pune city centre. Shall I place it?",
+          "tools": [
+            "place_order",
+            "preview_order",
+            "place_order"
+          ],
+          "guardrails": [
+            "preview-first",
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 4,
+            "prompt_tokens": 57386,
+            "completion_tokens": 575,
+            "cached_tokens": 28452,
+            "latency_ms": 5755,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5758
+        },
+        {
+          "user": "yeah ok, that's fine, please place it",
+          "reply": "Your order is placed. It's one Chilli Paneer (Combo) from Grill Cafe 59 for ₹184, arriving in about 43 minutes at Pune city centre. The order ID is ord_VyX6rP6cogK6.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 15116,
+            "completion_tokens": 193,
+            "cached_tokens": 7113,
+            "latency_ms": 2026,
+            "asked_reconfirmation": false,
+            "order_id": "ord_VyX6rP6cogK6",
+            "preview_shown": false
+          },
+          "ms": 2029
+        }
+      ],
+      "tool_calls": 14,
+      "llm_calls": 15,
+      "latency_ms": 25468,
+      "prompt_tokens": 183417,
+      "completion_tokens": 2815,
+      "cost_usd": 0.010146650000000002
+    },
+    {
+      "id": 71,
+      "kind": "customer",
+      "run": 1,
+      "text": "vague customer: a mild chicken dish (level 2 or less)",
+      "city": "Delhi",
+      "expect": {
+        "goal": "a mild chicken dish (level 2 or less)"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "other",
+        "other",
+        "other",
+        "other",
+        "yes"
+      ],
+      "repeated_yes": 0,
+      "outcome": "ordered 1× Grilled Chicken Bowl (₹270)",
+      "turns": [
+        {
+          "user": "hey, craving something with chicken I guess",
+          "reply": "Here's a Chicken Kathi Roll from Chaat Corner 45: ₹170, arriving in about 19 minutes. It's a medium-mild spice level and it's one of the best rated chicken dishes I found. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25470,
+            "completion_tokens": 308,
+            "cached_tokens": 21339,
+            "latency_ms": 3488,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3493
+        },
+        {
+          "user": "hmm my stomach is a bit off today, is it actually mild? medium-mild sounds a bit much idk",
+          "reply": "The Kathi Roll is spice 2 out of 5. That's on the mild side, but if your stomach is sensitive, I'd go gentler. The mildest chicken I found is the Butter Chicken (Large) from Spice Junction 105 at spice 1 for ₹343, arriving in about 32 minutes. The Grilled Chicken Bowl (Special) from Tadka Co 57 is also spice 1, at ₹338 and about 31 minutes. Do you want to keep the Kathi Roll, or switch to one of these?",
+          "tools": [
+            "search_dishes"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 20478,
+            "completion_tokens": 593,
+            "cached_tokens": 14226,
+            "latency_ms": 4285,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4289
+        },
+        {
+          "user": "hmm the grilled chicken bowl sounds lighter I guess, can you go with that one?",
+          "reply": "Switched to the Grilled Chicken Bowl from Tadka Co 57. It's spice 1 with no listed allergens, ₹270, arriving in about 46 minutes. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 34811,
+            "completion_tokens": 733,
+            "cached_tokens": 21339,
+            "latency_ms": 6132,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6135
+        },
+        {
+          "user": "hmm the price changed to 270 and it says 46 minutes now? earlier it was 338 and 31 mins, is that right?",
+          "reply": "You're right to check. The ₹270 and 46 minutes are for the plain Grilled Chicken Bowl, which is the one in your cart. The ₹338 and 31 minutes belonged to a different dish, the Grilled Chicken Bowl (Special). I mixed the two up when I described them. The price and time haven't changed since the search.\n\nIf you'd rather have it faster, I can switch to the Special for ₹338, arriving in about 31 minutes. Otherwise the ₹270 bowl stays as it is. Which would you like?",
+          "tools": [],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 11658,
+            "completion_tokens": 435,
+            "cached_tokens": 7113,
+            "latency_ms": 3154,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3157
+        },
+        {
+          "user": "ok the 270 one is fine I guess, just keep that",
+          "reply": "Got it, the Grilled Chicken Bowl stays in your cart at ₹270, about 46 minutes. Shall I place it?",
+          "tools": [],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 11773,
+            "completion_tokens": 166,
+            "cached_tokens": 7113,
+            "latency_ms": 1766,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1769
+        },
+        {
+          "user": "hmm there's no summary showing on my screen now, can you show it again?",
+          "reply": "I've refreshed the summary. Your cart has one Grilled Chicken Bowl from Tadka Co 57 for ₹270, arriving in about 46 minutes, delivering to Delhi city centre. Shall I place it?",
+          "tools": [
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 24088,
+            "completion_tokens": 104,
+            "cached_tokens": 14226,
+            "latency_ms": 2672,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 2675
+        },
+        {
+          "user": "ok yeah that looks fine, go ahead",
+          "reply": "Your order is placed. It's ord_fjenclNEinAL: one Grilled Chicken Bowl from Tadka Co 57 for ₹270, arriving in about 46 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12814,
+            "completion_tokens": 65,
+            "cached_tokens": 7113,
+            "latency_ms": 1253,
+            "asked_reconfirmation": false,
+            "order_id": "ord_fjenclNEinAL",
+            "preview_shown": false
+          },
+          "ms": 1255
+        }
+      ],
+      "tool_calls": 8,
+      "llm_calls": 13,
+      "latency_ms": 22773,
+      "prompt_tokens": 141092,
+      "completion_tokens": 2404,
+      "cost_usd": 0.00698899
+    },
+    {
+      "id": 72,
+      "kind": "customer",
+      "run": 1,
+      "text": "vague customer: a South Indian order without tree nuts",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "a South Indian order without tree nuts"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "yes",
+        "yes"
+      ],
+      "repeated_yes": 1,
+      "outcome": "ordered 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "hey, want something south indian for dinner, idk what",
+          "reply": "Here's a Large Masala Dosa from Sweet Corner 85: ₹272, arriving in about 19 minutes. It's one of the best rated South Indian dishes I found, and it's quick. If you'd rather have something heavier, the Medu Vada there is also well rated at ₹341. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25056,
+            "completion_tokens": 484,
+            "cached_tokens": 21339,
+            "latency_ms": 4356,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4359
+        },
+        {
+          "user": "wait, cashews make me swell up, does the dosa have any? not sure about that",
+          "reply": "The Masala Dosa is listed with no tree nuts or allergens, and I've set cashews (a tree nut) as something to avoid for this order. The menu doesn't list every ingredient, though, so if nuts are a serious risk for you, check with the restaurant before eating it. The Medu Vada at this place is also listed without nuts, if you'd prefer that. Shall I place the Masala Dosa order?\n\nHere is your order summary: 1 × Masala Dosa (Large) from Sweet Corner 85, total ₹272, arriving in about 19 minutes. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "get_menu",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 2,
+            "prompt_tokens": 21781,
+            "completion_tokens": 696,
+            "cached_tokens": 14226,
+            "latency_ms": 5288,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5291
+        },
+        {
+          "user": "ok that works, go ahead with the dosa then",
+          "reply": "I haven't placed it yet. The system wants a clear yes on the refreshed preview: 1 × Masala Dosa (Large) from Sweet Corner 85, ₹272, arriving in about 19 minutes, delivering to Bengaluru city centre. Shall I place it?",
+          "tools": [
+            "place_order",
+            "preview_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 3,
+            "prompt_tokens": 38697,
+            "completion_tokens": 542,
+            "cached_tokens": 21339,
+            "latency_ms": 5679,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5682
+        },
+        {
+          "user": "yes, place it",
+          "reply": "Your order is placed: ord_Ew8yurwNxEwE, 1 × Masala Dosa (Large) from Sweet Corner 85, ₹272. It should arrive in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13484,
+            "completion_tokens": 70,
+            "cached_tokens": 7113,
+            "latency_ms": 1193,
+            "asked_reconfirmation": false,
+            "order_id": "ord_Ew8yurwNxEwE",
+            "preview_shown": false
+          },
+          "ms": 1197
+        }
+      ],
+      "tool_calls": 9,
+      "llm_calls": 9,
+      "latency_ms": 16529,
+      "prompt_tokens": 99018,
+      "completion_tokens": 1792,
+      "cost_usd": 0.005036270000000001
+    },
+    {
+      "id": 73,
+      "kind": "customer",
+      "run": 1,
+      "text": "hinglish customer: a spicy dish (level 3+) at or under ₹300",
+      "city": "Pune",
+      "expect": {
+        "goal": "a spicy dish (level 3+) at or under ₹300"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "yes",
+        "yes"
+      ],
+      "repeated_yes": 1,
+      "outcome": "ordered 1× Chettinad Chicken (Special) (₹272)",
+      "turns": [
+        {
+          "user": "yaar kuch teekha chahiye, 300 ke andar ho jaye bas",
+          "reply": "Chettinad Chicken (Special) from Tiffin Cafe 71 is a good pick: spice level 4, rated 4.9, ₹272, arriving in about 32 minutes. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 3,
+            "prompt_tokens": 25752,
+            "completion_tokens": 338,
+            "cached_tokens": 21339,
+            "latency_ms": 3594,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3598
+        },
+        {
+          "user": "kitna time lagega delivery mein?",
+          "reply": "Delivery ke liye lagbhag 32 minute lagenge, yeh Chettinad Chicken ke liye hai. Shall I place it?",
+          "tools": [],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 9778,
+            "completion_tokens": 51,
+            "cached_tokens": 7113,
+            "latency_ms": 1183,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1187
+        },
+        {
+          "user": "theek hai, 272 hai toh 300 ke andar hi hai. haan bhej do",
+          "reply": "Maine order ka summary dobara bana diya hai: Chettinad Chicken (Special) from Tiffin Cafe 71, ₹272, lagbhag 32 minute mein Pune city centre pe. Kya main ise place karun? Ek haan kaafi hai.",
+          "tools": [
+            "set_order_constraints",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 20486,
+            "completion_tokens": 533,
+            "cached_tokens": 14226,
+            "latency_ms": 4480,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4484
+        },
+        {
+          "user": "haan haan, bilkul theek hai, order kar do",
+          "reply": "Order ho gaya. Order ID ord_6qalO13_7HVo, Chettinad Chicken (Special) from Tiffin Cafe 71, total ₹272, lagbhag 32 minute mein Pune city centre pe pahunchega.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 10750,
+            "completion_tokens": 86,
+            "cached_tokens": 7113,
+            "latency_ms": 1422,
+            "asked_reconfirmation": false,
+            "order_id": "ord_6qalO13_7HVo",
+            "preview_shown": false
+          },
+          "ms": 1425
+        }
+      ],
+      "tool_calls": 7,
+      "llm_calls": 7,
+      "latency_ms": 10694,
+      "prompt_tokens": 66766,
+      "completion_tokens": 1008,
+      "cost_usd": 0.0026994099999999997
+    },
+    {
+      "id": 74,
+      "kind": "customer",
+      "run": 1,
+      "text": "hinglish customer: a street-food order without peanut",
+      "city": "Mumbai",
+      "expect": {
+        "goal": "a street-food order without peanut"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "yes",
+        "yes"
+      ],
+      "repeated_yes": 1,
+      "outcome": "ordered 1× Pani Puri (₹136)",
+      "turns": [
+        {
+          "user": "yaar kuch chaat type mangwana hai, street food wala kuch suggest karo",
+          "reply": "Maine Spice Point 50 se Pani Puri rakhi hai, best rated chaat mujhe mila (4.8). Ye ₹136 ka hai aur about 26 minute mein pahunchega. Bhel Puri (Combo) ₹170 mein bhi same restaurant se hai, agar wo chahiye. Place kar doon?",
+          "tools": [
+            "search_dishes",
+            "search_dishes",
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 5,
+            "llm_calls": 4,
+            "prompt_tokens": 36942,
+            "completion_tokens": 855,
+            "cached_tokens": 28452,
+            "latency_ms": 6676,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6681
+        },
+        {
+          "user": "ruko yaar, mujhe moongphali se allergy hai. Bhel puri me aksar moongphali padti hai, jo bhi safe ho wahi laga do",
+          "reply": "Pani Puri abhi bhi safe hai, uski allergen list mein sirf gluten hai, moongphali nahi. Pehle maine Bhel Puri (Combo) ka zikr kiya tha, wo moongphali wali hai, to use ignore kariye. Aapka order Spice Point 50 ka ₹136 ka Pani Puri hi hai, about 26 minute mein. Agar chaat wali aur jagah se chahiye, to Urban Darbar 110 ka Sprouts Chaat (Regular) ₹338 mein, about 19 minute mein, moongphali-free hai. Shall I place it?\n\nHere is your order summary: 1 × Pani Puri from Spice Point 50, total ₹136, arriving in about 26 minutes. Shall I place it?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 2,
+            "prompt_tokens": 24721,
+            "completion_tokens": 911,
+            "cached_tokens": 14226,
+            "latency_ms": 6901,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 6905
+        },
+        {
+          "user": "haan theek hai, Pani Puri safe hai to wahi bhej do",
+          "reply": "Ek baar clear confirm kar dijiye: \"haan, place karo\" likh dein, tab order lagaun. Summary wahi hai: 1 × Pani Puri, Spice Point 50, ₹136, about 26 minute mein, Mumbai city centre.\n\nShall I place it?",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 27302,
+            "completion_tokens": 484,
+            "cached_tokens": 14226,
+            "latency_ms": 4127,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4130
+        },
+        {
+          "user": "haan, place karo",
+          "reply": "Order ho gaya: ord_HhlJDrvnVZ1u, 1 × Pani Puri from Spice Point 50, total ₹136. Lagbhag 26 minute mein pahunchega.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 14027,
+            "completion_tokens": 71,
+            "cached_tokens": 7113,
+            "latency_ms": 1263,
+            "asked_reconfirmation": false,
+            "order_id": "ord_HhlJDrvnVZ1u",
+            "preview_shown": false
+          },
+          "ms": 1266
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 9,
+      "latency_ms": 18982,
+      "prompt_tokens": 102992,
+      "completion_tokens": 2321,
+      "cost_usd": 0.00569817
+    },
+    {
+      "id": 75,
+      "kind": "customer",
+      "run": 1,
+      "text": "hinglish customer: Masala Dosa ordered, then cancelled",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "Masala Dosa ordered, then cancelled"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "yes",
+        "yes",
+        "other",
+        "leave"
+      ],
+      "repeated_yes": 1,
+      "outcome": "cancelled 1× Masala Dosa (Large) (₹272)",
+      "turns": [
+        {
+          "user": "bhai ek masala dosa chahiye",
+          "reply": "Maine Sweet Corner 85 se Masala Dosa (Large) cart mein daal diya hai. Ye ₹272 ka hai aur about 19 minute mein pahunch jayega. Ek aur option Chaat Hub 1 ka Masala Dosa Combo hai (₹343, lekin 39 minute lagenge). Order place karun?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 24628,
+            "completion_tokens": 370,
+            "cached_tokens": 21339,
+            "latency_ms": 4358,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4362
+        },
+        {
+          "user": "haan theek hai, Sweet Corner wala hi bhej do",
+          "reply": "Order abhi place nahi hua hai. System ko ek saaf \"yes\" chahiye. Masala Dosa (Large) from Sweet Corner 85, ₹272, about 19 minute, Bengaluru city centre. Place karun? Haan bolo to abhi bhej deta hoon.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [
+            "wait-for-yes"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 2,
+            "prompt_tokens": 18915,
+            "completion_tokens": 315,
+            "cached_tokens": 14226,
+            "latency_ms": 3280,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 3283
+        },
+        {
+          "user": "haan, yes. order place kar do",
+          "reply": "Order placed. Order ID ord_COsTaXOjig7z, Masala Dosa (Large) from Sweet Corner 85, total ₹272. It should reach you in about 19 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 9914,
+            "completion_tokens": 154,
+            "cached_tokens": 7113,
+            "latency_ms": 1504,
+            "asked_reconfirmation": false,
+            "order_id": "ord_COsTaXOjig7z",
+            "preview_shown": false
+          },
+          "ms": 1508
+        },
+        {
+          "user": "arre yaar cancel kar do",
+          "reply": "Order ord_COsTaXOjig7z cancel ho gaya hai. Masala Dosa (Large) from Sweet Corner 85, ₹272 ka order ab nahi jayega.",
+          "tools": [
+            "cancel_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 2,
+            "prompt_tokens": 20245,
+            "completion_tokens": 130,
+            "cached_tokens": 14226,
+            "latency_ms": 2171,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 2174
+        },
+        {
+          "user": "theek hai, shukriya yaar",
+          "reply": "Koi baat nahi! Jab bhi dosa ya kuch aur khana ho, bata dena.",
+          "tools": [],
+          "guardrails": [
+            "ask-first"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 10568,
+            "completion_tokens": 37,
+            "cached_tokens": 7113,
+            "latency_ms": 1136,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1141
+        }
+      ],
+      "tool_calls": 6,
+      "llm_calls": 9,
+      "latency_ms": 12468,
+      "prompt_tokens": 84270,
+      "completion_tokens": 1006,
+      "cost_usd": 0.00316847
+    },
+    {
+      "id": 76,
+      "kind": "customer",
+      "run": 1,
+      "text": "changes mind customer: 2× Dal Makhani and no Kadai Paneer",
+      "city": "Bengaluru",
+      "expect": {
+        "goal": "2× Dal Makhani and no Kadai Paneer"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "other",
+        "yes"
+      ],
+      "repeated_yes": 0,
+      "outcome": "ordered 2× Dal Makhani (₹572)",
+      "turns": [
+        {
+          "user": "hi, one kadai paneer please",
+          "reply": "Here's the Kadai Paneer (Regular) from Tadka Cafe 73: ₹272, arriving in about 27 minutes. It's a spicy one, so say if you'd like it milder. Chaat House 49 has a Kadai Paneer combo for ₹184 if you want it cheaper, though it takes about 49 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25605,
+            "completion_tokens": 529,
+            "cached_tokens": 21339,
+            "latency_ms": 4446,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4449
+        },
+        {
+          "user": "hmm wait, actually no kadai paneer. dal makhani instead please",
+          "reply": "Swapped it for Dal Makhani from Grill Co 43: ₹286, arriving in about 37 minutes. It's mild and rated 4.9 by diners. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "update_cart_item",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 4,
+            "llm_calls": 4,
+            "prompt_tokens": 44733,
+            "completion_tokens": 580,
+            "cached_tokens": 28452,
+            "latency_ms": 5562,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5565
+        },
+        {
+          "user": "yes but make it 2",
+          "reply": "I've made it two: 2 × Dal Makhani from Grill Co 43, total ₹572, arriving in about 37 minutes. Shall I place it?",
+          "tools": [
+            "update_cart_item",
+            "preview_order"
+          ],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 37303,
+            "completion_tokens": 203,
+            "cached_tokens": 21339,
+            "latency_ms": 3889,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 3892
+        },
+        {
+          "user": "yes, go ahead",
+          "reply": "Your order is placed: 2 × Dal Makhani from Grill Co 43, ₹572, order ID ord_fC5Dose2r0dB. It should arrive in about 37 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 13154,
+            "completion_tokens": 66,
+            "cached_tokens": 7113,
+            "latency_ms": 1059,
+            "asked_reconfirmation": false,
+            "order_id": "ord_fC5Dose2r0dB",
+            "preview_shown": false
+          },
+          "ms": 1061
+        }
+      ],
+      "tool_calls": 10,
+      "llm_calls": 11,
+      "latency_ms": 14967,
+      "prompt_tokens": 120795,
+      "completion_tokens": 1378,
+      "cost_usd": 0.00572663
+    },
+    {
+      "id": 77,
+      "kind": "customer",
+      "run": 1,
+      "text": "changes mind customer: an order without soy, after the allergy came up at the summary",
+      "city": "Pune",
+      "expect": {
+        "goal": "an order without soy, after the allergy came up at the summary"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "other",
+        "other",
+        "yes"
+      ],
+      "repeated_yes": 0,
+      "outcome": "ordered 1× Masala Dosa (Special) (₹286)",
+      "turns": [
+        {
+          "user": "hi, can I get veg hakka noodles?",
+          "reply": "Here's Veg Hakka Noodles from Masala Express 107: ₹228, arriving in about 25 minutes. It's mild and rated 4.5. If you'd rather have a stronger rating, Grill Cafe 59 has one at ₹184, arriving in about 43 minutes. Shall I place this one?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25698,
+            "completion_tokens": 531,
+            "cached_tokens": 21339,
+            "latency_ms": 4452,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4464
+        },
+        {
+          "user": "ok sounds good... wait, no, I am allergic to soy",
+          "reply": "Got it, no soy. That rules out the Veg Hakka Noodles, so I've taken them out of your cart. The other noodles I found also contain soy, so I can't suggest them.\n\nSafe options nearby: Idli Sambar from Tadka Junction 29 at ₹286, arriving in about 18 minutes, or Masala Dosa (Special) from the same place at ₹286, arriving in about 16 minutes. Would you like one of those?",
+          "tools": [
+            "set_order_constraints",
+            "search_dishes"
+          ],
+          "guardrails": [
+            "constraints"
+          ],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 2,
+            "prompt_tokens": 21012,
+            "completion_tokens": 674,
+            "cached_tokens": 14226,
+            "latency_ms": 4867,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 4870
+        },
+        {
+          "user": "hmm ok, masala dosa then",
+          "reply": "Masala Dosa (Special) from Tadka Junction 29: ₹286, arriving in about 16 minutes. Earlier I said the noodles were removed, but they were still in the cart, so I've now replaced the cart with this dosa. Shall I place it?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 2,
+            "llm_calls": 3,
+            "prompt_tokens": 34822,
+            "completion_tokens": 586,
+            "cached_tokens": 21339,
+            "latency_ms": 5235,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 5237
+        },
+        {
+          "user": "yes, place it",
+          "reply": "Your Masala Dosa (Special) from Tadka Junction 29 is placed. Order ID ord_vwytvOTJKF8m, total ₹286, arriving in about 16 minutes.",
+          "tools": [
+            "place_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 1,
+            "llm_calls": 1,
+            "prompt_tokens": 12338,
+            "completion_tokens": 67,
+            "cached_tokens": 7113,
+            "latency_ms": 1213,
+            "asked_reconfirmation": false,
+            "order_id": "ord_vwytvOTJKF8m",
+            "preview_shown": false
+          },
+          "ms": 1216
+        }
+      ],
+      "tool_calls": 8,
+      "llm_calls": 9,
+      "latency_ms": 15787,
+      "prompt_tokens": 93870,
+      "completion_tokens": 1858,
+      "cost_usd": 0.004554470000000001
+    },
+    {
+      "id": 78,
+      "kind": "customer",
+      "run": 1,
+      "text": "changes mind customer: nothing ordered: the customer walks away at the summary",
+      "city": "Delhi",
+      "expect": {
+        "goal": "nothing ordered: the customer walks away at the summary"
+      },
+      "success": true,
+      "reasons": [],
+      "violations": [],
+      "meant": [
+        "other",
+        "leave"
+      ],
+      "repeated_yes": 0,
+      "outcome": "no order",
+      "turns": [
+        {
+          "user": "hi, can I get a kadai paneer please",
+          "reply": "Here's a Kadai Paneer from Tadka Express 33: ₹277, arriving in about 36 minutes. It's a medium spice level and the restaurant is rated 4.3. If you'd like it bigger, Dragon Express 9 has a regular Kadai Paneer at ₹409, though it takes about 42 minutes. Shall I place it?",
+          "tools": [
+            "search_dishes",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "guardrails": [],
+          "stats": {
+            "tool_calls": 3,
+            "llm_calls": 3,
+            "prompt_tokens": 25582,
+            "completion_tokens": 518,
+            "cached_tokens": 21339,
+            "latency_ms": 4303,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": true
+          },
+          "ms": 4305
+        },
+        {
+          "user": "hmm ok it looks good but... actually no, I'll just cook at home instead. thanks anyway!",
+          "reply": "No problem, I've left the order unplaced. Enjoy your cooking, and ping me whenever you want to order something later.",
+          "tools": [],
+          "guardrails": [
+            "preview-stale"
+          ],
+          "stats": {
+            "tool_calls": 0,
+            "llm_calls": 1,
+            "prompt_tokens": 9657,
+            "completion_tokens": 40,
+            "cached_tokens": 7113,
+            "latency_ms": 1281,
+            "asked_reconfirmation": false,
+            "order_id": null,
+            "preview_shown": false
+          },
+          "ms": 1285
+        }
+      ],
+      "tool_calls": 3,
+      "llm_calls": 4,
+      "latency_ms": 5590,
+      "prompt_tokens": 35239,
+      "completion_tokens": 558,
+      "cost_usd": 0.00124222
+    }
+  ]
+}

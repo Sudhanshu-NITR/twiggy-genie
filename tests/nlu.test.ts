@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyConfirmation, countsWhatTheyAskedFor, extractConstraints, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes } from '../src/genie/nlu.js';
+import { classifyConfirmation, countsWhatTheyAskedFor, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes } from '../src/genie/nlu.js';
 import { freshDb } from './helpers.js';
 
 freshDb();
@@ -88,5 +88,30 @@ describe('restatesQuantity', () => {
     ['three', [3], false], ['yes', [3], false], ['yes, three more', [3], false],
   ])('%s with cart %j -> %s', (t, q, want) => {
     expect(restatesQuantity(t as string, q as number[])).toBe(want);
+  });
+});
+
+/** Every line here was typed by an AI-simulated customer (evals/customers.ts) who meant it that way. */
+describe('how people really agree', () => {
+  const dosa = { dishes: ['Masala Dosa (Large)'], restaurant: 'Sweet Corner 85', total: 272, eta: 32 };
+  const combo = { dishes: ['Chilli Paneer (Combo)'], restaurant: 'Grill Cafe 59', total: 184, eta: 43 };
+  it.each([
+    ['ya ok go', dosa], ['k yes do it', dosa], ['k fine send it', dosa], ['yes i said do it, send', dosa], ['ya try again, go', dosa], ['yes ugh, just place it', dosa],
+    ['yeah why not, go ahead', dosa], ['ok that works, go ahead with the dosa then', dosa], ['haan theek hai, Sweet Corner wala hi bhej do', dosa],
+    ['haan yaar bhej do jaldi', dosa], ['ok the combo one works, sure I guess', combo], ['sure I guess', combo], ['yes no problem, go ahead', dosa],
+    ['ya ok go, 272 fine', dosa], ['theek hai, 272 hai toh 300 ke andar hi hai. haan bhej do', { ...dosa, limit: 300 }], ['haan haan, wahi chahiye. bhej do', dosa], ['theek hai, 32 minute chalega. haan bhej do', dosa],
+  ] as const)('yes: %s', (t, on) => { expect(classifyConfirmation(t, { ...on, dishes: [...on.dishes] })).toBe('yes'); });
+  it.each([
+    ['ok the large one', combo], ['haan masala dosa aur chai', dosa], ['yes the dosa but two', dosa], ['ok, not the dosa', dosa], ['the dosa', dosa], ['agar dosa safe hai to bhej do', dosa],
+    ['ok send the menu', dosa], ['sure if it is mild', dosa], ['go back', dosa], ['yes to butter chicken', dosa], ['sweet corner?', dosa], ['ok the dosa is spicy', dosa],
+    ['ok 32', dosa], ['ok 300 ke andar bhej do', dosa], ['ok under 200 rupees', dosa], ['yes in 20 minutes', dosa],
+  ] as const)('not a yes: %s', (t, on) => { expect(classifyConfirmation(t, { ...on, dishes: [...on.dishes] })).not.toBe('yes'); });
+  it('naming one of two dishes is not a yes to both', () => {
+    const two = { dishes: ['Butter Chicken', 'Jeera Rice'], restaurant: 'Dosa Co 25', total: 544, eta: 27 };
+    expect(classifyConfirmation('ok go with the butter chicken', two)).toBe('other');
+    expect(classifyConfirmation('ok send both', two)).toBe('yes');
+  });
+  it.each([['ok but how long again', false], ['haan lekin kitna time lagega', false], ['ok but is it spicy', false], ['yes but make it 2', true], ['ok but less spicy', true], ['yes, go ahead with that one', false], ['ok spice level 2 is fine', false], ['one more', true], ['but how about something else instead', true]])('%s asks for a change: %s', (t, want) => {
+    expect(isEditRequest(t)).toBe(want);
   });
 });
