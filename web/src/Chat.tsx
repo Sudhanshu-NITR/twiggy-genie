@@ -147,7 +147,19 @@ function RestaurantRows({ list, disabled, onPick }: { list: RestaurantCard[]; di
   );
 }
 
-type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void; stop: () => void };
+type SpeechRec = { lang: string; interimResults: boolean; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null; start: () => void; stop: () => void };
+
+/** A reply as it should sound: no markup, no order id, and "₹1,286," as "1,286 rupees,". */
+const forSpeech = (text: string) => text.replace(/\(?(?:\border(?: id)?:?\s*)?\bord_\w+\)?/gi, 'order').replace(/[*_#`]/g, '').replace(/₹\s?(\d+(?:,\d+)*)/g, '$1 rupees');
+
+/** What to say when the microphone doesn't work out. Typing always does. */
+const MIC_NOTE: Record<string, string> = {
+  'no-speech': "I didn't hear anything. Tap the microphone and try again.",
+  'not-allowed': 'Your browser is blocking the microphone. Allow it for this site, or type instead.',
+  'service-not-allowed': "This browser doesn't allow voice here. Type instead, or try Chrome.",
+  'audio-capture': "I can't find a microphone. You can type instead.",
+  network: "Voice isn't working right now. You can type instead.",
+};
 
 export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, meta, suggest, activeOrder, orderFeed, preview, setPreview, onCart, onOrder, onSuspicious, onTurnEnd, onNewOrder }, ref) {
   const [items, setItems] = useState<Item[]>([]);
@@ -160,6 +172,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [listening, setListening] = useState(false);
+  const [micNote, setMicNote] = useState('');
   const [speakOn, setSpeakOn] = useState(false);
   const [lang, setLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
   const [swap, setSwap] = useState<DishCard | null>(null);
@@ -201,7 +214,7 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const speak = (text: string) => {
     if (!speakRef.current.on || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[*_#`]/g, '').replace(/₹\s?(\d[\d,]*)/g, '$1 rupees'));
+    const u = new SpeechSynthesisUtterance(forSpeech(text));
     u.lang = speakRef.current.lang;
     speechSynthesis.speak(u);
   };
@@ -248,13 +261,17 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
   const toggleMic = () => {
     if (!SR) return;
     if (listening) { rec.current?.stop(); return; }
+    if ('speechSynthesis' in window) speechSynthesis.cancel(); // or it would hear itself
+    setMicNote('');
     const r = new SR();
     r.lang = lang; r.interimResults = true;
     let finalText = '';
     r.onresult = (e: any) => { let t = ''; for (const res of e.results) { t += res[0].transcript; if (res.isFinal) finalText = t; } setInput(t); };
-    r.onend = () => { setListening(false); if (finalText.trim()) void send(finalText); };
-    r.onerror = () => setListening(false);
-    rec.current = r; setListening(true); r.start();
+    // Sent by hand before the browser finished listening? Then it must not go out a second time.
+    r.onend = () => { setListening(false); if (rec.current !== r) return; rec.current = null; if (finalText.trim()) void send(finalText); };
+    r.onerror = (e) => { setListening(false); setMicNote(MIC_NOTE[e.error ?? ''] ?? (e.error === 'aborted' ? '' : MIC_NOTE.network!)); };
+    rec.current = r; setListening(true);
+    try { r.start(); } catch { setListening(false); setMicNote(MIC_NOTE.network!); }
   };
 
   const reset = async () => { await api('/api/genie/reset', { method: 'POST' }).catch(() => {}); setItems([]); setClosedNote(false); setPreview(null); setMenu(false); api<{ cart: Cart }>('/api/cart').then((r) => onCart(r.cart)).catch(() => {}); };
@@ -460,7 +477,8 @@ export const Chat = forwardRef<ChatHandle, Props>(function Chat({ user, cart, me
           </div>
         )}
         {quick.length > 0 && !busy && <div className="flex gap-2 mb-2 overflow-x-auto">{quick.map((q) => <Chip key={q} tone="outline" onClick={() => send(q)}>{q}</Chip>)}</div>}
-        <form className="input flex items-center gap-2 !rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-saffron" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+        {micNote && !input && <p role="alert" className="mb-2 px-2 text-[13px] font-semibold text-mute">{micNote}</p>}
+        <form className="input flex items-center gap-2 !rounded-full pl-5 pr-1.5 py-1.5 focus-within:border-saffron" onSubmit={(e) => { e.preventDefault(); const r = rec.current; rec.current = null; r?.stop(); void send(input); }}>
           <input value={input} onChange={(e) => setInput(e.target.value)} aria-label="Message Genie" enterKeyHint="send" autoComplete="off" disabled={offline}
             placeholder={listening ? 'Listening…' : preview && yesPlaces ? 'Or type yes' : live && !cart?.items.length ? 'Ask Genie anything about your order…' : 'Ask Genie for anything…'}
             className="flex-1 min-w-0 bg-transparent text-[14px] h-9 placeholder:text-mute focus:outline-none" />

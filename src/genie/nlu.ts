@@ -6,6 +6,7 @@
 import { normalizeAllergens } from '../domain/guardrails.js';
 import type { Diet, OrderConstraints } from '../domain/types.js';
 import { catalog } from '../services/catalog.js';
+import { hasDevanagari, latin } from './devanagari.js';
 
 const ALLERGEN_WORDS = 'dairy|milk|lactose|gluten|wheat|soya?|peanuts?|groundnuts?|tree[ -]?nuts?|nuts?|cashews?|almonds?|eggs?|shellfish|prawns?|shrimps?|crabs?|fish|seafood';
 const LIST = `((?:${ALLERGEN_WORDS})(?:\\s*(?:,|and|or|&|aur|ya)\\s*(?:no\\s+)?(?:${ALLERGEN_WORDS}))*)`;
@@ -14,7 +15,7 @@ const ALLERGEN_PATTERNS = [
   new RegExp(`\\ballerg(?:ic|y)\\s+(?:to|of|from|with)\\s+(?:any\\s+)?${LIST}`, 'gi'),
   new RegExp(`\\b${LIST}[- ]free\\b`, 'gi'),
   new RegExp(`\\b${LIST}\\s+(?:se\\s+)?allerg(?:y|ies|ic)`, 'gi'),
-  new RegExp(`\\b${LIST}\\s+(?:nahi|nahin|mat|nhi)\\b`, 'gi'),
+  new RegExp(`\\b${LIST}\\s+(?:nahi|nahin|mat|nhi|ke (?:bina|bagair))\\b`, 'gi'),
 ];
 
 const NUM = '(\\d{2,5})';
@@ -33,7 +34,7 @@ const NEGATED_DIET = /(?:\b(?:not|no longer|never)|(?:is|are|ai|was|do|does)n['�
 
 export function extractConstraints(text: string): OrderConstraints {
   const out: OrderConstraints = {};
-  const t = text.toLowerCase();
+  const t = latin(text).toLowerCase();
   const allergens = new Set<string>();
   for (const re of ALLERGEN_PATTERNS) {
     for (const m of t.matchAll(re)) {
@@ -72,15 +73,15 @@ const YES_RE = new RegExp(`\\b(?:${YES_WORDS})\\b`);
 /** Words that may sit next to a yes without changing it. Praise alone ("great", "perfect") is not a yes. */
 const YES_FILLER = /\b(for me|that works|works for me|all good|is correct|is right|(?:everything )?(?:looks|sounds) (?:great|fine|right|correct)|you can|you may|i want to|i'd like to|i would like to|please|pls|plz|kindly|thanks|thank you|now|right now|then|just|it|that's|thats|that|this|the|my|and|let's|lets|order|place|with it|with this|with that|with the|great|perfect|fine|correct|right|cool|awesome|genie|bhai|yaar|na|abhi|bilkul|sounds|is (?:fine|ok|okay|good)|chahiye|i said|i guess|i think so|works|again|try again|already|ugh|asap|quickly|quick|fast|jaldi|jaldi se|both|both of them|all of it|to|toh|then|hai|hi|bas|acha|accha|theek|thik|chalo|wahi|wohi|yahi|yehi|yeh|ye|isko|ise|usko|sab|sab kuch|no (?:problem|problems|issue|issues|worries))\b/g;
 /** Said on their own these close a chat as often as they agree to something: "ok thanks". */
-const SOFT_YES = /^(?:(?:ok|okay|okie|k|sure|sure thing|alright|all right|all good|that works|works for me|done|ha|cool|great|perfect|fine|thanks|thank you)\s*)+$/;
+const SOFT_YES = /^(?:(?:theek hai|thik hai|ok|okay|okie|k|sure|sure thing|alright|all right|all good|that works|works for me|done|ha|cool|great|perfect|fine|thanks|thank you)\s*)+$/;
 /** "ok but how long will it take": a question about the order as it is, joined with a "but". It asks for no change. */
 const ONLY_ASKS = /\b(?:but|lekin|par|also|aur)\b.*\b(?:how (?:long|much|soon|far|spicy|big)|when|what time|(?:is|does|has|will) (?:it|this|that)|kitn[aei]|kab|kab tak)\b/;
 const EDIT_RE = /\b(but|add|remove|swap|change|instead|make it|also|except|replace|without|extra|more|less|another|aur|lekin|par|badal|hata)\b/;
 /** A quantity is an edit, not a yes: "two", "3", "double", and Hinglish "do kar do" / "teen karo" ("make it two/three"). */
 const QTY_RE = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|double|triple|half)\b|\b(ek|do|teen|tin|char|chaar|paanch|panch|chhe|saat|aath|nau|das)\s+(kar|kardo|karo|kar\s+do|kar\s+de|plate|plates|piece|pieces|wala|wali)\b/;
 
-/** Lower case, no punctuation. A thumbs-up reads as "ok", so "👍" agrees and "thanks 👍" is still only a thank-you. */
-const normalise = (text: string) => text.replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, ' ok ').toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+/** Lower case, Latin script, no punctuation. A thumbs-up reads as "ok", so "👍" agrees and "thanks 👍" is still only a thank-you. */
+const normalise = (text: string) => latin(text).replace(/\u{1F44D}\p{Emoji_Modifier}?/gu, ' ok ').toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /** The message asks to change the order ("make it two", "change that to X instead", "do kar do"), so a preview shown before it no longer stands. */
 export function isEditRequest(text: string, summary?: Summary): boolean {
@@ -175,7 +176,7 @@ const OFFERS_A_CHANGE = /\b(?:swap|switch|change|instead|replace|add|remove|anot
  * when it offers something different ("Want me to swap it?"), null when it asks nothing.
  */
 export function lastQuestion(reply: string): 'place' | 'something-else' | null {
-  const asks = reply.split(/(?<=[.!?\n])\s+/).filter((s) => s.includes('?') || /\b(?:reply|say) (?:with )?["'“*]*yes\b/i.test(s));
+  const asks = latin(reply).split(/(?<=[.!?\n])\s+/).filter((s) => s.includes('?') || /\b(?:reply|say) (?:with )?["'“*]*yes\b/i.test(s));
   const last = asks.at(-1);
   if (!last) return null;
   const place = last.search(ASKS_TO_PLACE); const change = last.search(OFFERS_A_CHANGE);
@@ -202,8 +203,10 @@ function vocabulary(): Set<string> {
  * "something nice", "I'm hungry", "make it two" (with an empty cart) all land here.
  */
 export function isVague(text: string): boolean {
-  const t = text.toLowerCase();
-  const c = extractConstraints(text);
+  const heard = latin(text);
+  if (hasDevanagari(heard)) return false; // a Hindi word we don't know may be the dish itself, so the model decides
+  const t = heard.toLowerCase();
+  const c = extractConstraints(heard);
   if (c.avoid_allergens || c.max_total || c.max_eta_minutes || c.diet) return false;
   if (DESCRIPTORS.test(t) || MANAGEMENT.test(t)) return false;
   const words = t.split(/[^a-z0-9]+/).filter(Boolean);

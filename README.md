@@ -49,11 +49,11 @@ These four accounts are shared, so another reviewer's cart or orders may be ther
 | Guardrails | Done | Diet, allergens, budget, high-value double confirmation, confirmation id and prompt-injection handling are enforced in code (see [Guardrails](#guardrails-in-code)) |
 | Evals | Done | 40 sample intents + 26 multi-turn scenarios. Last full runs, 26 Dec 2026, all 66 ids: Genie 66/66 (the three full runs before it scored 65/66, a different miss each time, each fixed), an untuned outside agent over MCP 66/66, 0 constraint violations |
 | Engineering | Done | Unit and HTTP tests (see [Tests](#tests)), CI (`.github/workflows/ci.yml`), Docker, logged MCP tool calls |
-| Bonus | Done | Trace view, preference memory, live tracking, voice, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
+| Bonus | Done | Trace view, preference memory, live tracking, group orders, time and weather suggestions (see [below](#good-to-have-and-bonus-features)) |
 | Payments | Not built | Orders are placed without payment; the brief does not ask for one |
 | Real delivery | Simulated | Status advances on a sped-up clock (about 3 s per simulated minute) |
 | MCP resources, prompts | Not built | The tools carry everything the hidden tests use |
-| Voice | Partial | Browser speech APIs, so Chrome and Edge only |
+| Voice | Done | Speak in English or Hindi and have replies read aloud. Uses the browser's own speech service, so it needs Chrome or Edge; typing works everywhere |
 
 ## Getting a test token
 
@@ -340,7 +340,7 @@ The "Review order" button is handled in code (`isReviewRequest`): it produces th
 ## Tests
 
 ```bash
-npm test          # 446 tests, under 10 seconds, no network or LLM needed
+npm test          # 472 tests, under 10 seconds, no network or LLM needed
 npm run typecheck
 ```
 
@@ -373,7 +373,7 @@ All routes take the session cookie or `Authorization: Bearer <token>`.
 - **G1 streaming and trace**: token streaming, and a collapsible step list per reply showing each tool call, its arguments, result summary, latency, and which calls and guardrails came from code rather than the model.
 - **G2 preference memory**: usual dishes and favourite restaurants are derived from past orders and given to the agent every turn ("my usual from …"); the UI offers a Reorder link.
 - **G3 live tracking**: order status changes are pushed over SSE into the chat and the order tracker.
-- **Voice**: speech in (Web Speech API) and replies read aloud, English (India) or Hindi. Works in Chrome and Edge.
+- **Voice**: speech in (Web Speech API) and replies read aloud, English (India) or Hindi, in Chrome and Edge. Chrome writes spoken Hindi in Devanagari ("हाँ कर दो"), so the code-level guards read that too (`src/genie/devanagari.ts`): a spoken yes, no, allergy or limit counts like a typed one, and any word they don't know means "ask again", never "order". If the microphone is blocked or hears nothing, Genie says so.
 - **Hinglish**: Genie replies in the user's language; the code-level guards understand "haan", "nahi", "bina", "se allergy", "ke andar".
 - **Group orders**: the host shares a link, friends add dishes without an account, the host pulls them into the cart and confirms as usual. **Every dish is checked for the person eating it**: before picking, each friend says how they eat and what they're allergic to ("none" has to be said), and the server refuses a dish that breaks their rules when they add it, when the host brings the group in, and again on preview and place. The host's approval never overrides a friend's allergy, and only the host sees a friend's answers. Before the host reviews, their page warns about any dish outside their food rules (include it or leave it out) and about going over a limit they set for the order (raise it or keep it). Until then, a friend can leave (all their dishes come out) and the host can cancel the group (the link stops taking dishes, friends see it was cancelled, the host's own cart is untouched).
 - **Time of day and weather**: suggestion chips and the agent's context use IST meal periods and the current weather in the user's city (Open-Meteo, with wttr.in as the fallback because Open-Meteo limits by IP and free hosts share theirs). `/healthz` says which source is in use, or why there is none.

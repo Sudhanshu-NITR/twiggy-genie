@@ -115,3 +115,25 @@ describe('how people really agree', () => {
     expect(isEditRequest(t)).toBe(want);
   });
 });
+
+/** Chrome's voice input writes Hindi in Devanagari. It has to reach the same decisions as the same words in Latin script. */
+describe('spoken Hindi, written in Devanagari', () => {
+  it.each(['हाँ', 'हां', 'जी हाँ', 'हाँ कर दो', 'हाँ भेज दो', 'ठीक है', 'ओके', 'यस प्लीज़', 'हाँ, ऑर्डर कर दो।', 'जल्दी भेज दो'])('"%s" is a yes', (t) => expect(classifyConfirmation(t)).toBe('yes'));
+  it.each(['नहीं', 'नहीं रहने दो', 'रुको', 'मत करो', 'कैंसिल कर दो'])('"%s" is a no', (t) => expect(classifyConfirmation(t)).toBe('no'));
+  it.each(['हाँ लेकिन कितना टाइम लगेगा', 'हाँ और एक लस्सी', 'क्या ये तीखा है', 'हाँ पर तीखा कम', 'ठीक है थैंक्यू', 'हाँ मम्मी से पूछता हूं', 'दो कर दो'])('"%s" is not a yes', (t) => expect(classifyConfirmation(t)).toBe('other'));
+  it('hears edits and quantities', () => {
+    expect(requestedQuantity('दो कर दो')).toBe(2);
+    expect(requestedQuantity('तीन प्लेट')).toBe(3);
+    for (const t of ['दो कर दो', 'एक और', 'इसे हटा दो', 'बदल दो']) expect(isEditRequest(t), t).toBe(true);
+  });
+  it('hears allergies, limits and diets', () => {
+    expect(extractConstraints('मुझे मूंगफली से एलर्जी है').avoid_allergens).toEqual(['peanut']);
+    expect(extractConstraints('बिना अंडे के').avoid_allergens).toEqual(['egg']);
+    expect(extractConstraints('मूंगफली के बिना').avoid_allergens).toEqual(['peanut']);
+    expect(extractConstraints('३०० रुपये के अंदर')).toEqual({ max_total: 300 });
+    expect(extractConstraints('₹300 से कम, 30 मिनट में')).toEqual({ max_total: 300, max_eta_minutes: 30 });
+    expect(extractConstraints('मैं शाकाहारी हूं').diet).toBe('veg');
+  });
+  it('a dish it cannot read is left to the model, not called vague', () => expect(isVague('मसाला डोसा')).toBe(false));
+  it('knows when a Hindi reply asks to place the order', () => expect(lastQuestion('कुल ₹272। ऑर्डर कर दूं?')).not.toBeNull());
+});

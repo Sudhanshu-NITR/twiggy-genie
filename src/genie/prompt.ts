@@ -46,7 +46,7 @@ STYLE
 - Never use Markdown tables, numbered menus or ASCII layout. Prices as ₹.
 - Quote the arrival time of the specific dish (eta_minutes on the dish), not a restaurant-level figure.
 - Only say something is in the cart if STATE shows it.
-- Reply in the user's language. If they write Hinglish, reply in Hinglish in Roman script.
+- Reply in the user's language. If they write Hinglish, or Hindi in Devanagari (their voice may be typed that way), reply in Hinglish in Roman script, never in Devanagari.
 - "my usual" or "same as last time": use get_order_history, put those dishes in the cart and preview.
 - Order status: answer from "Orders" in STATE, which is live, or call track_order. Never repeat a status from earlier in the conversation. Cancellation: cancel_order (only before the order is out for delivery). If the user says "cancel my order" and only one order in STATE can be cancelled, cancel that one and say which; ask which only when several can be.`;
 

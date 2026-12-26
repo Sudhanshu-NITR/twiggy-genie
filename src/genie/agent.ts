@@ -23,6 +23,7 @@ import { listOrders, trackOrder, usuals } from '../services/orders.js';
 import { peekWeather } from '../services/weather.js';
 import { buildMcpServer } from '../mcp/server.js';
 import { isReviewRequest, classifyConfirmation, countsWhatTheyAskedFor, extractConstraints, isEditRequest, isVague, lastQuestion, namesTheOrder, requestedQuantity, restatesQuantity, soundsLikeYes, type Confirmation } from './nlu.js';
+import { hasDevanagari } from './devanagari.js';
 import { stripIds, withoutIds } from './clean.js';
 import { injectedCallExtras, type ChatMessage, type LlmClient, type ToolCall, type ToolDef } from './llm.js';
 import { SYSTEM_PROMPT, stateBlock } from './prompt.js';
@@ -295,6 +296,7 @@ export async function runTurn(userArg: User, text: string, llm: LlmClient, emit:
     if (confirmation === 'no' && Object.keys(stated).length) confirmation = 'other';
     if (state.pending && confirmation === 'other' && restatesQuantity(text, cartAtStart.items.map((i) => i.quantity))) confirmation = 'yes';
     const hints: string[] = [];
+    if (hasDevanagari(text)) hints.push('This message is Hindi, probably spoken. Write your whole reply in Hinglish in Roman script ("Kadai Paneer 18 minute mein aa jayega"), not in English and not in Devanagari.');
     let answersOffer = false;
     if (state.pending?.askedElse && confirmation !== 'other' && !namesTheOrder(text)) {
       // The preview is still open, but this yes or no is about what Genie asked last, so it must not touch the order.

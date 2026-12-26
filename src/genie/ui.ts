@@ -2,6 +2,7 @@
  * Customer-facing view of what a tool did. The web app shows this ("Checked 12 restaurants nearby",
  * dish cards, "Skipped 2 dishes with peanuts") instead of tool names and JSON, which stay in /dev.
  */
+import { latin } from './devanagari.js';
 import type { OrderConstraints, User } from '../domain/types.js';
 import { catalog, isAcceptingOrders } from '../services/catalog.js';
 
@@ -155,7 +156,7 @@ export function toolUi(name: string, args: Record<string, unknown>, data: any, u
 
 /** What Genie took from the message, as short chips. Budget, time, allergens and diet are the enforced ones. */
 export function understoodChips(text: string, stated: OrderConstraints): UnderstoodChip[] {
-  const t = text.toLowerCase();
+  const t = latin(text).toLowerCase();
   const chips: UnderstoodChip[] = [];
   // Mild first: "less spicy" and "not too spicy" also contain the word "spicy".
   if (/\b(mild|milder|no spice|less spice|kam (?:teekha|tikha|spicy)|(?:teekha|tikha|spicy) (?:nahi|nahin|kam))\b|\b(?:less|not|too|isn't|don't want)\s+(?:(?:so|too|very|that|as|it|anything|something)\s+)*(?:spicy|teekha|tikha)\b/.test(t)) chips.push({ label: 'Mild', kind: 'taste' });
