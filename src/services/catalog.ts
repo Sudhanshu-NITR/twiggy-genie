@@ -225,6 +225,12 @@ function passesFilters(d: Dish, f: DishFilters, travel: number, constraints?: Or
   return true;
 }
 
+/** The order's own limits filter every search too. Said out loud when nothing is left, so no agent blames the diet or concludes that nothing is open. */
+function limitsNote(c?: OrderConstraints): string {
+  const limits = [c?.max_total !== undefined ? `a total of at most ₹${c.max_total}` : '', c?.max_eta_minutes !== undefined ? `delivery within ${c.max_eta_minutes} minutes` : ''].filter(Boolean);
+  return limits.length ? ` The limits set for this order also applied: ${limits.join(' and ')}. There may be more outside them.` : '';
+}
+
 /** How well a dish name matches the free-text tokens: 2 = every token, 1 = some token, 0 = none. */
 function nameMatch(name: string, tokens: string[]): number {
   if (!tokens.length) return 2;
@@ -297,7 +303,7 @@ export function searchRestaurants(user: User, raw: RestaurantFilters, constraint
   const note = results.length ? ''
     : did_you_mean.length ? `No restaurant or dish matches "${f.query}" in ${city}. Closest restaurant names: ${did_you_mean.map((d) => `${d.name} (${d.id})`).join(', ')}. Ask the user which one they meant.`
     : cuisine && ![...cat.restaurants.values()].some((r) => r.city.toLowerCase() === String(city).toLowerCase() && r.cuisine === cuisine) ? `No ${cuisine} restaurants deliver in ${city}.`
-    : 'Nothing matches these filters for this user. Try search_dishes to see whether matching dishes are blocked by their diet or allergens, or relax a filter.';
+    : 'Nothing matches these filters for this user. Try search_dishes to see whether matching dishes are blocked by their diet or allergens, or relax a filter.' + limitsNote(constraints);
   return {
     city,
     total_matches: results.length,
@@ -352,8 +358,8 @@ export function searchDishes(user: User, raw: RestaurantFilters, constraints?: O
     ? `${exactBlocked.length} dish(es) match the request but are NOT allowed for this user, e.g. ${exactBlocked[0]!.reason} Do not offer them. ` +
       (top.length ? 'The dishes listed are the closest safe alternatives.' : 'There is no safe dish matching this request; say so and suggest a different cuisine or dish.')
     : top.length === 0
-      ? (cuisine && !cuisineInCity ? `No ${cuisine} restaurants deliver in ${city}. Say so and offer another cuisine.` : 'No dish matches these filters. Relax a filter (price, spice, ETA) or try a different dish.')
-      : partialOnly ? 'No dish matches every word of the query; these match part of it.' : '';
+      ? (cuisine && !cuisineInCity ? `No ${cuisine} restaurants deliver in ${city}. Say so and offer another cuisine.` : `No dish matches these filters. Relax a filter (price, spice, ETA) or try a different dish.${limitsNote(constraints)}`)
+      : partialOnly ? `No open restaurant in ${city} has a dish matching all of "${f.query}" within these filters. None was hidden by the user's diet or allergens, so do not give those as the reason. The dishes listed match only part of the request.${limitsNote(constraints)}` : '';
   // Only the first page is shown. Name the cheapest match when it is not on that page, so no agent says
   // "the cheapest is ..." about a dish that is merely the cheapest of the ones it saw.
   const cheapest = top.reduce<(typeof top)[number] | undefined>((m, x) => (!m || x.price < m.price ? x : m), undefined);

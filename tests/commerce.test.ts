@@ -357,3 +357,24 @@ describe('free-text queries that describe a dish', () => {
     expect(catalog.searchRestaurants(user, { query: 'spicy under 300' }).total_matches).toBeGreaterThan(0);
   });
 });
+
+describe('an empty or partial search says why', () => {
+  it('does not let the allergy take the blame when the dish is simply not sold there', () => {
+    const u = evalUser({ city: 'Hyderabad', allergens: ['egg'] }); // nobody in Hyderabad sells fried rice of any kind
+    const r = catalog.searchDishes(u, { query: 'egg fried rice' });
+    expect(r.blocked_count).toBe(0);
+    expect(r.note).toMatch(/No open restaurant in Hyderabad has a dish matching all of "egg fried rice".*None was hidden by the user's diet or allergens/);
+  });
+  it('still gives the allergy as the reason when that is the reason', () => {
+    const r = catalog.searchDishes(evalUser({ city: 'Chennai', allergens: ['shellfish'] }), { query: 'prawn curry' });
+    expect(r.blocked_count).toBeGreaterThan(0);
+    expect(r.note).toMatch(/NOT allowed for this user/);
+    expect(r.note).not.toMatch(/None was hidden/);
+  });
+  it('names the limits set for this order when they leave nothing', () => {
+    const u = evalUser({ city: 'Hyderabad' });
+    expect(catalog.searchDishes(u, {}, { max_total: 10 }).note).toMatch(/limits set for this order also applied: a total of at most ₹10/);
+    expect(catalog.searchRestaurants(u, { query: 'rice' }, { max_total: 10, max_eta_minutes: 5 }).note).toMatch(/₹10 and delivery within 5 minutes|Closest restaurant names/);
+    expect(catalog.searchDishes(u, { max_price: 10 }).note).not.toMatch(/set for this order/);
+  });
+});
